@@ -1,6 +1,8 @@
 package com.nuvio.app.features.addons
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.auth.AuthRepository
+import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.features.profiles.ProfileRepository
@@ -56,6 +58,9 @@ internal val CINEMAOS_DEFAULT_ADDON_URLS = listOf(
     "https://opensubtitles-v3.strem.io/manifest.json",
     "https://anime-kitsu.strem.fun/manifest.json",
 )
+
+internal fun shouldPushAddonsToServer(authState: AuthState): Boolean =
+    authState is AuthState.Authenticated && !authState.isAnonymous
 
 object AddonRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -403,6 +408,10 @@ object AddonRepository {
 
     private fun pushToServer() {
         if (isUsingPrimaryAddonsFromSecondaryProfile()) return
+        if (!shouldPushAddonsToServer(AuthRepository.state.value)) {
+            log.d { "pushToServer() — skipped: registered authenticated session required" }
+            return
+        }
         val profileId = currentProfileId
         val addons = _uiState.value.addons
             .filterNot { it.isBuiltInAddon() }
@@ -420,6 +429,10 @@ object AddonRepository {
         pushJob = scope.launch {
             try {
                 delay(ADDON_PUSH_DEBOUNCE_MS)
+                if (!shouldPushAddonsToServer(AuthRepository.state.value)) {
+                    log.d { "pushToServer() — cancelled: registered authenticated session no longer active" }
+                    return@launch
+                }
                 log.d { "pushToServer() — profileId=$profileId, pushing ${addons.size} addons" }
                 val params = buildJsonObject {
                     put("p_profile_id", profileId)
