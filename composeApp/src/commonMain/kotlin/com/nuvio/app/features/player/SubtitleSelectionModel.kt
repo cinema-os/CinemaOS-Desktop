@@ -11,7 +11,7 @@ internal data class SubtitleLanguageItem(
 internal enum class SubtitleOptionsRailEmptyContent {
     NONE,
     LOADING,
-    FETCH,
+    NO_SUBTITLES,
 }
 
 internal sealed interface SubtitleSelectionOption {
@@ -79,7 +79,11 @@ internal fun buildSubtitleLanguageItems(
     ).distinct()
     val preferredKeys = preferredOrder.toSet()
     val visibleEntries = counts.entries.filter { entry ->
-        !showOnlyPreferredLanguages || entry.key in preferredKeys || entry.key == selectedLanguageKey
+        !showOnlyPreferredLanguages ||
+            preferredKeys.isEmpty() ||
+            entry.key in preferredKeys ||
+            entry.key == selectedLanguageKey ||
+            entry.key == SubtitleUnknownLanguageKey
     }
     val sortedEntries = visibleEntries.sortedWith(
         compareBy<Map.Entry<String, Int>>(
@@ -122,7 +126,7 @@ internal fun subtitleOptionsRailEmptyContent(
     return if (isLoadingAddonSubtitles) {
         SubtitleOptionsRailEmptyContent.LOADING
     } else {
-        SubtitleOptionsRailEmptyContent.FETCH
+        SubtitleOptionsRailEmptyContent.NO_SUBTITLES
     }
 }
 
@@ -158,6 +162,7 @@ internal fun selectedSubtitleOptionId(
 internal fun subtitleLanguageKey(language: String?): String {
     val normalized = normalizeLanguageCode(language) ?: return SubtitleUnknownLanguageKey
     return when (normalized) {
+        "und", "unk", "unknown" -> SubtitleUnknownLanguageKey
         "pt-br", "es-419" -> normalized
         else -> normalized.substringBefore('-').ifBlank { SubtitleUnknownLanguageKey }
     }
