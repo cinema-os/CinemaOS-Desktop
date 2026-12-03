@@ -23,8 +23,7 @@ class HdHubScraper(private val http: CinemaHttp) : CinemaScraper {
         val host: String,
         val headers: Map<String, String>,
         val language: String?,
-        val isHls: Boolean,
-        @Volatile var seekable: Boolean = true
+        val isHls: Boolean
     )
 
     override suspend fun getStreams(req: CinemaScrapeRequest): List<PluginRuntimeResult> {
@@ -84,7 +83,7 @@ class HdHubScraper(private val http: CinemaHttp) : CinemaScraper {
             .take(MAX_CANDIDATES)
 
         // All candidates probed concurrently; stop once enough are verified.
-        val probed = parallelUntil<Cand, Cand>(
+        val ok = parallelUntil<Cand, Cand>(
             items = cands,
             timeoutMs = 12_000,
             enough = { false }
@@ -93,16 +92,12 @@ class HdHubScraper(private val http: CinemaHttp) : CinemaScraper {
                 val r = http.fetch(c.url, c.headers, timeoutMs = 7_000, maxBytes = 4096)
                 r != null && r.ok && r.text.contains("#EXTM3U")
             } else http.isVideo(c.url, c.headers, timeoutMs = 7_000)
-            if (good && !c.isHls) c.seekable = http.supportsRange(c.url, c.headers, timeoutMs = 7_000)
             if (good) c else null
         }
 
         // Every link the addon returned is kept: the ones that passed the probe lead, the rest follow.
-        // Links whose host ignores Range cannot seek; they are dropped when a seekable link exists.
-        val seekableOk = probed.filter { it.seekable }
-        val ok = if (seekableOk.isEmpty()) probed else seekableOk
         val okSet = ok.toHashSet()
-        val unverified = cands.filter { it !in okSet && it.seekable }
+        val unverified = cands.filter { it !in okSet }
         return (ok.sortedBy { rank(it.n) } + unverified.sortedBy { rank(it.n) }).map { x ->
             PluginRuntimeResult(
                 name = "HDHub · ${x.host} · ${x.quality}",

@@ -44,12 +44,20 @@ internal fun isLiveSportsContent(
  * True when the engine itself reports a live stream: Media3's live flag, or a stream that keeps
  * playing with no duration (libmpv on Android and iOS reports 0 for live HLS/TS).
  */
-internal fun PlayerPlaybackSnapshot.reportsLiveStream(): Boolean =
+internal fun PlayerPlaybackSnapshot.reportsLiveStream(sourceUrl: String = ""): Boolean =
     isLive || (
+        // A progressive file (MKV/MP4) can also report no duration, and treating it as live disables
+        // seeking, so the duration heuristic is limited to HLS / MPEG-TS style links.
+        isLiveStyleUrl(sourceUrl) &&
         !isLoading && !isOpening && !isEnded &&
             durationMs <= 0L &&
             positionMs >= UnknownDurationLiveAfterMs
         )
+
+private fun isLiveStyleUrl(url: String): Boolean {
+    val path = url.substringBefore('?').substringBefore('#').lowercase()
+    return path.endsWith(".m3u8") || path.endsWith(".m3u") || path.endsWith(".ts") || path.contains(".m3u8")
+}
 
 /**
  * The single live-mode decision for the player. In live mode the timeline, ±10s skip, double-tap
@@ -65,7 +73,7 @@ internal fun PlayerScreenRuntime.computeIsLivePlayback(): Boolean =
         contentType = contentType,
         seasonNumber = activeSeasonNumber,
         episodeNumber = activeEpisodeNumber,
-    ) || playbackSnapshot.reportsLiveStream()
+    ) || playbackSnapshot.reportsLiveStream(activeSourceUrl)
 
 /** Red "LIVE" pill shown in place of the time and timeline while [PlayerScreenRuntime.isLivePlayback]. */
 @Composable

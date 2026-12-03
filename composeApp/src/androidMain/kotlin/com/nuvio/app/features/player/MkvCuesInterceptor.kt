@@ -59,7 +59,12 @@ class MkvCuesInterceptor : Interceptor {
 
   private fun fetch(chain: Interceptor.Chain, request: Request, from: Long, len: Int): ByteArray {
     val r = request.newBuilder().header("Range", "bytes=$from-${from + len - 1}").build()
-    chain.proceed(r).use { return it.body?.bytes() ?: ByteArray(0) }
+    chain.proceed(r).use { resp ->
+      // A host that ignores Range answers 200 from byte 0; reading that body would pull the whole file.
+      if (resp.code != 206) return ByteArray(0)
+      val src = resp.body?.source() ?: return ByteArray(0)
+      return try { src.request(len.toLong()); src.buffer.readByteArray(minOf(src.buffer.size, len.toLong())) } catch (_: Exception) { ByteArray(0) }
+    }
   }
 
   // ── EBML helpers ───────────────────────────────────────────────────────────

@@ -2334,8 +2334,8 @@ private fun ExoPlayer.snapshot(): PlayerPlaybackSnapshot {
         playbackSpeed = playbackParameters.speed,
         videoWidth = videoWidth,
         videoHeight = videoHeight,
-        isLive = isCurrentMediaItemLive ||
-            (playbackState == Player.STATE_READY && duration == C.TIME_UNSET),
+        // Only a real live window counts. A progressive file with no duration is still seekable VOD.
+        isLive = isCurrentMediaItemLive,
     )
 }
 
