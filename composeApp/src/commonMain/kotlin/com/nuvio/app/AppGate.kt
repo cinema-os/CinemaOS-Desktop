@@ -420,10 +420,11 @@ internal fun AppGate(
         MutableTransitionState(profileOverlayVisible)
     }
     profileOverlayState.targetState = profileOverlayVisible
+    val introPending = rememberIntroPending()
     val launchOverlayVisible =
         !renderMainContent &&
             gateScreen == AppGateScreen.Main.name &&
-            !externalMainContentReady
+            (!externalMainContentReady || introPending)
     val launchOverlayState = remember {
         MutableTransitionState(launchOverlayVisible)
     }

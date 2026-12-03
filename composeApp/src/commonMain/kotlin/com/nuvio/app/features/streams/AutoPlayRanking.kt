@@ -114,6 +114,21 @@ internal object AutoPlayRanking {
         return if (light.isEmpty()) streams else streams.filter { !isHeavy(it, isSeries) }
     }
 
+    /**
+     * True when [stream] is good enough to start playing before the remaining scrapers finish: it can be decoded
+     * and carries the preferred audio language (or, for English, an untagged language). Other sources keep loading
+     * and are still used when nothing better turns up.
+     */
+    fun isEarlyAcceptable(
+        stream: StreamItem,
+        preferredLanguage: String = CinemaSettingsRepository.preferredAudioLanguage.value,
+    ): Boolean {
+        if (providerRank(stream.addonName) <= 0) return true
+        if (playableHeight(stream) <= 0) return false
+        val tier = SourceLanguage.tier(SourceLanguage.of(stream), preferredLanguage)
+        return tier == 2 || (tier == 1 && preferredLanguage == CinemaSettingsRepository.DEFAULT_AUDIO_LANGUAGE)
+    }
+
     private class Ranked(val stream: StreamItem, val index: Int, val lang: SourceLanguageInfo)
 
     /**

@@ -82,6 +82,36 @@ object PlayerStreamsRepository {
         )
     }
 
+    /**
+     * Hands the sources the stream screen already fetched to the player's Sources panel, so opening the player does
+     * not scrape again. A request with the same title and episode then finds them instead of starting a new search.
+     */
+    fun seedSources(
+        type: String,
+        videoId: String,
+        season: Int?,
+        episode: Int?,
+        groups: List<AddonStreamGroup>,
+    ) {
+        if (groups.none { it.streams.isNotEmpty() }) return
+        val pluginsGrouped = if (AppFeaturePolicy.pluginsEnabled) {
+            PluginRepository.initialize()
+            PluginRepository.uiState.value.groupStreamsByRepository
+        } else {
+            false
+        }
+        val stillLoading = groups.any { it.isLoading }
+        sourceJob?.cancel()
+        sourceJob = null
+        _sourceState.value = StreamsUiState(
+            groups = groups,
+            activeAddonIds = groups.map { it.addonId }.toSet(),
+            isAnyLoading = stillLoading,
+        )
+        // A finished search is reused as is; one still running is joined (not seeded) when the panel opens.
+        sourceRequestKey = if (stillLoading) null else "$type::$videoId::$season::$episode::pluginsGrouped=$pluginsGrouped"
+    }
+
     fun loadEpisodeStreams(
         type: String,
         videoId: String,

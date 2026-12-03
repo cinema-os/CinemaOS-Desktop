@@ -14,8 +14,10 @@ import kotlinx.coroutines.launch
 
 @RequiresApi(34)
 class DownloadsTransferJobService : JobService() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val runs = mutableMapOf<String, Job>()
+    // Off the main thread: the transfer probes the link and writes the file with blocking calls, which on Main
+    // fail with NetworkOnMainThreadException (so every download without a .mp4 / .mkv URL ended as Failed).
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val runs = java.util.concurrent.ConcurrentHashMap<String, Job>()
 
     override fun onStartJob(params: JobParameters): Boolean = startTransfer(params)
 

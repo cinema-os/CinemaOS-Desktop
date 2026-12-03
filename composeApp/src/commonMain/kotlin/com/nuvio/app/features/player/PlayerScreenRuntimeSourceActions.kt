@@ -556,6 +556,7 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
         onNextEpisodeCardVisibleChanged = {
             if (playbackKey == activePlaybackKey) showNextEpisodeCard = it
         },
+        automatic = automatic,
     )?.let { job ->
         nextEpisodeAutoPlayJob = job
     }

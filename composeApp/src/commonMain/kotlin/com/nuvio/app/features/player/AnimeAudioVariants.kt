@@ -50,10 +50,12 @@ internal fun buildAnimeAudioVariants(
         val best = if (label == currentLabel) {
             current
         } else {
-            list.sortedWith(
-                compareByDescending<StreamItem> { it.addonId == current.addonId }
-                    .thenBy { kotlin.math.abs(it.parsedInfo().qualityHeight - currentHeight) },
-            ).first()
+            // One parse per source instead of one per comparison.
+            list.map { it to kotlin.math.abs(it.parsedInfo().qualityHeight - currentHeight) }
+                .sortedWith(
+                    compareByDescending<Pair<StreamItem, Int>> { it.first.addonId == current.addonId }
+                        .thenBy { it.second },
+                ).first().first
         }
         AnimeAudioVariant(label = label, stream = best, isCurrent = label == currentLabel)
     }.sortedWith(

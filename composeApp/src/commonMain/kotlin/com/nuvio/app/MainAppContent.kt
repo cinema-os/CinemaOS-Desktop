@@ -496,7 +496,8 @@ internal fun MainAppContent(
     var profileSwitchLoading by remember { mutableStateOf(false) }
 
     val rootContentReady = !ownsAppRuntime || (initialHomeReady && !profileSwitchLoading)
-    val launchOverlayVisible = ownsAppRuntime && showLaunchOverlay && !rootContentReady
+    val introPending = rememberIntroPending()
+    val launchOverlayVisible = ownsAppRuntime && showLaunchOverlay && (!rootContentReady || introPending)
     val launchOverlayState = remember(ownsAppRuntime, showLaunchOverlay) {
         MutableTransitionState(
             launchOverlayVisible,

@@ -622,7 +622,10 @@ private fun BoxScope.RenderPlaybackOverlays(
             flushWatchProgress()
             args.onBack()
         },
-        openingLoadingMessage = if (playerSettingsUiState.showPlayerLoadingStatus) {
+        // With no source yet (the sources panel is open) there is nothing to build, so no "Building player" overlay.
+        openingLoadingMessage = if (playerSettingsUiState.showPlayerLoadingStatus &&
+            (activeSourceUrl.isNotBlank() || activeTorrentInfoHash != null)
+        ) {
             (if (sourceFallbackAttempts > 0 && !initialLoadCompleted) {
                 stringResource(Res.string.player_loading_trying_next_source, sourceFallbackAttempts)
             } else null) ?: p2pInitialLoadingMessage ?: playerLoadingStatusMessage(
@@ -834,7 +837,10 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             filename = activeSourceFilename,
         ),
         onSourceFilterSelected = PlayerStreamsRepository::selectSourceFilter,
-        onSourceStreamSelected = { stream -> switchToSource(stream) },
+        onSourceStreamSelected = { stream ->
+            PreferredLanguageMemory.learnFromStream(stream)
+            switchToSource(stream)
+        },
         onDownloadSourceStream = { stream ->
             if (!isPlayingSourceStream(stream)) {
                 // Rows other than the playing one download their own link (see PlayerSourceDownloads.kt).

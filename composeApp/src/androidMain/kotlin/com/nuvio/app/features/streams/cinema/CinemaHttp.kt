@@ -210,6 +210,17 @@ class CinemaHttp {
     private val probeCache = ConcurrentHashMap<String, Pair<Long, Boolean>>()
 
     /**
+     * True when the host honours a Range request in the middle of the file (206 with Content-Range). Hosts that
+     * answer 200 from byte 0 make ExoPlayer download everything before the seek target, which shows up as +10 s or
+     * scrubbing jumping back to the start.
+     */
+    suspend fun supportsRange(url: String, headers: Map<String, String> = emptyMap(), timeoutMs: Long = 7_000): Boolean {
+        val h = headers.toMutableMap().also { it["Range"] = "bytes=1048576-1048639" }
+        val r = fetch(url, h, timeoutMs = timeoutMs, maxBytes = 64) ?: return false
+        return r.code == 206 && r.header("content-range").isNotBlank()
+    }
+
+    /**
      * Fast HEAD probe: false only when the link clearly is not a media file (network failure, 4xx / 5xx other than
      * "HEAD not allowed", or an HTML answer such as a Cloudflare challenge page).
      */

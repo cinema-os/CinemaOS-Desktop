@@ -20,6 +20,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -144,11 +146,26 @@ private fun DrawScope.drawStripe(stripe: Stripe, t: Float, ink: Color) {
     strokeDraw(stripe.shape, p, 2.2f, ink)
 }
 
+private const val IntroDurationMs = 2600f
+
+// Process-wide clock so the intro keeps its place if the overlay is recomposed or handed over.
+private val introClock = Animatable(0f)
+
+/** True while the intro toggle is on and the animation has not yet played to its end. */
+@Composable
+internal fun rememberIntroPending(): Boolean {
+    val show by com.nuvio.app.features.settings.CinemaSettingsRepository.showIntro.collectAsState()
+    return show && introClock.value < IntroDurationMs
+}
+
 @Composable
 internal fun CinemaOsSplash(modifier: Modifier = Modifier) {
-    val clock = remember { Animatable(0f) }
+    val clock = introClock
     LaunchedEffect(Unit) {
-        clock.animateTo(2600f, tween(durationMillis = 2600, easing = LinearEasing))
+        val remaining = IntroDurationMs - clock.value
+        if (remaining > 0f) {
+            clock.animateTo(IntroDurationMs, tween(durationMillis = remaining.toInt().coerceAtLeast(1), easing = LinearEasing))
+        }
     }
     val geometry = remember { ClapperGeometry() }
     val word = remember { listOf('C', 'I', 'N', 'E', 'M', 'A', 'O', 'S') }

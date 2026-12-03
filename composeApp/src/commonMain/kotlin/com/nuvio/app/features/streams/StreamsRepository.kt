@@ -289,9 +289,17 @@ object StreamsRepository {
                     isSeries = !type.equals("movie", ignoreCase = true),
                 )
 
-            fun settleAutoPlay(evaluation: StreamAutoPlayEvaluation) {
+            fun settleAutoPlay(initialEvaluation: StreamAutoPlayEvaluation) {
                 if (autoSelectTriggered) return
                 autoSelectTriggered = true
+                // The source filters of auto-play matched nothing, yet playable links were found: start the best of
+                // them instead of dropping into an empty player.
+                var evaluation = initialEvaluation
+                if (evaluation.stream == null && !evaluation.hasPendingDebridCandidate && autoPlayMode == StreamAutoPlayMode.FIRST_STREAM) {
+                    val playable = _uiState.value.groups.flatMap { it.streams }.filter { it.playableDirectUrl != null }
+                    val best = AutoPlayRanking.rank(playable, isSeries = !type.equals("movie", ignoreCase = true)).firstOrNull()
+                    if (best != null) evaluation = StreamAutoPlayEvaluation(stream = best, readyStreams = listOf(best))
+                }
                 _uiState.update { current ->
                     if (evaluation.stream == null) {
                         current.copy(
@@ -361,7 +369,7 @@ object StreamsRepository {
                 // remaining sources keep loading from inside the player's sources panel.
                 if (autoPlayMode == StreamAutoPlayMode.FIRST_STREAM && persistedBingeGroup == null) {
                     val evaluation = evaluateAutoPlay()
-                    if (evaluation.stream != null) {
+                    if (evaluation.stream != null && AutoPlayRanking.isEarlyAcceptable(evaluation.stream)) {
                         settleAutoPlay(evaluation)
                         return
                     }

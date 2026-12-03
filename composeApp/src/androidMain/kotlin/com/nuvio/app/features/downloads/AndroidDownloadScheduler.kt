@@ -156,7 +156,9 @@ internal class AndroidDownloadScheduler(val context: Context) {
             currentCoroutineContext().ensureActive()
             if (!isActive(transfer)) return@withLock false
             var lastProgressAt = 0L
-            val adaptiveKind = AdaptiveStreamDownloads.detect(transfer.item.sourceUrl, transfer.item.sourceHeaders, transfer.item.sourceStreamType)
+            val adaptiveKind = withContext(Dispatchers.IO) {
+                AdaptiveStreamDownloads.detect(transfer.item.sourceUrl, transfer.item.sourceHeaders, transfer.item.sourceStreamType)
+            }
             val reportProgress: (Long, Long?) -> Unit = { bytes, total ->
                 val now = SystemClock.elapsedRealtime()
                 if (now - lastProgressAt >= 1_000L || bytes == total) {

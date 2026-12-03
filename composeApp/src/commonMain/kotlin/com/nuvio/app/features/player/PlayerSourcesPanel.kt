@@ -125,7 +125,7 @@ fun PlayerSourcesPanel(
                 onSelected = { languageFilter = it },
                 contentPadding = PaddingValues(vertical = 4.dp),
             )
-            val languageFilteredState = streamsUiState.withLanguageFilter(languageFilter)
+            val languageFilteredState = remember(streamsUiState, languageFilter) { streamsUiState.withLanguageFilter(languageFilter) }
 
             // Two columns like the TV and phone apps: sources on the left, the links of the selected one on the right.
             BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {

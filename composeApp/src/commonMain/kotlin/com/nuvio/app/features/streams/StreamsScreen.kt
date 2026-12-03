@@ -477,7 +477,7 @@ private fun MobileStreamsLayout(
                     onSelected = { languageFilter = it },
                 )
                 StreamList(
-                    uiState = uiState.withLanguageFilter(languageFilter),
+                    uiState = remember(uiState, languageFilter) { uiState.withLanguageFilter(languageFilter) },
                     debridEnabled = debridEnabled,
                     appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
                     onStreamSelected = onStreamSelected,
@@ -753,7 +753,10 @@ internal fun StreamList(
                         showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
                         showAddonLogo = streamBadgeSettings.showAddonLogo,
                         badgePlacement = streamBadgeSettings.badgePlacement,
-                        onClick = { onStreamSelected(shared.stream, resumePositionMs, resumeProgressFraction) },
+                        onClick = {
+                            com.nuvio.app.features.player.PreferredLanguageMemory.learnFromStream(shared.stream)
+                            onStreamSelected(shared.stream, resumePositionMs, resumeProgressFraction)
+                        },
                         outlined = true,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -873,6 +876,7 @@ private fun LazyListScope.streamSection(
                 badgePlacement = badgePlacement,
                 onClick = {
                     if (isSelectable) {
+                        com.nuvio.app.features.player.PreferredLanguageMemory.learnFromStream(stream)
                         onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
                     } else if (isUnsupportedTorrentStream) {
                         NuvioToastController.show(torrentNotSupportedText)

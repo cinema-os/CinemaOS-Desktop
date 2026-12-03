@@ -418,6 +418,17 @@ internal fun StreamDestination(
     }
 
     val streamsUiState by StreamsRepository.uiState.collectAsStateWithLifecycle()
+
+    // The player's Sources panel starts from the links this screen already fetched instead of scraping again.
+    fun seedPlayerSources() {
+        com.nuvio.app.features.player.PlayerStreamsRepository.seedSources(
+            type = launch.type,
+            videoId = effectiveVideoId,
+            season = launch.seasonNumber,
+            episode = launch.episodeNumber,
+            groups = streamsUiState.groups,
+        )
+    }
     val expectedStreamsRequestToken = StreamsRepository.requestToken(
         type = launch.type,
         videoId = effectiveVideoId,
@@ -581,6 +592,7 @@ internal fun StreamDestination(
         StreamsRepository.consumeAutoPlay()
         StreamsRepository.cancelLoading()
         autoPlayNavigationStarted = true
+        seedPlayerSources()
         val launchId = PlayerLaunchStore.put(playerLaunch)
         navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title)) {
             popUpTo<StreamRoute> { inclusive = true }
@@ -626,6 +638,7 @@ internal fun StreamDestination(
             contentLanguage = resolveLaunchContentLanguage(),
             openSourcesOnStart = true,
         )
+        seedPlayerSources()
         val launchId = PlayerLaunchStore.put(playerLaunch)
         navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title)) {
             popUpTo<StreamRoute> { inclusive = true }
@@ -828,6 +841,7 @@ internal fun StreamDestination(
             return
         }
 
+        seedPlayerSources()
         val launchId = PlayerLaunchStore.put(playerLaunch)
         StreamsRepository.cancelLoading()
         navController.navigate(

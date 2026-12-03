@@ -563,10 +563,15 @@ fun HomeScreen(
     val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()
     LaunchedEffect(continueWatchingItems, upcomingItems) {
         // Feeds the Android home-screen widgets (no-op elsewhere).
-        com.nuvio.app.features.widgets.HomeWidgetPublisher.publish(
-            continueWatching = continueWatchingItems.toHomeWidgetItems(),
-            upcoming = upcomingItems.toHomeWidgetItems(),
-        )
+        val widgetContinue = continueWatchingItems
+        val widgetUpcoming = upcomingItems
+        // Off the main thread: it reads and writes SharedPreferences and refreshes the widgets.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.nuvio.app.features.widgets.HomeWidgetPublisher.publish(
+                continueWatching = widgetContinue.toHomeWidgetItems(),
+                upcoming = widgetUpcoming.toHomeWidgetItems(),
+            )
+        }
     }
 
     ScreenActivityEffect(activeProfileId, continueWatchingItems.isNotEmpty(), hasUserScrolledContinueWatching) { active ->
