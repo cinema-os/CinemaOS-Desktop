@@ -252,7 +252,7 @@ internal fun FoldControls(
             Tile(
                 onClick = interact(onTogglePlayback),
                 modifier = Modifier.weight(1.4f).fillMaxHeight(),
-                background = MaterialTheme.themePalette.accentBrush(),
+                accentFill = MaterialTheme.themePalette.accentBrush(),
             ) {
                 if (playbackSnapshot.isLoading) {
                     Spacer(modifier = Modifier.size(NuvioTokens.Icon.xxl))
@@ -325,12 +325,14 @@ private fun Tile(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     background: Brush = SolidColor(TileColor),
+    accentFill: Brush? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
         modifier = modifier
             .clip(TileShape)
             .background(background)
+            .then(if (accentFill != null) Modifier.background(accentFill, alpha = 0.5f) else Modifier)
             .border(NuvioTokens.Border.thin, TileBorder, TileShape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
