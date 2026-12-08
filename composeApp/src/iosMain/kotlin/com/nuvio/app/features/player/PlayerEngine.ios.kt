@@ -179,6 +179,7 @@ actual fun PlatformPlayerSurface(
                             language = trackLanguage,
                             trackId = trackId,
                         ),
+                        formatBadge = subtitleFormatBadgeForCodec(bridge.getSubtitleTrackCodec(i)),
                     )
                 }
                 Logger.d(TAG) { "getSubtitleTracks: found ${tracks.size} tracks" }
@@ -284,6 +285,8 @@ actual fun PlatformPlayerSurface(
             override fun setSubtitleDelayMs(delayMs: Int) {
                 bridge.setSubtitleDelayMs(delayMs.coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS))
             }
+
+            override val rendersAssNatively = true
 
             override fun applySubtitleStyle(style: SubtitleStyleState) {
                 subtitleStyle = style
