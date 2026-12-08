@@ -48,7 +48,7 @@ data class AppUpdaterUiState(
 
 private const val CHECK_TIMEOUT_MS = 25_000L
 private const val DOWNLOAD_TIMEOUT_MS = 20 * 60_000L
-internal const val QUEST_DOWNLOAD_URL = "https://cinemaos.tech/apps"
+internal const val QUEST_DOWNLOAD_URL = "https://cinemaos.in/apps"
 
 class AppUpdaterController internal constructor(
     private val scope: CoroutineScope,

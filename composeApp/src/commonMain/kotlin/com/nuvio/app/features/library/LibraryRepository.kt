@@ -381,12 +381,12 @@ object LibraryRepository {
         return localState.contains(id, type)
     }
 
-    /** Applies a watchlist row pulled from cinemaos.tech without echoing it back. */
+    /** Applies a watchlist row pulled from cinemaos.in without echoing it back. */
     internal fun cinemaOsSave(item: LibraryItem) {
         saveInternal(item, notifyCinemaOs = false)
     }
 
-    /** Applies a watchlist removal pulled from cinemaos.tech without echoing it back. */
+    /** Applies a watchlist removal pulled from cinemaos.in without echoing it back. */
     internal fun cinemaOsRemove(id: String, type: String) {
         removeInternal(id, type, notifyCinemaOs = false)
     }

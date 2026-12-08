@@ -33,8 +33,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 /**
- * cinemaos.tech account: shows signed-in state (sign out lives on the Account page), or the device login (code + QR that the
- * user approves on cinemaos.tech/tv-login, or "Sign in on this phone" which opens the same page
+ * cinemaos.in account: shows signed-in state (sign out lives on the Account page), or the device login (code + QR that the
+ * user approves on cinemaos.in/tv-login, or "Sign in on this phone" which opens the same page
  * with the code pre-filled in the browser while the app keeps polling).
  */
 @Composable
@@ -65,7 +65,7 @@ internal fun CinemaOsAccountCard() {
             while (isActive && service.session.value == null) {
                 val started = service.startDeviceLogin().getOrNull()
                 if (started == null) {
-                    error = "Cannot reach cinemaos.tech. Retrying..."
+                    error = "Cannot reach cinemaos.in. Retrying..."
                     delay(5_000)
                     continue
                 }
@@ -141,7 +141,7 @@ internal fun CinemaOsAccountCard() {
                 text = if (isSyncing) {
                     "Syncing continue watching and watchlist..."
                 } else {
-                    "Continue watching and watchlist are synced with cinemaos.tech."
+                    "Continue watching and watchlist are synced with cinemaos.in."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -154,7 +154,7 @@ internal fun CinemaOsAccountCard() {
             )
         } else if (!flowActive) {
             Text(
-                text = "Sign in with your cinemaos.tech account to sync continue watching and your watchlist.",
+                text = "Sign in with your cinemaos.in account to sync continue watching and your watchlist.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -228,7 +228,7 @@ internal fun CinemaOsAccountCard() {
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     NuvioPrimaryButton(
-                        text = "Open cinemaos.tech to approve",
+                        text = "Open cinemaos.in to approve",
                         onClick = { runCatching { uriHandler.openUri(dc.verificationUrlComplete) } },
                     )
                 }

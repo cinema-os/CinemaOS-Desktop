@@ -196,7 +196,7 @@ private fun AccountSettingsBody(
         dismissText = stringResource(Res.string.action_cancel),
         onConfirm = {
             showSignOutConfirm = false
-            // One sign-out for everything: the cinemaos.tech website account and the app account.
+            // One sign-out for everything: the cinemaos.in website account and the app account.
             CinemaOsAccount.service.signOut()
             scope.launch { AuthRepository.signOut() }
         },
