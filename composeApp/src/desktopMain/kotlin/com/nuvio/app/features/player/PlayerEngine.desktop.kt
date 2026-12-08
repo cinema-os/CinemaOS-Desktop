@@ -257,7 +257,7 @@ private fun NativePlayerSurface(
         controller.attach(
             sourceUrl = sourceUrl,
             sourceHeaders = playbackHeaders,
-            lavfOptions = clearKeys?.let(::clearKeyLavfOptions).orEmpty(),
+            lavfOptions = desktopLavfOptions(sourceUrl, playbackHeaders, clearKeys),
             playWhenReady = playWhenReady,
             initialPositionMs = initialPositionMs,
             decoderPriority = decoderPriority,
