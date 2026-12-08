@@ -60,6 +60,7 @@ import nuvio.composeapp.generated.resources.compose_nav_library
 import nuvio.composeapp.generated.resources.compose_nav_profile
 import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.compose_nav_settings
+import nuvio.composeapp.generated.resources.sidebar_anime
 import nuvio.composeapp.generated.resources.sidebar_library
 import nuvio.composeapp.generated.resources.sidebar_search
 import org.jetbrains.compose.resources.stringResource
@@ -137,6 +138,12 @@ internal fun MainTabsDestination(
                     onClick = { onTabSelected(AppScreenTab.Home) },
                     icon = Icons.Filled.Home,
                     label = stringResource(Res.string.compose_nav_home),
+                ),
+                FloatingNavigationItem(
+                    selected = selectedTab == AppScreenTab.Anime,
+                    onClick = { onTabSelected(AppScreenTab.Anime) },
+                    drawable = Res.drawable.sidebar_anime,
+                    label = stringResource(Res.string.compose_nav_anime),
                 ),
                 FloatingNavigationItem(
                     selected = selectedTab == AppScreenTab.Search,
