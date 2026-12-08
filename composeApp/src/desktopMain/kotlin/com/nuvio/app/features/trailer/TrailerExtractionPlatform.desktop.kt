@@ -52,7 +52,7 @@ internal object TrailerExtractionPlatform {
 
     private val playerAlignedDns = object : Dns {
         override fun lookup(hostname: String): List<InetAddress> {
-            val addresses = Dns.SYSTEM.lookup(hostname)
+            val addresses = com.nuvio.app.core.network.DohDns.lookup(hostname)
             return if (com.nuvio.app.isWindows && hasGlobalIpv6Address) {
                 addresses.sortedBy { it !is Inet6Address }
             } else {

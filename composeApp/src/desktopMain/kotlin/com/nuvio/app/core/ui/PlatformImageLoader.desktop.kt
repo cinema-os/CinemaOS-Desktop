@@ -51,6 +51,7 @@ private val DesktopImageOkHttpClient: OkHttpClient by lazy {
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .writeTimeout(10, TimeUnit.SECONDS)
+        .dns(com.nuvio.app.core.network.DesktopIPv4FirstDns())
         .build()
 }
 

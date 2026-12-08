@@ -25,6 +25,7 @@ private val containerIndexHttpClient: OkHttpClient by lazy {
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(4, TimeUnit.SECONDS)
         .callTimeout(5, TimeUnit.SECONDS)
+        .dns(com.nuvio.app.core.network.DesktopIPv4FirstDns())
         .followRedirects(true)
         .followSslRedirects(true)
         .build()
