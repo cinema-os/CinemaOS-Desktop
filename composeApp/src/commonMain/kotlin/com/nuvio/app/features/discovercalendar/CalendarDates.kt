@@ -1,4 +1,4 @@
-package com.nuvio.app.features.calendar
+package com.nuvio.app.features.discovercalendar
 
 /** Small Gregorian date helpers so the calendar does not need a date-time library. */
 internal data class CalendarMonth(val year: Int, val month: Int) {

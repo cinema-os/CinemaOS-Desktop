@@ -1,4 +1,4 @@
-package com.nuvio.app.features.calendar
+package com.nuvio.app.features.discovercalendar
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -72,57 +72,57 @@ import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
-import nuvio.composeapp.generated.resources.calendar_day_header
-import nuvio.composeapp.generated.resources.calendar_empty_sources
-import nuvio.composeapp.generated.resources.calendar_episode_count
-import nuvio.composeapp.generated.resources.calendar_episode_range
-import nuvio.composeapp.generated.resources.calendar_episode_single
-import nuvio.composeapp.generated.resources.calendar_load_failed
-import nuvio.composeapp.generated.resources.calendar_month_1
-import nuvio.composeapp.generated.resources.calendar_month_10
-import nuvio.composeapp.generated.resources.calendar_month_11
-import nuvio.composeapp.generated.resources.calendar_month_12
-import nuvio.composeapp.generated.resources.calendar_month_2
-import nuvio.composeapp.generated.resources.calendar_month_3
-import nuvio.composeapp.generated.resources.calendar_month_4
-import nuvio.composeapp.generated.resources.calendar_month_5
-import nuvio.composeapp.generated.resources.calendar_month_6
-import nuvio.composeapp.generated.resources.calendar_month_7
-import nuvio.composeapp.generated.resources.calendar_month_8
-import nuvio.composeapp.generated.resources.calendar_month_9
-import nuvio.composeapp.generated.resources.calendar_month_title
-import nuvio.composeapp.generated.resources.calendar_movie_release
-import nuvio.composeapp.generated.resources.calendar_my_shows
-import nuvio.composeapp.generated.resources.calendar_next_month
-import nuvio.composeapp.generated.resources.calendar_nothing_on_day
-import nuvio.composeapp.generated.resources.calendar_nothing_this_month
-import nuvio.composeapp.generated.resources.calendar_prev_month
-import nuvio.composeapp.generated.resources.calendar_refresh
-import nuvio.composeapp.generated.resources.calendar_switch_to_grid
-import nuvio.composeapp.generated.resources.calendar_switch_to_list
-import nuvio.composeapp.generated.resources.calendar_today
-import nuvio.composeapp.generated.resources.calendar_weekday_1
-import nuvio.composeapp.generated.resources.calendar_weekday_2
-import nuvio.composeapp.generated.resources.calendar_weekday_3
-import nuvio.composeapp.generated.resources.calendar_weekday_4
-import nuvio.composeapp.generated.resources.calendar_weekday_5
-import nuvio.composeapp.generated.resources.calendar_weekday_6
-import nuvio.composeapp.generated.resources.calendar_weekday_7
+import nuvio.composeapp.generated.resources.discover_calendar_day_header
+import nuvio.composeapp.generated.resources.discover_calendar_empty_sources
+import nuvio.composeapp.generated.resources.discover_calendar_episode_count
+import nuvio.composeapp.generated.resources.discover_calendar_episode_range
+import nuvio.composeapp.generated.resources.discover_calendar_episode_single
+import nuvio.composeapp.generated.resources.discover_calendar_load_failed
+import nuvio.composeapp.generated.resources.discover_calendar_month_1
+import nuvio.composeapp.generated.resources.discover_calendar_month_10
+import nuvio.composeapp.generated.resources.discover_calendar_month_11
+import nuvio.composeapp.generated.resources.discover_calendar_month_12
+import nuvio.composeapp.generated.resources.discover_calendar_month_2
+import nuvio.composeapp.generated.resources.discover_calendar_month_3
+import nuvio.composeapp.generated.resources.discover_calendar_month_4
+import nuvio.composeapp.generated.resources.discover_calendar_month_5
+import nuvio.composeapp.generated.resources.discover_calendar_month_6
+import nuvio.composeapp.generated.resources.discover_calendar_month_7
+import nuvio.composeapp.generated.resources.discover_calendar_month_8
+import nuvio.composeapp.generated.resources.discover_calendar_month_9
+import nuvio.composeapp.generated.resources.discover_calendar_month_title
+import nuvio.composeapp.generated.resources.discover_calendar_movie_release
+import nuvio.composeapp.generated.resources.discover_calendar_my_shows
+import nuvio.composeapp.generated.resources.discover_calendar_next_month
+import nuvio.composeapp.generated.resources.discover_calendar_nothing_on_day
+import nuvio.composeapp.generated.resources.discover_calendar_nothing_this_month
+import nuvio.composeapp.generated.resources.discover_calendar_prev_month
+import nuvio.composeapp.generated.resources.discover_calendar_refresh
+import nuvio.composeapp.generated.resources.discover_calendar_switch_to_grid
+import nuvio.composeapp.generated.resources.discover_calendar_switch_to_list
+import nuvio.composeapp.generated.resources.discover_calendar_today
+import nuvio.composeapp.generated.resources.discover_calendar_weekday_1
+import nuvio.composeapp.generated.resources.discover_calendar_weekday_2
+import nuvio.composeapp.generated.resources.discover_calendar_weekday_3
+import nuvio.composeapp.generated.resources.discover_calendar_weekday_4
+import nuvio.composeapp.generated.resources.discover_calendar_weekday_5
+import nuvio.composeapp.generated.resources.discover_calendar_weekday_6
+import nuvio.composeapp.generated.resources.discover_calendar_weekday_7
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 private val MonthNames: List<StringResource> = listOf(
-    Res.string.calendar_month_1, Res.string.calendar_month_2, Res.string.calendar_month_3,
-    Res.string.calendar_month_4, Res.string.calendar_month_5, Res.string.calendar_month_6,
-    Res.string.calendar_month_7, Res.string.calendar_month_8, Res.string.calendar_month_9,
-    Res.string.calendar_month_10, Res.string.calendar_month_11, Res.string.calendar_month_12,
+    Res.string.discover_calendar_month_1, Res.string.discover_calendar_month_2, Res.string.discover_calendar_month_3,
+    Res.string.discover_calendar_month_4, Res.string.discover_calendar_month_5, Res.string.discover_calendar_month_6,
+    Res.string.discover_calendar_month_7, Res.string.discover_calendar_month_8, Res.string.discover_calendar_month_9,
+    Res.string.discover_calendar_month_10, Res.string.discover_calendar_month_11, Res.string.discover_calendar_month_12,
 )
 
 private val WeekdayNames: List<StringResource> = listOf(
-    Res.string.calendar_weekday_1, Res.string.calendar_weekday_2, Res.string.calendar_weekday_3,
-    Res.string.calendar_weekday_4, Res.string.calendar_weekday_5, Res.string.calendar_weekday_6,
-    Res.string.calendar_weekday_7,
+    Res.string.discover_calendar_weekday_1, Res.string.discover_calendar_weekday_2, Res.string.discover_calendar_weekday_3,
+    Res.string.discover_calendar_weekday_4, Res.string.discover_calendar_weekday_5, Res.string.discover_calendar_weekday_6,
+    Res.string.discover_calendar_weekday_7,
 )
 
 private sealed interface CalendarUiState {
@@ -282,7 +282,7 @@ fun CalendarScreen(
                         }
                     } else if (listView) {
                         if (byDate.isEmpty()) {
-                            item(key = "calendar_month_empty") { EmptyLine(stringResource(Res.string.calendar_nothing_this_month)) }
+                            item(key = "calendar_month_empty") { EmptyLine(stringResource(Res.string.discover_calendar_nothing_this_month)) }
                         }
                         byDate.keys.sorted().forEach { date ->
                             item(key = "header_$date") {
@@ -330,7 +330,7 @@ private fun LazyListScope.dayPanel(
 ) {
     item(key = "panel_header_$date") { DayHeader(date = date, isToday = date == today) }
     if (entries.isEmpty()) {
-        item(key = "panel_empty_$date") { EmptyLine(stringResource(Res.string.calendar_nothing_on_day)) }
+        item(key = "panel_empty_$date") { EmptyLine(stringResource(Res.string.discover_calendar_nothing_on_day)) }
     } else {
         items(entries, key = { "panel_${it.key}" }) { entry ->
             CalendarEntryRow(entry = entry, onClick = { onOpenMeta(entry.preview) })
@@ -356,14 +356,14 @@ private fun CalendarBody(
         }
 
         state is CalendarUiState.Error -> HomeEmptyStateCard(
-            title = stringResource(Res.string.calendar_load_failed),
+            title = stringResource(Res.string.discover_calendar_load_failed),
             message = "",
             actionLabel = stringResource(Res.string.action_retry),
             onActionClick = onRetry,
         )
 
         noSources -> HomeEmptyStateCard(
-            title = stringResource(Res.string.calendar_nothing_this_month),
+            title = stringResource(Res.string.discover_calendar_nothing_this_month),
             message = "",
         )
 
@@ -388,7 +388,7 @@ private fun CalendarHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(
-                    Res.string.calendar_month_title,
+                    Res.string.discover_calendar_month_title,
                     stringResource(MonthNames[month.month - 1]),
                     month.year,
                 ),
@@ -404,14 +404,14 @@ private fun CalendarHeader(
             IconButton(onClick = onPrev) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                    contentDescription = stringResource(Res.string.calendar_prev_month),
+                    contentDescription = stringResource(Res.string.discover_calendar_prev_month),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
             IconButton(onClick = onNext) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                    contentDescription = stringResource(Res.string.calendar_next_month),
+                    contentDescription = stringResource(Res.string.discover_calendar_next_month),
                     tint = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -421,7 +421,7 @@ private fun CalendarHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HeaderPill(
-                text = stringResource(if (listView) Res.string.calendar_switch_to_grid else Res.string.calendar_switch_to_list),
+                text = stringResource(if (listView) Res.string.discover_calendar_switch_to_grid else Res.string.discover_calendar_switch_to_list),
                 icon = { tint ->
                     Icon(
                         imageVector = if (listView) Icons.Rounded.CalendarMonth else Icons.AutoMirrored.Rounded.ViewList,
@@ -433,19 +433,19 @@ private fun CalendarHeader(
                 onClick = onToggleView,
             )
             HeaderPill(
-                text = stringResource(Res.string.calendar_my_shows),
+                text = stringResource(Res.string.discover_calendar_my_shows),
                 icon = null,
                 selected = myShowsOnly,
                 onClick = onToggleMyShows,
             )
             if (!isCurrentMonth) {
-                HeaderPill(text = stringResource(Res.string.calendar_today), icon = null, onClick = onToday)
+                HeaderPill(text = stringResource(Res.string.discover_calendar_today), icon = null, onClick = onToday)
             }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = onRefresh) {
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
-                    contentDescription = stringResource(Res.string.calendar_refresh),
+                    contentDescription = stringResource(Res.string.discover_calendar_refresh),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -621,14 +621,14 @@ private fun DayHeader(date: String, isToday: Boolean, modifier: Modifier = Modif
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = stringResource(Res.string.calendar_day_header, weekday, formatted),
+            text = stringResource(Res.string.discover_calendar_day_header, weekday, formatted),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
         )
         if (isToday) {
             Text(
-                text = stringResource(Res.string.calendar_today),
+                text = stringResource(Res.string.discover_calendar_today),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimary,
@@ -707,14 +707,14 @@ private fun entrySubtitle(entry: CalendarEntry): String {
     val season = entry.seasonNumber
     val episodes = entry.episodeNumbers
     return when {
-        entry.isMovie || season == null || episodes.isEmpty() -> stringResource(Res.string.calendar_movie_release)
-        episodes.size == 1 -> stringResource(Res.string.calendar_episode_single, season, episodes.first())
+        entry.isMovie || season == null || episodes.isEmpty() -> stringResource(Res.string.discover_calendar_movie_release)
+        episodes.size == 1 -> stringResource(Res.string.discover_calendar_episode_single, season, episodes.first())
         else -> stringResource(
-            Res.string.calendar_episode_range,
+            Res.string.discover_calendar_episode_range,
             season,
             episodes.first(),
             episodes.last(),
-            pluralStringResource(Res.plurals.calendar_episode_count, episodes.size, episodes.size),
+            pluralStringResource(Res.plurals.discover_calendar_episode_count, episodes.size, episodes.size),
         )
     }
 }

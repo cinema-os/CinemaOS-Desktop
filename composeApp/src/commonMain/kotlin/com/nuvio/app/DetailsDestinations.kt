@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import com.nuvio.app.features.calendar.CalendarScreen
+import com.nuvio.app.features.discovercalendar.CalendarScreen
 import com.nuvio.app.features.details.MetaDetailsScreen
 import com.nuvio.app.features.details.MovieCollectionScreen
 import com.nuvio.app.features.details.PersonDetailScreen
@@ -16,7 +16,7 @@ import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.providers.ProviderScreen
 import com.nuvio.app.features.tmdb.TmdbEntityKind
 import com.nuvio.app.features.tmdb.TmdbService
-import com.nuvio.app.navigation.CalendarRoute
+import com.nuvio.app.navigation.DiscoverCalendarRoute
 import com.nuvio.app.navigation.DetailRoute
 import com.nuvio.app.navigation.EntityBrowseRoute
 import com.nuvio.app.navigation.MovieCollectionRoute
@@ -195,8 +195,8 @@ internal fun MovieCollectionDestination(
 }
 
 @Composable
-internal fun CalendarDestination(
-    route: CalendarRoute,
+internal fun DiscoverCalendarDestination(
+    route: DiscoverCalendarRoute,
     navController: NuvioNavigator,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)

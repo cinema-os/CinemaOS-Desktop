@@ -116,7 +116,7 @@ fun LibraryScreen(
     onPreviewClick: ((MetaPreview) -> Unit)? = null,
     onPreviewLongClick: ((MetaPreview) -> Unit)? = null,
     onDownloadsClick: (() -> Unit)? = null,
-    onCalendarClick: (() -> Unit)? = null,
+    onDiscoverCalendarClick: (() -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
 ) {
     val uiState by remember {
@@ -385,11 +385,11 @@ fun LibraryScreen(
                                         }
                                     }
                                 }
-                                if (onCalendarClick != null) {
-                                    IconButton(onClick = onCalendarClick) {
+                                if (onDiscoverCalendarClick != null) {
+                                    IconButton(onClick = onDiscoverCalendarClick) {
                                         Icon(
                                             imageVector = Icons.Rounded.CalendarMonth,
-                                            contentDescription = stringResource(Res.string.calendar_open),
+                                            contentDescription = stringResource(Res.string.discover_calendar_open),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }

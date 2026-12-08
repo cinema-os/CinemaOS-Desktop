@@ -1,4 +1,4 @@
-package com.nuvio.app.features.calendar
+package com.nuvio.app.features.discovercalendar
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpGetText
