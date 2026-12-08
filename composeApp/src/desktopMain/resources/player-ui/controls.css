@@ -231,7 +231,7 @@ button:disabled {
 .player.error-active .header-actions,
 .player.error-active .center-controls,
 .player.error-active .progress,
-.player.error-active .modal-layer {
+.player.error-active .modal-layer:not(#sourceModal) {
   opacity: 0;
   pointer-events: none;
 }
@@ -3931,4 +3931,175 @@ svg {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* CinemaOS player chrome follows the phone layout with room for desktop window controls. */
+.header {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.header-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  width: min(55%, 760px);
+}
+
+.header-title .header-button {
+  flex-shrink: 0;
+}
+
+.header-title .metadata {
+  padding-block: 2px 0;
+}
+
+.header-title .title {
+  -webkit-line-clamp: 1;
+}
+
+.center-controls {
+  gap: clamp(24px, 7vw, 88px);
+}
+
+.center-controls button {
+  width: 64px;
+  height: 64px;
+  padding: 0;
+}
+
+.center-controls .play-control {
+  width: 82px;
+  height: 82px;
+}
+
+.center-controls .side-control svg {
+  width: 32px;
+  height: 32px;
+}
+
+.center-controls .play-control svg {
+  width: 52px;
+  height: 52px;
+}
+
+.action-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 6px;
+}
+
+.action-row .playback-status {
+  margin: 0;
+  gap: 6px;
+}
+
+.playback-tools {
+  justify-self: end;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.playback-tools .action,
+.playback-status .action {
+  display: grid;
+  place-items: center;
+  width: clamp(32px, 4.3vw, 48px);
+  height: 44px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.playback-tools .action svg,
+.playback-status .action svg {
+  width: 23px;
+  height: 23px;
+}
+
+.playback-tools .action span,
+.playback-status .action span {
+  display: none;
+}
+
+.episode-action {
+  grid-column: 2;
+  padding: 0 4px;
+}
+
+.episode-action:not(:has(button:not([hidden]))) {
+  visibility: hidden;
+}
+
+#sourceModal .player-side-panel {
+  width: min(840px, 100vw);
+  background: linear-gradient(110deg, rgba(20, 22, 28, .96), rgba(12, 13, 18, .94));
+}
+
+.source-columns {
+  display: grid;
+  grid-template-columns: minmax(112px, 174px) minmax(0, 1fr);
+  gap: 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+#sourceFilterList {
+  flex-direction: column;
+  align-items: stretch;
+  overflow-x: hidden;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+#sourceFilterList .filter-chip {
+  text-align: left;
+  white-space: normal;
+  border-radius: 12px;
+  flex: 0 0 auto;
+}
+
+#sourceLanguageList {
+  flex: 0 0 auto;
+}
+
+#videoSettingsModal .track-row svg {
+  width: 22px;
+  height: 22px;
+  margin-right: 12px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 680px) {
+  .header-actions {
+    gap: 4px;
+  }
+
+  .center-controls .play-control {
+    width: 66px;
+    height: 66px;
+  }
+
+  .center-controls .play-control svg {
+    width: 42px;
+    height: 42px;
+  }
+
+  .episode-action .action span,
+  .action-row .time-label,
+  .action-row .volume-slider {
+    display: none;
+  }
+}
+
+
+.player.error-active #sourceModal {
+  z-index: 40;
+}
+
+.player.pip-mode .action-row #videoSettingsButton,
+.player.pip-mode .center-controls .side-control {
+  display: none;
 }

@@ -35,6 +35,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.LiveTv
+import nuvio.composeapp.generated.resources.calendar_title
+import nuvio.composeapp.generated.resources.providers_row_title
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -182,6 +186,8 @@ internal data class AppTabActions(
     val onConnectCloudClick: (() -> Unit)? = null,
     val onDownloadsClick: () -> Unit = {},
     val onDiscoverCalendarClick: (() -> Unit)? = null,
+    val onAnimePosterPlay: ((MetaPreview) -> Unit)? = null,
+    val onProvidersClick: (() -> Unit)? = null,
     val onProviderClick: ((com.nuvio.app.features.providers.StreamingProvider) -> Unit)? = null,
     val onCalendarClick: () -> Unit = {},
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
@@ -266,6 +272,7 @@ internal fun AppTabHost(
                         onFolderClick = actions.onFolderClick,
                         onFirstCatalogRendered = actions.onInitialHomeContentRendered,
                         onProviderClick = actions.onProviderClick,
+                        onProvidersClick = actions.onProvidersClick,
                     )
                 }
             }
@@ -276,6 +283,7 @@ internal fun AppTabHost(
                     onCatalogClick = actions.onCatalogClick,
                     onPosterClick = actions.onPosterClick,
                     onPosterLongClick = actions.onPosterLongClick,
+                    onPosterPlay = actions.onAnimePosterPlay,
                 )
             }
 
@@ -764,6 +772,8 @@ internal fun DesktopHoverSidebar(
     sidebarExpanded: Boolean = false,
     sidebarWidth: Dp = DesktopSidebarCollapsedWidth,
     hoverSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    onCalendarClick: () -> Unit,
+    onProvidersClick: () -> Unit,
     profileStackVisible: Boolean = false,
     onProfileStackVisibleChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -806,7 +816,7 @@ internal fun DesktopHoverSidebar(
             } else {
                 0.dp
             }
-            val navColumnHeight = DesktopSidebarItemHeight * 5
+            val navColumnHeight = DesktopSidebarItemHeight * 7
             val centeredNavTop = ((maxHeight - navColumnHeight) / 2).coerceAtLeast(0.dp)
             val availableNavOffset = (maxHeight - navColumnHeight - centeredNavTop).coerceAtLeast(0.dp)
             val navColumnOffset = (minNavTop - centeredNavTop)
@@ -922,6 +932,21 @@ internal fun DesktopHoverSidebar(
                         modifier = Modifier.size(DesktopSidebarIconSize),
                         tint = color,
                     )
+                }
+                listOf(
+                    Triple(Res.string.providers_row_title, Icons.Filled.LiveTv, onProvidersClick),
+                    Triple(Res.string.calendar_title, Icons.Filled.CalendarMonth, onCalendarClick),
+                ).forEach { (label, icon, onClick) ->
+                    val title = stringResource(label)
+                    DesktopSidebarItem(
+                        id = if (label == Res.string.calendar_title) "sidebar_calendar" else "sidebar_providers",
+                        label = title,
+                        selected = false,
+                        expanded = sidebarExpanded,
+                        onClick = onClick,
+                    ) { color ->
+                        Icon(icon, title, Modifier.size(DesktopSidebarIconSize), tint = color)
+                    }
                 }
                 DesktopSidebarItem(
                     id = "sidebar_settings",

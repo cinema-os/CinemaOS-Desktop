@@ -14,6 +14,9 @@ import com.nuvio.app.features.details.PersonDetailScreen
 import com.nuvio.app.features.details.TmdbEntityBrowseScreen
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.providers.ProviderScreen
+import com.nuvio.app.features.providers.DesktopProviderScreen
+import com.nuvio.app.features.providers.ProvidersDirectory
+import com.nuvio.app.navigation.ProvidersRoute
 import com.nuvio.app.features.tmdb.TmdbEntityKind
 import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.navigation.DiscoverCalendarRoute
@@ -48,7 +51,7 @@ internal typealias ContentPlayAction = (
 ) -> Unit
 
 @Composable
-internal fun rememberOpenMeta(navController: NuvioNavigator): (MetaPreview) -> Unit {
+internal fun rememberOpenMeta(navController: NuvioNavigator, playOnOpen: Boolean = false): (MetaPreview) -> Unit {
     val scope = rememberCoroutineScope()
     return { preview ->
         scope.launch {
@@ -64,7 +67,7 @@ internal fun rememberOpenMeta(navController: NuvioNavigator): (MetaPreview) -> U
             } else {
                 preview.id
             }
-            navController.openPreview(preview.copy(id = resolvedId))
+            navController.openPreview(preview.copy(id = resolvedId), playOnOpen)
         }
     }
 }
@@ -87,6 +90,7 @@ internal fun DetailsDestination(
     MetaDetailsScreen(
         type = route.type,
         id = route.id,
+        playOnOpen = route.playOnOpen,
         onBack = onBack,
         onPlay = onPlay,
         onPlayManually = onPlayManually,
@@ -213,6 +217,17 @@ internal fun ProviderDestination(
     navController: NuvioNavigator,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
+    if (isDesktop) {
+        DesktopProviderScreen(
+            providerId = route.providerId,
+            providerName = route.providerName,
+            logoPath = route.logoPath,
+            onBack = onBack,
+            onOpenMeta = rememberOpenMeta(navController),
+            onPlayMeta = rememberOpenMeta(navController, playOnOpen = true),
+        )
+        return
+    }
     ProviderScreen(
         providerId = route.providerId,
         providerName = route.providerName,
@@ -220,5 +235,15 @@ internal fun ProviderDestination(
         onBack = onBack,
         onOpenMeta = rememberOpenMeta(navController),
         modifier = Modifier.fillMaxSize(),
+    )
+}
+
+@Composable
+internal fun ProvidersDestination(route: ProvidersRoute, navController: NuvioNavigator) {
+    ProvidersDirectory(
+        onBack = rememberGuardedPopBackStack(navController, route),
+        onProviderClick = { provider ->
+            navController.navigate(ProviderRoute(provider.id, provider.name, provider.logoPath))
+        },
     )
 }

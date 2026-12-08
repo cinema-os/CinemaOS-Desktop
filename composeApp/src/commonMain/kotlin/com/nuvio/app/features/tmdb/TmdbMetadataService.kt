@@ -3,7 +3,6 @@ package com.nuvio.app.features.tmdb
 import com.nuvio.app.isDesktop
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaPerson
@@ -1203,10 +1202,9 @@ object TmdbMetadataService {
         endpoint: String,
         query: Map<String, String> = emptyMap(),
     ): T? {
-        val apiKey = TmdbSettingsRepository.effectiveApiKey().takeIf(String::isNotBlank) ?: return null
-        val url = buildTmdbUrl(endpoint = endpoint, apiKey = apiKey, query = query)
+        val apiKey = TmdbSettingsRepository.effectiveApiKey()
         return runCatching {
-            json.decodeFromString<T>(httpGetText(url))
+            json.decodeFromString<T>(fetchTmdbText(endpoint, apiKey, query))
         }.onFailure { error ->
             log.w { "TMDB request failed for $endpoint: ${error.message}" }
         }.getOrNull()

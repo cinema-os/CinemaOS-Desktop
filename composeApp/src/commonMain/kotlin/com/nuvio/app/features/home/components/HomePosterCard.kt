@@ -22,6 +22,7 @@ fun HomePosterCard(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     showLandscapeOverlay: Boolean = true,
+    onPlay: (() -> Unit)? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val isLandscapeMode = useLandscapeBackdropMode || posterCardStyle.catalogLandscapeModeEnabled
@@ -71,6 +72,7 @@ fun HomePosterCard(
             onClick = onClick,
             onLongClick = onLongClick,
             hoverInteractionSource = sharedHoverSource,
+            onPlay = onPlay,
         )
     }
 }

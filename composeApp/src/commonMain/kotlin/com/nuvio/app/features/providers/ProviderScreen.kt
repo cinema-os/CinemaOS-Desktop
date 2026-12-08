@@ -331,7 +331,7 @@ private fun ProviderHeader(
 }
 
 @Composable
-private fun ProviderTabs(
+internal fun ProviderTabs(
     isTv: Boolean,
     onTabChange: (Boolean) -> Unit,
 ) {

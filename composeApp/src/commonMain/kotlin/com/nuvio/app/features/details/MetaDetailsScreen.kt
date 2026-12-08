@@ -229,6 +229,7 @@ fun MetaDetailsScreen(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     modifier: Modifier = Modifier,
+    playOnOpen: Boolean = false,
 ) {
     val playbackAvailability = rememberPlaybackAvailability()
     val shuffleProfile by remember {
@@ -287,6 +288,7 @@ fun MetaDetailsScreen(
         PlayerSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
+    var playOnOpenHandled by rememberSaveable(type, id) { mutableStateOf(false) }
     var autoLoadAttempted by remember(type, id) { mutableStateOf(false) }
     var observedOfflineState by remember(type, id) { mutableStateOf(false) }
     var selectedEpisodeForActions by remember(type, id) { mutableStateOf<MetaVideo?>(null) }
@@ -896,6 +898,13 @@ fun MetaDetailsScreen(
                                 movieProgress?.lastPositionMs,
                             )
                         }
+                    }
+                }
+                val canPlayOnOpen = isPrimaryPlayEnabled && (meta.type != "series" || seriesAction != null)
+                LaunchedEffect(playOnOpen, canPlayOnOpen, uiState.isLoading) {
+                    if (playOnOpen && !playOnOpenHandled && canPlayOnOpen && !uiState.isLoading) {
+                        playOnOpenHandled = true
+                        onPrimaryPlayClick()
                     }
                 }
                 val manualPlayHandler = onPlayManually

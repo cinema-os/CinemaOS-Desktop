@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.LiveTv
+import nuvio.composeapp.generated.resources.calendar_title
+import nuvio.composeapp.generated.resources.providers_row_title
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -132,32 +136,50 @@ internal fun MainTabsDestination(
             (isTabletLayout && !useNativeBottomTabs && !isDesktop) ||
             (!isDesktop && !isTabletLayout && !useNativeBottomTabs && navBarStyleSetting != NavBarStyle.CLASSIC)
         val floatingNavigationItems = if (needsFloatingNavigationItems) {
-            listOf(
-                FloatingNavigationItem(
-                    selected = selectedTab == AppScreenTab.Home,
-                    onClick = { onTabSelected(AppScreenTab.Home) },
-                    icon = Icons.Filled.Home,
-                    label = stringResource(Res.string.compose_nav_home),
-                ),
-                FloatingNavigationItem(
-                    selected = selectedTab == AppScreenTab.Anime,
-                    onClick = { onTabSelected(AppScreenTab.Anime) },
-                    drawable = Res.drawable.sidebar_anime,
-                    label = stringResource(Res.string.compose_nav_anime),
-                ),
-                FloatingNavigationItem(
-                    selected = selectedTab == AppScreenTab.Search,
-                    onClick = { onTabSelected(AppScreenTab.Search) },
-                    drawable = Res.drawable.sidebar_search,
-                    label = stringResource(Res.string.compose_nav_search),
-                ),
-                FloatingNavigationItem(
-                    selected = selectedTab == AppScreenTab.Library,
-                    onClick = { onTabSelected(AppScreenTab.Library) },
-                    drawable = Res.drawable.sidebar_library,
-                    label = stringResource(Res.string.compose_nav_library),
-                ),
-                FloatingNavigationItem(
+            buildList {
+                addAll(
+                    listOf(
+                        FloatingNavigationItem(
+                            selected = selectedTab == AppScreenTab.Home,
+                            onClick = { onTabSelected(AppScreenTab.Home) },
+                            icon = Icons.Filled.Home,
+                            label = stringResource(Res.string.compose_nav_home),
+                        ),
+                        FloatingNavigationItem(
+                            selected = selectedTab == AppScreenTab.Anime,
+                            onClick = { onTabSelected(AppScreenTab.Anime) },
+                            drawable = Res.drawable.sidebar_anime,
+                            label = stringResource(Res.string.compose_nav_anime),
+                        ),
+                        FloatingNavigationItem(
+                            selected = selectedTab == AppScreenTab.Search,
+                            onClick = { onTabSelected(AppScreenTab.Search) },
+                            drawable = Res.drawable.sidebar_search,
+                            label = stringResource(Res.string.compose_nav_search),
+                        ),
+                        FloatingNavigationItem(
+                            selected = selectedTab == AppScreenTab.Library,
+                            onClick = { onTabSelected(AppScreenTab.Library) },
+                            drawable = Res.drawable.sidebar_library,
+                            label = stringResource(Res.string.compose_nav_library),
+                        ),
+                    ),
+                )
+                if (useDesktopTopBar) {
+                    add(FloatingNavigationItem(
+                        label = stringResource(Res.string.providers_row_title),
+                        selected = false,
+                        onClick = { tabActions.onProvidersClick?.invoke() },
+                        icon = Icons.Filled.LiveTv,
+                    ))
+                    add(FloatingNavigationItem(
+                        label = stringResource(Res.string.calendar_title),
+                        selected = false,
+                        onClick = tabActions.onCalendarClick,
+                        icon = Icons.Filled.CalendarMonth,
+                    ))
+                }
+                add(FloatingNavigationItem(
                     selected = selectedTab == AppScreenTab.Settings,
                     onClick = { onTabSelected(AppScreenTab.Settings) },
                     label = stringResource(if (isDesktop) Res.string.compose_nav_settings else Res.string.compose_nav_profile),
@@ -173,8 +195,8 @@ internal fun MainTabsDestination(
                             popupBelowAnchor = isDesktop || isTabletLayout,
                         )
                     },
-                ),
-            )
+                ))
+            }
         } else {
             emptyList()
         }
@@ -267,6 +289,8 @@ internal fun MainTabsDestination(
                         onTabSelected = onTabSelected,
                         onProfileSelected = onProfileSelected,
                         onAddProfileRequested = onAddProfileRequested,
+                        onProvidersClick = { tabActions.onProvidersClick?.invoke() },
+                        onCalendarClick = tabActions.onCalendarClick,
                         modifier = Modifier.align(Alignment.CenterStart),
                     )
                 }
@@ -345,6 +369,8 @@ private fun DesktopHoverSidebarHost(
     onTabSelected: (AppScreenTab) -> Unit,
     onProfileSelected: (NuvioProfile) -> Unit,
     onAddProfileRequested: () -> Unit,
+    onCalendarClick: () -> Unit,
+    onProvidersClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sidebarHoverSource = remember { MutableInteractionSource() }
@@ -371,6 +397,8 @@ private fun DesktopHoverSidebarHost(
         sidebarExpanded = isSidebarExpanded,
         sidebarWidth = animatedSidebarWidth,
         hoverSource = sidebarHoverSource,
+        onCalendarClick = onCalendarClick,
+        onProvidersClick = onProvidersClick,
         profileStackVisible = isProfileStackVisible,
         onProfileStackVisibleChange = { isProfileStackVisible = it },
         modifier = modifier,

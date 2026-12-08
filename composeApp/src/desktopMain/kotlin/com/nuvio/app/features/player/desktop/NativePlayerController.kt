@@ -125,6 +125,7 @@ internal class NativePlayerController(
     private var pictureInPictureActive = false
     @Volatile
     private var currentVolumeLevel = rememberedVolumeLevel.coerceDesktopPlayerVolumeLevel()
+    private var reportedPrematureEnd: PendingSource? = null
     private var pendingSubtitleDelayMs: Int? = null
     private var pendingNightMode: NightMode = NightMode.OFF
     private var pendingSubtitleStyle: SubtitleStyleState? = null
@@ -819,7 +820,23 @@ internal class NativePlayerController(
 
     fun snapshot(): PlayerPlaybackSnapshot = readState(PlayerPlaybackSnapshot(isLoading = true)) { current ->
         val isLoading = NativePlayerBridge.isLoading(current)
-        val isEnded = NativePlayerBridge.isEnded(current)
+        val rawEnded = NativePlayerBridge.isEnded(current)
+        val duration = NativePlayerBridge.durationMs(current)
+        val position = NativePlayerBridge.positionMs(current)
+        val prematureEnd = rawEnded && (
+            (duration > 5_000L && position < duration - 5_000L && position < duration * 0.95) ||
+                (duration <= 0L && position < 1_000L)
+            )
+        if (prematureEnd) {
+            SwingUtilities.invokeLater {
+                val source = pendingSource
+                if (!releaseRequested && handle == current && source != null && reportedPrematureEnd !== source) {
+                    reportedPrematureEnd = source
+                    source.onError("The stream stopped before the end of playback. Try a different source.")
+                }
+            }
+        }
+        val isEnded = rawEnded && !prematureEnd
         val videoSize = desktopMpvVideoSize { name -> NativePlayerBridge.stringProperty(current, name) }
         fallbackUserAgentHostToRemember?.let { url ->
             if (!isLoading && videoSize.width > 0) {
@@ -828,11 +845,11 @@ internal class NativePlayerController(
             }
         }
         PlayerPlaybackSnapshot(
-            isLoading = isLoading,
-            isPlaying = !NativePlayerBridge.isPaused(current) && !isLoading && !isEnded,
+            isLoading = isLoading && !prematureEnd,
+            isPlaying = !NativePlayerBridge.isPaused(current) && !isLoading && !rawEnded,
             isEnded = isEnded,
-            durationMs = NativePlayerBridge.durationMs(current),
-            positionMs = NativePlayerBridge.positionMs(current),
+            durationMs = duration,
+            positionMs = position,
             bufferedPositionMs = NativePlayerBridge.bufferedPositionMs(current),
             playbackSpeed = NativePlayerBridge.speed(current),
             videoWidth = videoSize.width,
@@ -2088,6 +2105,8 @@ private fun StringBuilder.appendSourceItemJson(item: PlayerControlSourceItem) {
     appendJsonField("formattedSize", item.formattedSize)
     append(',')
     appendJsonField("badgePlacement", item.badgePlacement)
+    append(',')
+    appendJsonArrayField("languages", item.languages) { append(it.toJsonString()) }
     append(',')
     appendJsonArrayField("badges", item.badges) { badge ->
         append('{')

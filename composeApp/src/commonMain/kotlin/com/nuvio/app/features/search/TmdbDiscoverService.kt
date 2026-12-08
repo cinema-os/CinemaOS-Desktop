@@ -1,12 +1,11 @@
 package com.nuvio.app.features.search
 
 import co.touchlab.kermit.Logger
-import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.catalog.CatalogPage
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
-import com.nuvio.app.features.tmdb.buildTmdbUrl
+import com.nuvio.app.features.tmdb.fetchTmdbText
 import com.nuvio.app.features.tmdb.normalizeTmdbLanguage
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import kotlinx.coroutines.Dispatchers
@@ -174,9 +173,8 @@ internal object TmdbDiscoverService {
         query: Map<String, String> = emptyMap(),
         throwOnFailure: Boolean = false,
     ): T? {
-        val url = buildTmdbUrl(endpoint = endpoint, apiKey = apiKey, query = query)
         return runCatching {
-            json.decodeFromString<T>(httpGetText(url))
+            json.decodeFromString<T>(fetchTmdbText(endpoint, apiKey, query))
         }.onFailure { error ->
             log.w(error) { "TMDB discover request failed for $endpoint" }
         }.let { result ->

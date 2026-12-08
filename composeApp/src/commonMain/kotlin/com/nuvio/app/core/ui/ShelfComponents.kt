@@ -1,5 +1,12 @@
 package com.nuvio.app.core.ui
 
+import org.jetbrains.compose.resources.painterResource
+import nuvio.composeapp.generated.resources.app_icon_original_transparent
+import nuvio.composeapp.generated.resources.action_play
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.Image
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -627,6 +634,7 @@ fun NuvioPosterCard(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     hoverInteractionSource: MutableInteractionSource? = null,
+    onPlay: (() -> Unit)? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val tokens = MaterialTheme.nuvio
@@ -756,6 +764,17 @@ fun NuvioPosterCard(
                 }
             }
 
+            if (onPlay != null) {
+                IconButton(
+                    onClick = onPlay,
+                    modifier = Modifier.align(Alignment.Center)
+                        .background(Color.Black.copy(alpha = 0.72f), CircleShape)
+                        .nuvioFocusBorder(CircleShape),
+                ) {
+                    Icon(Icons.Filled.PlayArrow, stringResource(Res.string.action_play), tint = Color.White)
+                }
+            }
+
             NuvioPosterWatchedOverlay(isWatched = isWatched)
         }
         if (shouldShowTitleBelow) {
@@ -800,12 +819,20 @@ private fun NuvioShelfSectionHeader(
             horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height(16.dp)
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
-            )
+            if (isDesktop) {
+                Image(
+                    painter = painterResource(Res.drawable.app_icon_original_transparent),
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp).alpha(0.85f),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .height(16.dp)
+                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
+                )
+            }
             Text(
                 text = title,
                 modifier = Modifier

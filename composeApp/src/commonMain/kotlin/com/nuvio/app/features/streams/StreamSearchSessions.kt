@@ -19,6 +19,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import com.nuvio.app.features.plugins.CINEMAOS_DEFAULT_PLUGIN_MANIFEST_URL
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
@@ -245,6 +246,10 @@ private fun CoroutineScope.launchStreamSearchTasks(
     onCompletion: (StreamLoadCompletion) -> Unit,
 ) {
     val log = Logger.withTag("StreamSearch")
+    val contentId = pluginContentId(targets.videoId, targets.season, targets.episode)
+    val tmdbId = async(start = CoroutineStart.LAZY) {
+        runCatchingUnlessCancelled { TmdbService.ensureTmdbId(contentId, targets.type) }.getOrNull()
+    }
     targets.streamAddons.forEach { addon ->
         launch {
             val url = buildAddonResourceUrl(
@@ -287,14 +292,9 @@ private fun CoroutineScope.launchStreamSearchTasks(
         // One provider after the other in priority order (Movy > HdHub > Wing > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u), each result is
         // reported as soon as it arrives so the best source can start while the rest still loads.
         launch {
-            val tmdbId = runCatchingUnlessCancelled {
-                TmdbService.ensureTmdbId(
-                    videoId = pluginContentId(targets.videoId, targets.season, targets.episode),
-                    mediaType = targets.type,
-                )
-            }.getOrNull() ?: pluginContentId(targets.videoId, targets.season, targets.episode)
-            val anime = if (tmdbId.all(Char::isDigit)) {
-                async { runCatchingUnlessCancelled { NativeCinemaSources.isAnimeTmdb(tmdbId) }.getOrDefault(false) }
+            val nativeId = tmdbId.await() ?: contentId
+            val anime = if (nativeId.all(Char::isDigit)) {
+                async { runCatchingUnlessCancelled { NativeCinemaSources.isAnimeTmdb(nativeId) }.getOrDefault(false) }
             } else {
                 null
             }
@@ -303,7 +303,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
                     withTimeoutOrNull(target.provider.budgetMs) {
                         NativeCinemaSources.fetch(
                             providerId = target.provider.id,
-                            tmdbId = tmdbId,
+                            tmdbId = nativeId,
                             mediaType = targets.type,
                             season = targets.season,
                             episode = targets.episode,
@@ -336,16 +336,23 @@ private fun CoroutineScope.launchStreamSearchTasks(
         launch { source.search().collect { group -> onCompletion(StreamLoadCompletion.Addon(group)) } }
     }
 
+    val usesTmdbResolution = targets.nativeProviders.isNotEmpty() ||
+        (contentId.startsWith("tt", ignoreCase = true) && targets.pluginProviderGroups.any { group ->
+            group.scrapers.any { it.repositoryUrl == CINEMAOS_DEFAULT_PLUGIN_MANIFEST_URL }
+        })
+    if (!usesTmdbResolution) tmdbId.cancel()
     targets.pluginProviderGroups.forEach { providerGroup ->
         providerGroup.scrapers.forEach { scraper ->
             launch {
                 val completion = PluginRepository.executeScraper(
                     scraper = scraper,
-                    tmdbId = pluginContentId(
-                        videoId = targets.videoId,
-                        season = targets.season,
-                        episode = targets.episode,
-                    ),
+                    tmdbId = if (scraper.repositoryUrl == CINEMAOS_DEFAULT_PLUGIN_MANIFEST_URL &&
+                        contentId.startsWith("tt", ignoreCase = true)
+                    ) {
+                        tmdbId.await() ?: contentId
+                    } else {
+                        contentId
+                    },
                     mediaType = targets.type,
                     season = targets.season,
                     episode = targets.episode,

@@ -173,6 +173,7 @@ const sourcePanelTitle = document.getElementById("sourcePanelTitle");
 const sourceReloadButton = document.getElementById("sourceReloadButton");
 const sourceCloseButton = document.getElementById("sourceCloseButton");
 const sourceContextLabel = document.getElementById("sourceContextLabel");
+const sourceLanguageList = document.getElementById("sourceLanguageList");
 const sourceFilterList = document.getElementById("sourceFilterList");
 const sourceList = document.getElementById("sourceList");
 const episodesModal = document.getElementById("episodesModal");
@@ -416,6 +417,7 @@ let activeModal = "";
 let pressedButton = null;
 let focusedActionCommand = "";
 let sourceFilterId = "";
+let sourceLanguage = "";
 let sourceVirtualKey = "";
 let sourceVirtualItems = [];
 let sourceVirtualHeights = [];
@@ -1070,6 +1072,7 @@ const modalByName = {
   audio: audioModal,
   subtitles: subtitleModal,
   speed: speedModal,
+  videoSettings: document.getElementById("videoSettingsModal"),
   sources: sourceModal,
   episodes: episodesModal,
   chapters: chaptersModal,
@@ -1744,6 +1747,8 @@ filterRows.forEach(filterRow => {
   filterRow.addEventListener("pointercancel", clearDrag);
 });
 
+const sourceLanguages = item => Array.isArray(item.languages) ? item.languages.filter(language => typeof language === "string") : [];
+
 const normalizeItems = items =>
   Array.isArray(items) ? items.filter(item => item && typeof item === "object") : [];
 
@@ -2034,7 +2039,24 @@ const renderSourceModal = (modalOpened = false) => {
   sourceContextLabel.textContent = state.episodeText || state.title || "";
   sourceContextLabel.hidden = !sourceContextLabel.textContent;
 
-  const filters = normalizeItems(state.sourceFilters);
+  const allItems = normalizeItems(state.sourceItems);
+  const languages = [...new Set(allItems.flatMap(sourceLanguages))];
+  if (!languages.includes(sourceLanguage)) sourceLanguage = "";
+  sourceLanguageList.hidden = languages.length < 2;
+  if (languages.length >= 2) {
+    renderFilterRow(sourceLanguageList, [
+      { id: "", label: "All languages" },
+      ...languages.map(language => ({ id: language, label: language })),
+    ], sourceLanguage, language => {
+      sourceLanguage = language;
+      sourceList.scrollTop = 0;
+      renderSourceModal(true);
+    });
+  }
+  const filters = normalizeItems(state.sourceFilters).map(filter => {
+    const count = allItems.filter(item => !filter.id || item.filterId === filter.id).length;
+    return count > 0 ? { ...filter, label: `${filter.label} · ${count}` } : filter;
+  });
   if (sourceFilterId && !filters.some(filter => String(filter.id || "") === sourceFilterId)) {
     sourceFilterId = "";
   }
@@ -2046,13 +2068,13 @@ const renderSourceModal = (modalOpened = false) => {
 
   if (!modalOpened || !sourceVirtualSpacer) {
     window.requestAnimationFrame(() => {
-      scrollChildIntoContainer(sourceFilterList, sourceFilterList.querySelector(".filter-chip.selected"), "x");
+      scrollChildIntoContainer(sourceFilterList, sourceFilterList.querySelector(".filter-chip.selected"), "y");
     });
   }
 
   sourceList.textContent = "";
   sourceList.classList.remove("virtualized");
-  let items = normalizeItems(state.sourceItems);
+  let items = sourceLanguage ? allItems.filter(item => sourceLanguages(item).includes(sourceLanguage)) : allItems;
   if (sourceFilterId) {
     items = items.filter(item => String(item.filterId || "") === sourceFilterId);
   }
@@ -2871,7 +2893,7 @@ const renderChrome = () => {
   setText(providerName, state.providerName);
   renderPlayerBadges();
   setTextContent(resizeLabel, state.resizeModeLabel || "Fit");
-  setTextContent(speedLabel, state.playbackSpeedLabel || "1x");
+  setTextContent(speedLabel, `Playback speed · ${state.playbackSpeedLabel || "1x"}`);
   setTextContent(subtitlesLabel, state.subtitlesLabel || "Subs");
   setTextContent(audioLabel, state.audioLabel || "Audio");
   setTextContent(sourcesLabel, state.sourcesLabel || "Sources");
@@ -2898,7 +2920,12 @@ const renderChrome = () => {
 
   setVisible(submitIntroButton, Boolean(state.showSubmitIntro));
   setVisible(videoSettingsButton, Boolean(state.showVideoSettings));
+  setTextContent(document.getElementById("videoSettingsPanelTitle"), state.videoSettingsLabel || "Video settings");
+  setVisible(toggle, !state.isLoading);
   setVisible(sourcesButton, Boolean(state.showSources));
+  const errorSources = document.getElementById("playbackErrorSources");
+  setVisible(errorSources, Boolean(state.showSources));
+  setTextContent(errorSources, state.sourcesLabel || "Sources");
   setVisible(episodesButton, Boolean(state.showEpisodes));
   const hasChapters = Array.isArray(state.chapters) && state.chapters.length > 0;
   setVisible(chaptersButton, hasChapters);
@@ -3307,12 +3334,17 @@ document.querySelectorAll("[data-command]").forEach(button => {
       openPlayerModal("subtitles");
       return;
     }
+    if (command === "videoSettings") {
+      openPlayerModal("videoSettings");
+      return;
+    }
     if (command === "speed") {
       openPlayerModal("speed");
       return;
     }
     if (command === "sources") {
       sourceFilterId = "";
+      sourceLanguage = "";
       openPlayerModal("sources");
       send("sources", 0);
       return;

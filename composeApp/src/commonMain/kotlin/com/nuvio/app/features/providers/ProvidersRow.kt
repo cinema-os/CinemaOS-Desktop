@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -32,6 +33,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.NuvioShelfSection
+import com.nuvio.app.core.ui.nuvioFocusBorder
+import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.providers_row_title
 import org.jetbrains.compose.resources.stringResource
@@ -42,6 +45,7 @@ fun HomeProvidersRow(
     sectionPadding: Dp,
     onProviderClick: (StreamingProvider) -> Unit,
     modifier: Modifier = Modifier,
+    onViewAll: (() -> Unit)? = null,
 ) {
     var providers by remember { mutableStateOf(ProvidersRepository.cachedProvidersWithLogos()) }
     LaunchedEffect(Unit) {
@@ -54,6 +58,7 @@ fun HomeProvidersRow(
         headerHorizontalPadding = sectionPadding,
         rowContentPadding = PaddingValues(horizontal = sectionPadding),
         itemSpacing = 14.dp,
+        onViewAllClick = onViewAll,
         key = { provider -> provider.id },
     ) { provider ->
         ProviderLogoTile(provider = provider, onClick = { onProviderClick(provider) })
@@ -66,6 +71,16 @@ internal fun ProviderLogoTile(
     onClick: () -> Unit,
     size: Dp = 72.dp,
 ) {
+    if (isDesktop) {
+        val shape = RoundedCornerShape(12.dp)
+        ProviderBrandArt(
+            provider = provider,
+            tmdbLogoUrl = provider.logoUrl,
+            modifier = Modifier.width(200.dp).height(112.dp).clip(shape)
+                .nuvioFocusBorder(shape).clickable(onClick = onClick),
+        )
+        return
+    }
     Column(
         modifier = Modifier
             .width(size + 8.dp)

@@ -383,6 +383,7 @@ internal fun MainAppContent(
     val downloadsTitle = stringResource(Res.string.compose_settings_root_downloads_title)
     val discoverCalendarTitle = stringResource(Res.string.discover_calendar_title)
     val calendarTitle = stringResource(Res.string.calendar_title)
+    val providersTitle = stringResource(Res.string.providers_row_title)
     val addonsSettingsTitle = stringResource(Res.string.compose_settings_page_addons)
     val pluginsSettingsTitle = stringResource(Res.string.compose_settings_page_plugins)
     val accountSettingsTitle = stringResource(Res.string.compose_settings_page_account)
@@ -1598,6 +1599,12 @@ internal fun MainAppContent(
                                 },
                                 onDownloadsClick = { navController.navigate(DownloadsRoute(downloadsTitle)) },
                                 onDiscoverCalendarClick = { navController.navigate(DiscoverCalendarRoute(discoverCalendarTitle)) },
+                                onAnimePosterPlay = if (isDesktop) {
+                                    { preview -> navController.openPreview(preview, playOnOpen = true) }
+                                } else null,
+                                onProvidersClick = if (isDesktop) {
+                                    { navController.navigate(ProvidersRoute(providersTitle)) }
+                                } else null,
                                 onProviderClick = { provider ->
                                     navController.navigate(
                                         ProviderRoute(
@@ -1730,6 +1737,9 @@ internal fun MainAppContent(
                 }
                 entry<DiscoverCalendarRoute> { route ->
                     DiscoverCalendarDestination(route = route, navController = navController)
+                }
+                entry<ProvidersRoute> { route ->
+                    ProvidersDestination(route = route, navController = navController)
                 }
                 entry<ProviderRoute> { route ->
                     ProviderDestination(route = route, navController = navController)

@@ -145,6 +145,7 @@ fun HomeScreen(
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
     onFirstCatalogRendered: (() -> Unit)? = null,
     onProviderClick: ((com.nuvio.app.features.providers.StreamingProvider) -> Unit)? = null,
+    onProvidersClick: (() -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) {
         withContext(Dispatchers.Default) {
@@ -1299,6 +1300,7 @@ fun HomeScreen(
                             com.nuvio.app.features.providers.HomeProvidersRow(
                                 sectionPadding = homeSectionPadding,
                                 onProviderClick = onProviderClick,
+                                onViewAll = onProvidersClick,
                                 modifier = Modifier.padding(bottom = 12.dp),
                             )
                         }

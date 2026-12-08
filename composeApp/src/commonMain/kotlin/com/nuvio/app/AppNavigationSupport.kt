@@ -33,6 +33,7 @@ internal val navigationSavedStateConfiguration = SavedStateConfiguration {
             subclass(MovieCollectionRoute::class, MovieCollectionRoute.serializer())
             subclass(DiscoverCalendarRoute::class, DiscoverCalendarRoute.serializer())
             subclass(ProviderRoute::class, ProviderRoute.serializer())
+            subclass(ProvidersRoute::class, ProvidersRoute.serializer())
             subclass(SettingsPageRoute::class, SettingsPageRoute.serializer())
             subclass(HomescreenSettingsRoute::class, HomescreenSettingsRoute.serializer())
             subclass(MetaScreenSettingsRoute::class, MetaScreenSettingsRoute.serializer())

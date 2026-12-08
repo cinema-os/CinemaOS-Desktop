@@ -38,6 +38,7 @@ data class DetailRoute(
     val type: String,
     val id: String,
     override val title: String? = null,
+    val playOnOpen: Boolean = false,
 ) : AppRoute
 
 @Serializable
@@ -78,6 +79,9 @@ data class MovieCollectionRoute(
 data class DiscoverCalendarRoute(override val title: String = "") : AppRoute
 
 /** CinemaOS: titles available on one streaming service (opened from the Home "Providers" row). */
+@Serializable
+data class ProvidersRoute(override val title: String = "") : AppRoute
+
 @Serializable
 data class ProviderRoute(
     val providerId: Int,

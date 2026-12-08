@@ -61,6 +61,7 @@ fun AnimeScreen(
     onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    onPosterPlay: ((MetaPreview) -> Unit)? = null,
 ) {
     val addonsState by AddonRepository.uiState.collectAsStateWithLifecycle()
     val kitsuAddons = remember(addonsState.addons) {
@@ -185,6 +186,7 @@ fun AnimeScreen(
                         onViewAllClick = onCatalogClick?.let { click -> { click(section) } },
                         onPosterClick = onPosterClick,
                         onPosterLongClick = onPosterLongClick,
+                        onPosterPlay = onPosterPlay,
                     )
                 }
             }

@@ -2,11 +2,10 @@ package com.nuvio.app.features.providers
 
 import androidx.compose.ui.text.intl.Locale
 import co.touchlab.kermit.Logger
-import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
-import com.nuvio.app.features.tmdb.buildTmdbUrl
+import com.nuvio.app.features.tmdb.fetchTmdbText
 import com.nuvio.app.features.tmdb.normalizeTmdbLanguage
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +25,14 @@ data class StreamingProvider(
     val name: String,
     val logoPath: String? = null,
 ) {
+    val catalogIds: String
+        get() = when (id) {
+            9 -> "9|119"
+            2336 -> "2336|122"
+            386 -> "386|387"
+            else -> id.toString()
+        }
+
     val logoUrl: String?
         get() = logoPath?.takeIf { it.isNotBlank() }?.let { "$TMDB_IMAGE_BASE/w185$it" }
 }
@@ -38,12 +45,13 @@ data class StreamingProvider(
 val CinemaOsStreamingProviders: List<StreamingProvider> = listOf(
     StreamingProvider(8, "Netflix"),
     StreamingProvider(9, "Prime Video"),
-    StreamingProvider(350, "Apple TV+"),
     StreamingProvider(337, "Disney+"),
     StreamingProvider(1899, "Max"),
+    StreamingProvider(350, "Apple TV+"),
     StreamingProvider(15, "Hulu"),
     StreamingProvider(531, "Paramount+"),
     StreamingProvider(283, "Crunchyroll"),
+    StreamingProvider(2336, "JioHotstar"),
     StreamingProvider(232, "Zee5"),
     StreamingProvider(237, "SonyLiv"),
     StreamingProvider(386, "Peacock"),
@@ -57,7 +65,7 @@ data class ProviderPage(
 )
 
 internal const val TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p"
-private const val DEFAULT_WATCH_REGION = "US"
+internal const val DEFAULT_WATCH_REGION = "US"
 
 /** Device region (ISO 3166-1 alpha-2), falling back to US. */
 internal fun deviceWatchRegion(): String =
@@ -139,7 +147,7 @@ object ProvidersRepository {
         val query = buildMap {
             put("language", language)
             put("page", page.toString())
-            put("with_watch_providers", providerId.toString())
+            put("with_watch_providers", CinemaOsStreamingProviders.firstOrNull { it.id == providerId }?.catalogIds ?: providerId.toString())
             put("watch_region", region)
             put("with_watch_monetization_types", "flatrate")
             put("include_adult", "false")
@@ -197,8 +205,7 @@ object ProvidersRepository {
         query: Map<String, String> = emptyMap(),
         throwOnFailure: Boolean = false,
     ): T? {
-        val url = buildTmdbUrl(endpoint = endpoint, apiKey = apiKey, query = query)
-        return runCatching { json.decodeFromString<T>(httpGetText(url)) }
+        return runCatching { json.decodeFromString<T>(fetchTmdbText(endpoint, apiKey, query)) }
             .onFailure { error -> log.w(error) { "TMDB request failed for $endpoint" } }
             .let { result -> if (throwOnFailure) result.getOrThrow() else result.getOrNull() }
     }

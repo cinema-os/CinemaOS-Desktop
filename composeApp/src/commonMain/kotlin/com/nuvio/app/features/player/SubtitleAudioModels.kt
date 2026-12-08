@@ -125,7 +125,11 @@ internal const val SUBTITLE_OUTLINE_WIDTH_DEFAULT = 2
 internal val subtitleOutlineWidthRange: IntRange = 1..5
 
 internal val subtitleFontSizeRangeSp: IntRange
-    get() = if (isDesktop || isIos) 6..40 else 12..60
+    get() = when {
+        isDesktop -> 6..60
+        isIos -> 6..40
+        else -> 12..60
+    }
 
 data class SubtitleStyleState(
     val textColor: Color = Color.White,

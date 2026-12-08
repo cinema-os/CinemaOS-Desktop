@@ -39,6 +39,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import com.nuvio.app.features.streams.isAnimeVideoId
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -221,7 +223,35 @@ fun DetailSeriesContent(
                             },
                         )
                     }
-                    val seasonEpisodes = groupedEpisodes.getValue(seasonForContent)
+                    val allEpisodes = groupedEpisodes.getValue(seasonForContent)
+                    val filterEnabled = isDesktop && (
+                        isAnimeVideoId(meta.id) || meta.genres.any { it.equals("Anime", true) } ||
+                            allEpisodes.size >= 30
+                        )
+                    var episodeQuery by rememberSaveable(meta.id, seasonForContent) { mutableStateOf("") }
+                    if (filterEnabled) {
+                        OutlinedTextField(
+                            value = episodeQuery,
+                            onValueChange = { episodeQuery = it },
+                            label = { Text(stringResource(Res.string.episode_filter_label)) },
+                            singleLine = true,
+                            modifier = Modifier.padding(horizontal = horizontalScrollPadding),
+                        )
+                    }
+                    val query = episodeQuery.trim()
+                    val seasonEpisodes = if (!filterEnabled || query.isEmpty()) allEpisodes else {
+                        allEpisodes.filter { video ->
+                            query.toIntOrNull()?.let { it == video.episode }
+                                ?: video.title.contains(query, ignoreCase = true)
+                        }
+                    }
+                    if (seasonEpisodes.isEmpty()) {
+                        Text(
+                            text = stringResource(Res.string.episode_filter_empty),
+                            modifier = Modifier.padding(horizontal = horizontalScrollPadding),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (episodeCardStyle == MetaEpisodeCardStyle.Horizontal) {
                         EpisodeHorizontalRow(
                             episodes = seasonEpisodes,

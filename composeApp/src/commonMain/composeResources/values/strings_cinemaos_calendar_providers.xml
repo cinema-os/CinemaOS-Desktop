@@ -55,4 +55,6 @@
     <string name="providers_empty_message">Try the other tab or a different sort.</string>
     <string name="providers_load_failed">Couldn't load titles from %1$s</string>
     <string name="discover_calendar_my_shows">My shows</string>
+    <string name="episode_filter_label">Filter episodes by number or title</string>
+    <string name="episode_filter_empty">No episodes match your filter.</string>
 </resources>

@@ -52,6 +52,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -975,7 +976,7 @@ private fun TabletSettingsScreen(
             modifier = Modifier
                 .width(280.dp)
                 .fillMaxSize(),
-            color = MaterialTheme.colorScheme.surface,
+            color = if (isDesktop) Color.Transparent else MaterialTheme.colorScheme.surface,
         ) {
             Column(
                 modifier = Modifier

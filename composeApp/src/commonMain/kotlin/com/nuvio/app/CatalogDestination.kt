@@ -37,10 +37,12 @@ internal object CatalogLaunchStore {
     }
 }
 
-internal fun NuvioNavigator.openPreview(meta: MetaPreview) {
+internal fun NuvioNavigator.openPreview(meta: MetaPreview) = openPreview(meta, playOnOpen = false)
+
+internal fun NuvioNavigator.openPreview(meta: MetaPreview, playOnOpen: Boolean) {
     val collection = ServerCatalog.collectionTarget(meta)
     if (collection == null) {
-        navigate(DetailRoute(type = meta.type, id = meta.id, title = meta.name))
+        navigate(DetailRoute(type = meta.type, id = meta.id, title = meta.name, playOnOpen = playOnOpen))
         return
     }
     val subtitle = ServerCatalog.sourceLabel(collection)

@@ -379,6 +379,7 @@ data class PlayerControlSourceItem(
     val badges: List<PlayerControlSourceBadgeItem> = emptyList(),
     val formattedSize: String = "",
     val badgePlacement: String = "BOTTOM",
+    val languages: List<String> = emptyList(),
 )
 
 data class PlayerControlEpisodeItem(
