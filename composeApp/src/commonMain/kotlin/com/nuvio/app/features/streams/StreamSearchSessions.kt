@@ -3,17 +3,21 @@ package com.nuvio.app.features.streams
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.addons.fetchAddonResponseText
+import com.nuvio.app.features.sports.isSportsAddonManifest
+import com.nuvio.app.features.sports.sanitizeSportsStreams
 import com.nuvio.app.features.debrid.LocalDebridAvailabilityService
 import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.plugins.pluginContentId
 import com.nuvio.app.features.servers.ServerStreamSource
 import com.nuvio.app.features.usenet.UsenetStreamSource
+import com.nuvio.app.features.tmdb.TmdbService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.streams_failed_to_load_scraper
 import org.jetbrains.compose.resources.getString
@@ -50,12 +55,14 @@ internal class StreamSearchTargets(
     val pluginProviderGroups: List<PluginProviderGroup>,
     /** The built-in Usenet search, when it is set up and can search this title. */
     val usenetSource: UsenetStreamSource? = null,
+    val nativeProviders: List<NativeProviderTarget> = emptyList(),
     /** The debrid account streams are checked with, as the checked streams are kept with the search. */
     val debridConfiguration: String = LocalDebridAvailabilityService.cacheCheckConfiguration(),
 ) {
     val totalTasks: Int
         get() = streamAddons.size + serverSources.size + pluginProviderGroups.sumOf { it.scrapers.size } +
-            (if (usenetSource != null) 1 else 0)
+            (if (usenetSource != null) 1 else 0) +
+            nativeProviders.size
 
     /** Changes whenever the queried sources or the debrid account change, so a search for an older setup is not reused. */
     val sourceConfiguration: String
@@ -66,6 +73,7 @@ internal class StreamSearchTargets(
             pluginProviderGroups.forEach { group ->
                 add("plugin:${group.addonId}:${group.scrapers.joinToString(",") { it.id }}")
             }
+            nativeProviders.forEach { add("native:${it.provider.id}") }
             add("debrid:$debridConfiguration")
         }.joinToString("|")
 }
@@ -253,7 +261,10 @@ private fun CoroutineScope.launchStreamSearchTasks(
                     addonName = addon.addonName,
                     addonId = addon.addonId,
                     addonLogo = addon.manifest.logoUrl,
-                )
+                ).let { streams ->
+                    // Built-in Live Sports streams: no addon name/logo and no donation (external-only) entries.
+                    if (addon.manifest.isSportsAddonManifest()) streams.sanitizeSportsStreams() else streams
+                }
             }.fold(
                 onSuccess = { streams ->
                     log.d { "Got ${streams.size} streams from ${addon.addonName}" }
@@ -272,6 +283,54 @@ private fun CoroutineScope.launchStreamSearchTasks(
         launch { onCompletion(StreamLoadCompletion.Addon(source.load())) }
     }
 
+    if (targets.nativeProviders.isNotEmpty()) {
+        // One provider after the other in priority order (Movy > HdHub > Wing > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u), each result is
+        // reported as soon as it arrives so the best source can start while the rest still loads.
+        launch {
+            val tmdbId = runCatchingUnlessCancelled {
+                TmdbService.ensureTmdbId(
+                    videoId = pluginContentId(targets.videoId, targets.season, targets.episode),
+                    mediaType = targets.type,
+                )
+            }.getOrNull() ?: pluginContentId(targets.videoId, targets.season, targets.episode)
+            val anime = if (tmdbId.all(Char::isDigit)) {
+                async { runCatchingUnlessCancelled { NativeCinemaSources.isAnimeTmdb(tmdbId) }.getOrDefault(false) }
+            } else {
+                null
+            }
+            for (target in targets.nativeProviders) {
+                val results = runCatchingUnlessCancelled {
+                    withTimeoutOrNull(target.provider.budgetMs) {
+                        NativeCinemaSources.fetch(
+                            providerId = target.provider.id,
+                            tmdbId = tmdbId,
+                            mediaType = targets.type,
+                            season = targets.season,
+                            episode = targets.episode,
+                        )
+                    }
+                }.getOrElse { error ->
+                    log.w(error) { "Native source failed: ${target.addonName}" }
+                    null
+                }.orEmpty()
+                // Anime titles belong to the anime plugins.
+                val dropped = results.isNotEmpty() && anime?.await() == true
+                onCompletion(
+                    StreamLoadCompletion.PluginScraper(
+                        addonId = target.addonId,
+                        streams = if (dropped) {
+                            emptyList()
+                        } else {
+                            results.map { result ->
+                                result.toNativeStreamItem(target.addonName, target.addonId)
+                            }
+                        },
+                        error = null,
+                    ),
+                )
+            }
+        }
+    }
     targets.usenetSource?.let { source ->
         // Each update replaces the group; it stays loading until every indexer answered.
         launch { source.search().collect { group -> onCompletion(StreamLoadCompletion.Addon(group)) } }

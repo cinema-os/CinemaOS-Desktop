@@ -83,6 +83,23 @@ internal fun PlaybackAudioSettings(
                         )
                     }
                     SettingsGroupDivider(isTablet = isTablet)
+                    // The night mode processor sits in ExoPlayer's audio sink.
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.settings_playback_night_mode),
+                        description = stringResource(Res.string.settings_playback_night_mode_description),
+                        enabled = !settings.externalPlayerEnabled &&
+                            settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv,
+                        isTablet = isTablet,
+                        trailingContent = {
+                            Text(
+                                text = nightModeLabel(settings.nightMode),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.nuvio.colors.textSecondary,
+                            )
+                        },
+                        onClick = { showNightModeDialog = true },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_remember_audio_delay),
                         description = stringResource(Res.string.settings_playback_remember_audio_delay_description),

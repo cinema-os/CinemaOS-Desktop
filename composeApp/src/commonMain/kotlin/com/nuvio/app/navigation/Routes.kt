@@ -63,6 +63,31 @@ data class EntityBrowseRoute(
         get() = entityName
 }
 
+/** Full page for a TMDB movie collection (franchise), opened from a movie's collection row. */
+@Serializable
+data class MovieCollectionRoute(
+    val collectionId: Int,
+    val collectionName: String,
+) : AppRoute {
+    override val title: String
+        get() = collectionName
+}
+
+/** CinemaOS: TMDB month calendar of episodes and releases for the user's shows (opened from Library). */
+@Serializable
+data class DiscoverCalendarRoute(override val title: String = "") : AppRoute
+
+/** CinemaOS: titles available on one streaming service (opened from the Home "Providers" row). */
+@Serializable
+data class ProviderRoute(
+    val providerId: Int,
+    val providerName: String,
+    val logoPath: String? = null,
+) : AppRoute {
+    override val title: String
+        get() = providerName
+}
+
 /** A settings leaf promoted from the former in-screen page state machine. */
 @Serializable
 data class SettingsPageRoute(
@@ -87,6 +112,12 @@ data class PartyRoute(
 
 @Serializable
 data class DownloadsRoute(override val title: String = "") : AppRoute {
+    override val preferredTabName: String
+        get() = "Library"
+}
+
+@Serializable
+data class CalendarRoute(override val title: String = "") : AppRoute {
     override val preferredTabName: String
         get() = "Library"
 }

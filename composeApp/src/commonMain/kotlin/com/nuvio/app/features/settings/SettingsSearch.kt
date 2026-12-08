@@ -403,13 +403,6 @@ internal fun settingsSearchEntries(
             section = stringResource(Res.string.settings_appearance_nav_bar_style),
         )
     }
-    addRow(
-        page = SettingsPage.Appearance,
-        key = "app-icon",
-        title = stringResource(Res.string.settings_appearance_app_icon),
-        pageLabel = appearancePage,
-        section = stringResource(Res.string.settings_appearance_section_display),
-    )
     if (!isIos) {
         addRow(
             page = SettingsPage.Layout,
@@ -498,32 +491,6 @@ internal fun settingsSearchEntries(
         )
     }
 
-    addPage(
-        page = SettingsPage.Addons,
-        key = "addons",
-        title = addonsPage,
-        description = stringResource(
-            if (personalMediaAddonCopyEnabled) {
-                Res.string.settings_content_discovery_addons_description_appstore
-            } else {
-                Res.string.settings_content_discovery_addons_description
-            },
-        ),
-    )
-    addPage(
-        page = SettingsPage.MediaServers,
-        key = "media-servers",
-        title = stringResource(Res.string.compose_settings_page_media_servers),
-        description = stringResource(Res.string.settings_content_discovery_media_servers_description),
-    )
-    if (pluginsEnabled) {
-        addPage(
-            page = SettingsPage.Plugins,
-            key = "plugins",
-            title = pluginsPage,
-            description = stringResource(Res.string.settings_content_discovery_plugins_description),
-        )
-    }
     addPage(
         page = SettingsPage.Homescreen,
         key = "home-layout",

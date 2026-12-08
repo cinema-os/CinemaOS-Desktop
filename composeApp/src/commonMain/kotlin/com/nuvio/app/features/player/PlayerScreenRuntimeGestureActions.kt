@@ -73,6 +73,7 @@ internal fun PlayerScreenRuntime.lockPlayerControls() {
     showStreamInfo = false
     showPartyPanel = false
     showSourcesPanel = false
+    showQualityPanel = false
     showEpisodesPanel = false
     showChaptersPanel = false
     episodeStreamsPanelState = EpisodeStreamsPanelState()
@@ -106,6 +107,7 @@ internal fun PlayerScreenRuntime.showSeekFeedback(direction: PlayerSeekDirection
 }
 
 internal fun PlayerScreenRuntime.showHorizontalSeekPreview(previewPositionMs: Long, baselinePositionMs: Long) {
+    if (isLivePlayback) return
     val deltaMs = previewPositionMs - baselinePositionMs
     val direction = if (deltaMs < 0L) PlayerSeekDirection.Backward else PlayerSeekDirection.Forward
     liveGestureFeedback = GestureFeedbackState(
@@ -370,7 +372,7 @@ internal fun PlayerScreenRuntime.cycleResizeMode() {
 }
 
 internal fun PlayerScreenRuntime.cyclePlaybackSpeed() {
-    if (partyBlocksControl()) return
+    if (partyBlocksControl() || isLivePlayback) return
     val speeds = listOf(1f, 1.25f, 1.5f, 2f)
     val current = playbackSnapshot.playbackSpeed
     val next = speeds.firstOrNull { it > current + 0.01f } ?: speeds.first()
@@ -391,7 +393,7 @@ private fun PlayerScreenRuntime.applyPlaybackSpeed(speed: Float) {
 }
 
 internal fun PlayerScreenRuntime.activateHoldToSpeed() {
-    if (!playerSettingsUiState.holdToSpeedEnabled) return
+    if (!playerSettingsUiState.holdToSpeedEnabled || isLivePlayback) return
     if (isPartySynced) return
     val controller = playerController ?: return
     if (speedBoostRestoreSpeed != null) return
@@ -438,7 +440,8 @@ internal fun PlayerScreenRuntime.rememberSurfaceGestureCallbacks(): PlayerSurfac
             revealLockedOverlay()
             return@rememberUpdatedState
         }
-        if (!playerSettingsUiState.touchGesturesEnabled) {
+        // Live streams cannot seek, so a double tap only toggles the controls.
+        if (!playerSettingsUiState.touchGesturesEnabled || isLivePlayback) {
             controlsVisible = !controlsVisible
             return@rememberUpdatedState
         }
@@ -468,6 +471,7 @@ internal fun PlayerScreenRuntime.rememberSurfaceGestureCallbacks(): PlayerSurfac
         currentPositionMs = rememberUpdatedState(playbackSnapshot.positionMs.coerceAtLeast(0L)),
         currentDurationMs = rememberUpdatedState(playbackSnapshot.durationMs),
         commitHorizontalSeek = rememberUpdatedState { requestedPositionMs: Long ->
+            if (isLivePlayback) return@rememberUpdatedState
             val targetPositionMs = if (isPartyControlLocked) {
                 ownSeekTarget(requestedPositionMs) ?: return@rememberUpdatedState
             } else {

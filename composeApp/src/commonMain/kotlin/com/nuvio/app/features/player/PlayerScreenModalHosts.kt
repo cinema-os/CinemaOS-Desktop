@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import com.nuvio.app.features.details.MetaDetailsUiState
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.downloads.DownloadsRepository
@@ -60,15 +61,19 @@ internal fun PlayerScreenModalHosts(
     onSubtitleModalDismissed: () -> Unit,
     showVideoSettingsModal: Boolean,
     playerSettings: PlayerSettingsUiState,
+    settingsQuickActions: List<PlayerSettingsQuickAction>,
     onVideoSettingsChanged: () -> Unit,
     onVideoSettingsModalDismissed: () -> Unit,
     showSourcesPanel: Boolean,
+    showQualityPanel: Boolean,
+    onQualityPanelDismissed: () -> Unit,
     sourceStreamsState: StreamsUiState,
     contentTitle: String,
     activeEpisodeTitle: String?,
     currentStream: PlayerCurrentStream,
     onSourceFilterSelected: (String?) -> Unit,
     onSourceStreamSelected: (StreamItem) -> Unit,
+    onDownloadSourceStream: (StreamItem) -> Unit,
     onReloadSources: () -> Unit,
     onSourcesPanelDismissed: () -> Unit,
     isSeries: Boolean,
@@ -127,9 +132,25 @@ internal fun PlayerScreenModalHosts(
         )
     }
 
+    val detectedAudioLanguages = remember(currentStream) {
+        parseStreamInfo(listOf(currentStream.name, currentStream.description, currentStream.filename)).languages
+    }
+    val labeledAudioTracks = remember(audioTracks, detectedAudioLanguages) {
+        labelAudioTracksWithLanguages(audioTracks, detectedAudioLanguages)
+    }
+
+    val animeAudioVariants = remember(sourceStreamsState.groups, currentStream) {
+        buildAnimeAudioVariants(sourceStreamsState.groups.flatMap { it.streams }, currentStream)
+    }
+
     AudioTrackModal(
         visible = showAudioModal,
-        audioTracks = audioTracks,
+        animeAudioVariants = animeAudioVariants,
+        onAnimeAudioVariantSelected = { variant ->
+            onAudioModalDismissed()
+            if (!variant.isCurrent) onSourceStreamSelected(variant.stream)
+        },
+        audioTracks = labeledAudioTracks,
         selectedIndex = selectedAudioIndex,
         onTrackSelected = onAudioTrackSelected,
         onDismiss = onAudioModalDismissed,
@@ -174,11 +195,25 @@ internal fun PlayerScreenModalHosts(
         onDismiss = onSubtitleModalDismissed,
     )
 
-    IosVideoSettingsModal(
+    PlayerSettingsModal(
         visible = showVideoSettingsModal,
         settings = playerSettings,
+        quickActions = settingsQuickActions,
         onSettingsChanged = onVideoSettingsChanged,
         onDismiss = onVideoSettingsModalDismissed,
+        onDownloadPlayingSource = sourceStreamsState.groups.flatMap { it.streams }.let { streams ->
+            streams.getOrNull(streams.currentPlayerStreamIndex(currentStream))?.let { playing ->
+                { onDownloadSourceStream(playing) }
+            }
+        },
+    )
+
+    PlayerQualityPanel(
+        visible = showQualityPanel,
+        streamsUiState = sourceStreamsState,
+        currentStream = currentStream,
+        onStreamSelected = onSourceStreamSelected,
+        onDismiss = onQualityPanelDismissed,
     )
 
     PlayerSourcesPanel(
@@ -192,6 +227,7 @@ internal fun PlayerScreenModalHosts(
         onFilterSelected = onSourceFilterSelected,
         onStreamSelected = onSourceStreamSelected,
         onReload = onReloadSources,
+        onDownloadStream = onDownloadSourceStream,
         onDismiss = onSourcesPanelDismissed,
     )
 

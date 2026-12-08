@@ -22,6 +22,7 @@ import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogSurface
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.features.calendar.CalendarRepository
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
@@ -84,6 +85,15 @@ internal fun LazyListScope.advancedSettingsContent(
                     checked = rememberLastProfileEnabled,
                     isTablet = isTablet,
                     onCheckedChange = ProfileRepository::setRememberLastProfileEnabled,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                val showIntro by CinemaSettingsRepository.showIntro.collectAsStateWithLifecycle()
+                SettingsSwitchRow(
+                    title = "Show CinemaOS intro on launch",
+                    description = "Play the animated logo intro when the app opens. Off gives a plain, faster launch.",
+                    checked = showIntro,
+                    isTablet = isTablet,
+                    onCheckedChange = CinemaSettingsRepository::setShowIntro,
                 )
             }
         }
@@ -230,6 +240,9 @@ internal fun LazyListScope.advancedSettingsContent(
                         if (!cleared) {
                             ContinueWatchingEnrichmentCache.clearAll(ProfileRepository.activeProfileId)
                             cleared = true
+                            scope.launch {
+                                CalendarRepository.expireAll()
+                            }
                             scope.launch {
                                 WatchProgressRepository.clearLocalAndForceSnapshotRefreshFromServer(
                                     ProfileRepository.activeProfileId,

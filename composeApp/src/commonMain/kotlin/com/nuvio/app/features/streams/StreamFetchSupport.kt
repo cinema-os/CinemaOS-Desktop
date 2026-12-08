@@ -3,6 +3,7 @@ package com.nuvio.app.features.streams
 import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.plugins.PluginRepositoryItem
+import com.nuvio.app.features.sports.isSportsVideoId
 import com.nuvio.app.features.plugins.PluginRuntimeResult
 import com.nuvio.app.features.plugins.PluginScraper
 import kotlinx.coroutines.CancellationException
@@ -27,6 +28,26 @@ internal data class PluginProviderGroup(
     val addonName: String,
     val scrapers: List<PluginScraper>,
 )
+
+/** A built-in native provider queried for one search; its streams are reported as a plugin-style completion. */
+internal data class NativeProviderTarget(
+    val addonId: String,
+    val addonName: String,
+    val provider: NativeCinemaProvider,
+)
+
+internal fun NativeCinemaProvider.toTarget(): NativeProviderTarget =
+    NativeProviderTarget(addonId = "native:$id", addonName = name, provider = this)
+
+/** Anime ids (kitsu / anilist / mal ...) belong to the anime plugins, not the native movie / series sources. */
+internal fun isAnimeVideoId(videoId: String): Boolean =
+    Regex("^(kitsu|anilist|mal|myanimelist|anidb)[:/]", RegexOption.IGNORE_CASE).containsMatchIn(videoId.trim())
+
+internal fun supportsNativeSources(type: String, videoId: String): Boolean =
+    !isAnimeVideoId(videoId) && !isSportsVideoId(videoId) && when (type.lowercase()) {
+        "movie", "series", "tv", "show" -> true
+        else -> false
+    }
 
 internal sealed interface StreamLoadCompletion {
     data class Addon(val group: AddonStreamGroup) : StreamLoadCompletion
@@ -89,9 +110,31 @@ internal fun PluginRuntimeResult.toStreamItem(
     addonName: String = scraper.name,
     addonId: String = "plugin:${scraper.id}",
     includeScraperNameInSubtitle: Boolean = false,
+): StreamItem = toStreamItem(
+    sourceLabel = scraper.name,
+    addonName = addonName,
+    addonId = addonId,
+    includeScraperNameInSubtitle = includeScraperNameInSubtitle,
+)
+
+internal fun PluginRuntimeResult.toNativeStreamItem(
+    addonName: String,
+    addonId: String,
+): StreamItem = toStreamItem(
+    sourceLabel = addonName,
+    addonName = addonName,
+    addonId = addonId,
+    includeScraperNameInSubtitle = false,
+)
+
+private fun PluginRuntimeResult.toStreamItem(
+    sourceLabel: String,
+    addonName: String,
+    addonId: String,
+    includeScraperNameInSubtitle: Boolean,
 ): StreamItem {
     val subtitleParts = listOfNotNull(
-        scraper.name.takeIf { includeScraperNameInSubtitle && it.isNotBlank() },
+        sourceLabel.takeIf { includeScraperNameInSubtitle && it.isNotBlank() },
         quality?.takeIf { it.isNotBlank() },
         size?.takeIf { it.isNotBlank() },
         language?.takeIf { it.isNotBlank() },
@@ -111,10 +154,14 @@ internal fun PluginRuntimeResult.toStreamItem(
 
     return StreamItem(
         name = name ?: title,
-        description = subtitleParts.joinToString(" • ").ifBlank { null },
+        description = listOfNotNull(
+            subtitleParts.joinToString(" • ").ifBlank { null },
+            // The release name (title) carries HDR, codec and audio tags; it was dropped whenever name was set.
+            title.trim().takeIf { it.isNotBlank() && !it.equals(name?.trim(), ignoreCase = true) },
+        ).joinToString("\n").ifBlank { null },
         url = url,
         infoHash = infoHash,
-        sourceName = scraper.name,
+        sourceName = sourceLabel,
         addonName = addonName,
         addonId = addonId,
         streamType = normalizeStreamType(type),

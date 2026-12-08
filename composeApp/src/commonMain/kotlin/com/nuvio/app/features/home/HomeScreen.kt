@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home
 
+import com.nuvio.app.features.widgets.toHomeWidgetItems
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.MutatePriority
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,6 +48,7 @@ import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.addons.firstEnabledManifestError
+import com.nuvio.app.features.calendar.CalendarRepository
 import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.cloud.CloudLibraryRepository
 import com.nuvio.app.features.cloud.CloudLibraryUiState
@@ -141,6 +144,7 @@ fun HomeScreen(
     continueWatchingDisintegrationRequest: DisintegrationRequest<String>? = null,
     onFolderClick: ((collectionId: String, folderId: String) -> Unit)? = null,
     onFirstCatalogRendered: (() -> Unit)? = null,
+    onProviderClick: ((com.nuvio.app.features.providers.StreamingProvider) -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) {
         withContext(Dispatchers.Default) {
@@ -527,6 +531,37 @@ fun HomeScreen(
         )
     }
 
+    val libraryPremiereSeries by CalendarRepository.premieres.collectAsStateWithLifecycle(initialValue = emptyList())
+    var libraryPremiereClockMs by remember { mutableLongStateOf(WatchProgressClock.nowEpochMs()) }
+    LaunchedEffect(libraryPremiereSeries) {
+        while (true) {
+            val nowMs = WatchProgressClock.nowEpochMs()
+            libraryPremiereClockMs = nowMs
+            val nextMs = nextLibraryPremiereChangeMs(libraryPremiereSeries, nowMs) ?: break
+            delay((nextMs - nowMs + PREMIERE_RECHECK_MARGIN_MS).coerceAtMost(PREMIERE_RECHECK_MAX_WAIT_MS))
+        }
+    }
+    val libraryPremiereItems = remember(
+        libraryPremiereSeries,
+        libraryPremiereClockMs,
+        continueWatchingPreferences.dismissedNextUpKeys,
+        continueWatchingPreferences.showUnairedNextUp,
+        continueWatchingPreferences.showPremieresInCw,
+    ) {
+        if (!continueWatchingPreferences.showPremieresInCw) return@remember emptyMap()
+        libraryPremiereItems(
+            series = libraryPremiereSeries,
+            nowMs = libraryPremiereClockMs,
+            dismissedNextUpKeys = continueWatchingPreferences.dismissedNextUpKeys,
+            showUnairedNextUp = continueWatchingPreferences.showUnairedNextUp,
+        )
+    }
+    ScreenActivityEffect(activeProfileId) { active ->
+        if (!active) return@ScreenActivityEffect
+        delay(PREMIERE_REFRESH_DELAY_MS)
+        CalendarRepository.premiereRefreshIds.collect { ids -> CalendarRepository.refresh(ids) }
+    }
+
     val cwPosterPattern by remember {
         val repo = com.nuvio.app.core.poster.CustomPosterUrlRepository
         repo.ensureLoaded()
@@ -539,6 +574,7 @@ fun HomeScreen(
         visibleContinueWatchingEntries,
         cachedInProgressItems,
         effectivNextUpItems,
+        libraryPremiereItems,
         nextUpSuppressedSeriesIds,
         continueWatchingPreferences.sortMode,
         cloudLibraryUiState,
@@ -547,12 +583,12 @@ fun HomeScreen(
         buildHomeContinueWatchingItems(
             visibleEntries = visibleContinueWatchingEntries,
             cachedInProgressByProgressKey = cachedInProgressItems,
-            nextUpItemsBySeries = effectivNextUpItems,
+            nextUpItemsBySeries = effectivNextUpItems.withLibraryPremieres(libraryPremiereItems),
             nextUpSuppressedSeriesIds = nextUpSuppressedSeriesIds,
             sortMode = continueWatchingPreferences.sortMode,
             todayIsoDate = CurrentDateProvider.todayIsoDate(),
             cloudLibraryUiState = cloudLibraryUiState,
-        ).let { items ->
+        ).withoutShownPremieres().let { items ->
             items.withCustomPosterUrls(cwPosterPattern)
         }
     }
@@ -579,6 +615,18 @@ fun HomeScreen(
         )
     }
     val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()
+    LaunchedEffect(continueWatchingItems, upcomingItems) {
+        // Feeds the Android home-screen widgets (no-op elsewhere).
+        val widgetContinue = continueWatchingItems
+        val widgetUpcoming = upcomingItems
+        // Off the main thread: it reads and writes SharedPreferences and refreshes the widgets.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.nuvio.app.features.widgets.HomeWidgetPublisher.publish(
+                continueWatching = widgetContinue.toHomeWidgetItems(),
+                upcoming = widgetUpcoming.toHomeWidgetItems(),
+            )
+        }
+    }
 
     LaunchedEffect(activeProfileId) {
         continueWatchingListState.scrollToItem(0)
@@ -1246,6 +1294,16 @@ fun HomeScreen(
                         disintegrationRequest = continueWatchingDisintegrationRequest,
                     )
 
+                    if (onProviderClick != null) {
+                        item(key = HOME_PROVIDERS_SECTION_KEY, contentType = "providers") {
+                            com.nuvio.app.features.providers.HomeProvidersRow(
+                                sectionPadding = homeSectionPadding,
+                                onProviderClick = onProviderClick,
+                                modifier = Modifier.padding(bottom = 12.dp),
+                            )
+                        }
+                    }
+
                     keyedEnabledHomeItems.forEach { keyedSettingsItem ->
                         val settingsItem = keyedSettingsItem.value
                         if (settingsItem.isCollection) {
@@ -1291,6 +1349,17 @@ fun HomeScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+
+                    com.nuvio.app.features.home.components.HomeCountryCatalogs.forEach { (countryCode, countryName) ->
+                        item(key = "home_country_$countryCode", contentType = "country_catalog") {
+                            com.nuvio.app.features.home.components.HomeCountryRow(
+                                countryCode = countryCode,
+                                countryName = countryName,
+                                sectionPadding = homeSectionPadding,
+                                onPosterClick = onPosterClick,
+                            )
                         }
                     }
 
@@ -1365,6 +1434,7 @@ private fun LazyListScope.homeContinueWatchingSections(
 private const val HOME_CATALOG_PREVIEW_LIMIT = 18
 private const val HOME_CONTINUE_WATCHING_SECTION_KEY = "home_continue_watching"
 private const val HOME_UPCOMING_SECTION_KEY = "home_upcoming"
+private const val HOME_PROVIDERS_SECTION_KEY = "home_providers"
 internal const val HomeContinueWatchingMaxRecentProgressItems = 300
 internal const val HomeNextUpInitialResolutionLimit = 32
 private const val NEXT_UP_RESOLUTION_CONCURRENCY = 4

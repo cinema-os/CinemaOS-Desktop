@@ -29,6 +29,7 @@ internal actual object ThemeSettingsStorage {
     private const val selectedAppLanguageKey = "selected_app_language"
     private const val navBarStyleKey = "nav_bar_style"
     private const val navBarGlowEnabledKey = "nav_bar_glow_enabled"
+    private const val hiddenNavigationPagesKey = "hidden_navigation_pages"
     private val profileScopedSyncKeys = listOf(
         selectedThemeKey,
         customThemeColorsKey,
@@ -37,9 +38,17 @@ internal actual object ThemeSettingsStorage {
         desktopNavigationLayoutKey,
         navBarStyleKey,
         navBarGlowEnabledKey,
+        hiddenNavigationPagesKey,
     )
     private val deviceLocale = Locale.getDefault()
     private val store = DesktopStorage.store("nuvio_theme_settings")
+
+    actual fun loadHiddenNavigationPages(): String? =
+        store.getString(ProfileScopedKey.of(hiddenNavigationPagesKey))
+
+    actual fun saveHiddenNavigationPages(pages: String) {
+        store.putString(ProfileScopedKey.of(hiddenNavigationPagesKey), pages)
+    }
 
     actual fun loadSelectedTheme(profileId: Int): String? =
         store.getString(ProfileScopedKey.of(selectedThemeKey, profileId))

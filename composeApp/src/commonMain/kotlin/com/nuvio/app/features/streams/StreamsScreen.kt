@@ -522,8 +522,14 @@ private fun MobileStreamsLayout(
                     onFilterSelected = { addonId -> StreamsRepository.selectFilter(addonId) },
                     onRefresh = onRefresh,
                 )
-                StreamList(
+                var languageFilter by remember { mutableStateOf<String?>(null) }
+                SourceLanguageFilterRow(
                     uiState = uiState,
+                    selected = languageFilter,
+                    onSelected = { languageFilter = it },
+                )
+                StreamList(
+                    uiState = remember(uiState, languageFilter) { uiState.withLanguageFilter(languageFilter) },
                     debridEnabled = debridEnabled,
                     appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
                     onStreamSelected = onStreamSelected,
@@ -1005,6 +1011,7 @@ private fun LazyListScope.streamSection(
                 badgePlacement = badgePlacement,
                 onClick = {
                     if (isSelectable) {
+                        com.nuvio.app.features.player.PreferredLanguageMemory.learnFromStream(stream)
                         onStreamSelected(stream, resumePositionMs, resumeProgressFraction)
                     } else if (isUnsupportedTorrentStream) {
                         NuvioToastController.show(torrentNotSupportedText)

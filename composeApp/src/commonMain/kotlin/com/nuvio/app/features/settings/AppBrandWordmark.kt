@@ -1,83 +1,48 @@
 package com.nuvio.app.features.settings
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.MaterialTheme
-import com.nuvio.app.core.ui.appTheme
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.ResourceEnvironment
-import org.jetbrains.compose.resources.decodeToImageBitmap
-import org.jetbrains.compose.resources.getDrawableResourceBytes
-import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.rememberResourceEnvironment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 
+/**
+ * CinemaOS text wordmark. Replaces the old Nuvio logo image; the `icon` parameter is kept only
+ * so existing call sites keep compiling.
+ */
 @Composable
 internal fun AppBrandWordmark(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
-    icon: AppIconOption? = null,
+    @Suppress("UNUSED_PARAMETER") icon: AppIconOption? = null,
 ) {
-    val resource = rememberAppBrandWordmarkResource(icon)
-    val environment = rememberResourceEnvironment()
-    val bitmap by produceState(AppBrandWordmarkCache[resource], resource, environment) {
-        value = AppBrandWordmarkCache.load(resource, environment)
+    Box(
+        modifier = modifier.then(
+            if (contentDescription != null) {
+                Modifier.semantics { this.contentDescription = contentDescription }
+            } else {
+                Modifier
+            },
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "CinemaOS",
+            color = MaterialTheme.colorScheme.onBackground,
+            fontSize = 30.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = (-0.8).sp,
+            maxLines = 1,
+        )
     }
-    val loaded = bitmap
-    val painter = if (loaded != null) {
-        remember(loaded) { BitmapPainter(loaded) }
-    } else {
-        painterResource(resource)
-    }
-    Image(
-        painter = painter,
-        contentDescription = contentDescription,
-        modifier = modifier,
-        contentScale = ContentScale.Fit,
-    )
 }
 
+/** Upstream preloads its logo bitmap; CinemaOS uses a text wordmark so this is a no-op. */
 @Composable
-internal fun PreloadAppBrandWordmark() {
-    val resource = rememberAppBrandWordmarkResource(icon = null)
-    val environment = rememberResourceEnvironment()
-    LaunchedEffect(resource, environment) {
-        AppBrandWordmarkCache.load(resource, environment)
-    }
-}
-
-@Composable
-private fun rememberAppBrandWordmarkResource(icon: AppIconOption?): DrawableResource {
-    val state by remember {
-        AppIconRepository.ensureLoaded()
-        AppIconRepository.state
-    }.collectAsStateWithLifecycle()
-    return icon?.wordmarkResource ?: MaterialTheme.appTheme.wordmarkResource(state.selected)
-}
-
-private object AppBrandWordmarkCache {
-    private val bitmaps = MutableStateFlow<Map<DrawableResource, ImageBitmap>>(emptyMap())
-
-    operator fun get(resource: DrawableResource): ImageBitmap? = bitmaps.value[resource]
-
-    suspend fun load(resource: DrawableResource, environment: ResourceEnvironment): ImageBitmap {
-        get(resource)?.let { return it }
-        val bitmap = withContext(Dispatchers.Default) {
-            getDrawableResourceBytes(environment, resource).decodeToImageBitmap()
-        }
-        bitmaps.update { cached -> cached + (resource to bitmap) }
-        return bitmap
-    }
-}
+internal fun PreloadAppBrandWordmark() = Unit

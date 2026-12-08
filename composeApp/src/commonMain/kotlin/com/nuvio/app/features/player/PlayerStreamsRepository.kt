@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.sports.isSportsVideoId
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.addons.AddonRepository
@@ -14,6 +15,7 @@ import com.nuvio.app.features.plugins.PluginsUiState
 import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.InstalledStreamAddonTarget
+import com.nuvio.app.features.streams.NativeCinemaSources
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamBadgePresentation
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
@@ -23,6 +25,8 @@ import com.nuvio.app.features.streams.StreamSearchTargets
 import com.nuvio.app.features.streams.withoutPendingGroups
 import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.streams.sortedForGroupedDisplay
+import com.nuvio.app.features.streams.supportsNativeSources
+import com.nuvio.app.features.streams.toTarget
 import com.nuvio.app.features.streams.streamAddonInstanceId
 import com.nuvio.app.features.streams.supportsStream
 import com.nuvio.app.features.streams.toEmptyStateReason
@@ -99,6 +103,36 @@ object PlayerStreamsRepository {
             jobHolder = { sourceJob },
             setJob = { sourceJob = it },
         )
+    }
+
+    /**
+     * Hands the sources the stream screen already fetched to the player's Sources panel, so opening the player does
+     * not scrape again. A request with the same title and episode then finds them instead of starting a new search.
+     */
+    fun seedSources(
+        type: String,
+        videoId: String,
+        season: Int?,
+        episode: Int?,
+        groups: List<AddonStreamGroup>,
+    ) {
+        if (groups.none { it.streams.isNotEmpty() }) return
+        val pluginsGrouped = if (AppFeaturePolicy.pluginsEnabled) {
+            PluginRepository.initialize()
+            PluginRepository.uiState.value.groupStreamsByRepository
+        } else {
+            false
+        }
+        val stillLoading = groups.any { it.isLoading }
+        sourceJob?.cancel()
+        sourceJob = null
+        _sourceState.value = StreamsUiState(
+            groups = groups,
+            activeAddonIds = groups.map { it.addonId }.toSet(),
+            isAnyLoading = stillLoading,
+        )
+        // A finished search is reused as is; one still running is joined (not seeded) when the panel opens.
+        sourceRequestKey = if (stillLoading) null else "$type::$videoId::$season::$episode::pluginsGrouped=$pluginsGrouped"
     }
 
     fun loadEpisodeStreams(
@@ -263,7 +297,7 @@ object PlayerStreamsRepository {
         PlayerSettingsRepository.ensureLoaded()
         val playerSettings = PlayerSettingsRepository.uiState.value
         val debridSettings = DebridSettingsRepository.snapshot()
-        val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest) {
+        val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest && !isSportsVideoId(videoId)) {
             PluginRepository.getEnabledScrapersForType(type)
         } else {
             emptyList()
@@ -275,7 +309,14 @@ object PlayerStreamsRepository {
         // The same targets as the stream screen, so both share one search.
         val usenetSource = if (isNativeServerRequest) null else UsenetStreamSource.create(type, videoId, season, episode, parentMetaId)
 
-        if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null) {
+        // Same built-in sources as the stream screen, so both share one search.
+        val nativeTargets = if (!isNativeServerRequest && supportsNativeSources(type, videoId)) {
+            NativeCinemaSources.providers().map { it.toTarget() }
+        } else {
+            emptyList()
+        }
+
+        if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && nativeTargets.isEmpty()) {
             stateFlow.value = StreamsUiState(
                 isAnyLoading = false,
                 emptyStateReason = com.nuvio.app.features.streams.StreamsEmptyStateReason.NoAddonsInstalled,
@@ -297,7 +338,7 @@ object PlayerStreamsRepository {
                 )
             }
 
-        if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null) {
+        if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && nativeTargets.isEmpty()) {
             stateFlow.value = StreamsUiState(
                 isAnyLoading = false,
                 emptyStateReason = com.nuvio.app.features.streams.StreamsEmptyStateReason.NoCompatibleAddons,
@@ -317,19 +358,17 @@ object PlayerStreamsRepository {
             streamAddons = streamAddons,
             serverSources = serverSources,
             pluginProviderGroups = pluginProviderGroups,
-            usenetSource = usenetSource,
+            nativeProviders = nativeTargets,
         )
-        val installedAddonOrder = BuiltInUsenetOrder.sourceOrder(
-            addonNames = streamAddons.map { it.addonName },
-            addonUrls = streamAddons.map { it.manifestUrl },
-            usenetName = usenetSource?.addonName,
-            addonsAbove = UsenetRepository.sources().addonsAbove,
-        )
-        log.d {
-            "targets $panelName request=$requestKey installed=${installedAddons.size} " +
-                "compatible=${streamAddons.size} plugins=${pluginProviderGroups.size}"
-        }
-        val initialGroups = StreamAutoPlaySelector.orderAddonStreams(streamAddons.map { addon ->
+        val installedAddonOrder = streamAddons.map { it.addonName }
+        val initialGroups = StreamAutoPlaySelector.orderAddonStreams(nativeTargets.map { target ->
+            AddonStreamGroup(
+                addonName = target.addonName,
+                addonId = target.addonId,
+                streams = emptyList(),
+                isLoading = true,
+            )
+        } + streamAddons.map { addon ->
             AddonStreamGroup(
                 addonName = addon.addonName,
                 addonId = addon.addonId,
@@ -424,6 +463,8 @@ object PlayerStreamsRepository {
                                     } else {
                                         val mergedStreams = if (completion.streams.isEmpty()) {
                                             group.streams
+                                        } else if (group.addonId.startsWith("native:")) {
+                                            group.streams + completion.streams
                                         } else {
                                             (group.streams + completion.streams).sortedForGroupedDisplay()
                                         }

@@ -27,14 +27,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Replay10
-import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -42,12 +41,12 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -102,9 +101,12 @@ internal fun PlayerControlsShell(
     releaseInfo: String? = null,
     badges: List<StreamBadge> = emptyList(),
     hideDetails: Boolean = false,
+    isLive: Boolean = false,
     onNextEpisodeClick: (() -> Unit)? = null,
     onInteraction: () -> Unit = {},
     showPlaybackControls: Boolean = true,
+    awaitingFirstFrame: Boolean = false,
+    loadingMessage: String? = null,
     onLockToggle: () -> Unit,
     onBack: () -> Unit,
     onPartyClick: (() -> Unit)? = null,
@@ -118,6 +120,8 @@ internal fun PlayerControlsShell(
     onAudioClick: () -> Unit,
     onVideoSettingsClick: (() -> Unit)? = null,
     onSourcesClick: (() -> Unit)? = null,
+    onQualityClick: (() -> Unit)? = null,
+    qualityLabel: String? = null,
     onEpisodesClick: (() -> Unit)? = null,
     chapters: List<PlayerChapter> = emptyList(),
     onChaptersClick: (() -> Unit)? = null,
@@ -180,6 +184,55 @@ internal fun PlayerControlsShell(
         )
         return
     }
+    // CinemaOS: Cinemaos-V3 arrangement composed from the standard player components.
+    CinemaosPlayerControls(
+        title = title,
+        seasonNumber = seasonNumber,
+        episodeNumber = episodeNumber,
+        episodeTitle = episodeTitle,
+        playbackSnapshot = playbackSnapshot,
+        displayedPositionMs = displayedPositionMs,
+        metrics = metrics,
+        resizeMode = resizeMode,
+        isLocked = isLocked,
+        chapters = chapters,
+        isLive = isLive,
+        showPlaybackControls = showPlaybackControls,
+        awaitingFirstFrame = awaitingFirstFrame,
+        loadingMessage = loadingMessage,
+        horizontalSafePadding = horizontalSafePadding,
+        onInteraction = onInteraction,
+        onBack = onBack,
+        onLockToggle = onLockToggle,
+        onPartyClick = onPartyClick,
+        partyActive = partyActive,
+        onSwitchEngineClick = onSwitchEngineClick,
+        onNextEpisodeClick = onNextEpisodeClick,
+        onTogglePlayback = onTogglePlayback,
+        onSeekBack = onSeekBack,
+        onSeekForward = onSeekForward,
+        onScrubChange = onScrubChange,
+        onScrubFinished = onScrubFinished,
+        onSubtitleClick = onSubtitleClick,
+        onAudioClick = onAudioClick,
+        onSourcesClick = onSourcesClick,
+        onQualityClick = onQualityClick,
+        qualityLabel = qualityLabel,
+        onEpisodesClick = onEpisodesClick,
+        onChaptersClick = onChaptersClick,
+        onSpeedClick = onSpeedClick,
+        onResizeModeClick = onResizeModeClick,
+        onVideoSettingsClick = onVideoSettingsClick,
+        onOpenInExternalPlayer = onOpenInExternalPlayer,
+        onSubmitIntroClick = onSubmitIntroClick,
+        onStreamInfoClick = onStreamInfoClick,
+        gestureController = gestureController,
+        parentalWarnings = parentalWarnings,
+        showParentalGuide = showParentalGuide,
+        onParentalGuideAnimationComplete = onParentalGuideAnimationComplete,
+        modifier = modifier,
+    )
+    if (true) return
     val density = LocalDensity.current
     var timelineHeight by remember { mutableStateOf(0.dp) }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -537,8 +590,8 @@ private fun PlayerHeader(
                     )
                     if (onVideoSettingsClick != null) {
                         PlayerHeaderIconButton(
-                            icon = Icons.Rounded.Build,
-                            contentDescription = stringResource(Res.string.player_action_video_settings),
+                            icon = Icons.Rounded.Settings,
+                            contentDescription = stringResource(Res.string.compose_settings_page_playback),
                             buttonSize = metrics.headerIconSize + 16.dp,
                             iconSize = metrics.headerIconSize,
                             onClick = onVideoSettingsClick,
@@ -585,7 +638,7 @@ internal fun PlayerHeaderIconButton(
 }
 
 @Composable
-private fun CenterControls(
+internal fun CenterControls(
     snapshot: PlayerPlaybackSnapshot,
     metrics: PlayerLayoutMetrics,
     onSeekBack: () -> Unit,
@@ -661,9 +714,7 @@ internal fun PlayPauseControlButton(
         contentAlignment = Alignment.Center,
     ) {
         if (isBuffering) {
-            NuvioLoadingIndicator(
-                modifier = Modifier.size(metrics.playIconSize),
-            )
+            Spacer(modifier = Modifier.size(metrics.playIconSize))
         } else {
             Icon(
                 painter = playPausePainter,

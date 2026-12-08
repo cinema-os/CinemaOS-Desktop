@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_live_badge">LIVE</string>
+    <string name="sports_filter_live_tv">📺 Live TV</string>
+    <string name="sports_live_tv_search_placeholder">Search channels</string>
+    <string name="sports_live_tv_empty">No channels found.</string>
+    <string name="sports_recent_title">Recently watched</string>
+    <string name="sports_recent_clear">Clear</string>
+    <string name="sports_recent_remove">Remove</string>
+</resources>

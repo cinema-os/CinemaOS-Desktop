@@ -1,10 +1,19 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.core.format.formatReleaseDateShortForDisplay
 import androidx.compose.animation.animateContentSize
 import com.nuvio.app.controller.ControllerFocusZone
 import com.nuvio.app.controller.controllerFocusable
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -206,7 +215,7 @@ fun HomeHeroSection(
                 if (isDesktop) {
                     Modifier.graphicsLayer { clip = true }
                 } else {
-                    Modifier.clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                    Modifier.clip(RoundedCornerShape(bottomStart = 0.dp, bottomEnd = 0.dp))
                 },
             ),
     ) {
@@ -985,7 +994,7 @@ fun HomeHeroReservedSpace(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)),
+            .clip(RoundedCornerShape(bottomStart = 0.dp, bottomEnd = 0.dp)),
     ) {
         val layout = homeHeroLayout(
             maxWidthDp = maxWidth.value,
@@ -1005,6 +1014,7 @@ fun HomeHeroReservedSpace(
 @Composable
 private fun HeroContentBlock(
     item: MetaPreview,
+    rank: Int,
     layout: HomeHeroLayout,
     showImdbRating: Boolean,
     showMdbListRatings: Boolean,
@@ -1019,20 +1029,22 @@ private fun HeroContentBlock(
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize(),
-        horizontalAlignment = if (layout.isTablet) Alignment.Start else Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.Start,
     ) {
+        HeroBadgeLine(item = item, rank = rank)
+        Spacer(modifier = Modifier.height(10.dp))
         if (logoUrl != null && !logoLoadError) {
             AsyncImage(
                 model = logoUrl,
                 contentDescription = item.name,
                 modifier = Modifier
-                    .fillMaxWidth(layout.logoWidthFraction)
+                    .fillMaxWidth(layout.logoWidthFraction.coerceAtLeast(0.7f))
                     .aspectRatio(2.6f)
                     .nuvioFocusBorder(RoundedCornerShape(NuvioTokens.Radius.md))
                     .clickable(enabled = onItemClick != null) {
                         onItemClick?.invoke(item)
                     },
-                alignment = if (layout.isTablet) Alignment.CenterStart else Alignment.Center,
+                alignment = Alignment.CenterStart,
                 contentScale = ContentScale.Fit,
                 onError = { logoLoadError = true },
             )
@@ -1052,7 +1064,7 @@ private fun HeroContentBlock(
                 },
                 color = MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.Black,
-                textAlign = if (layout.isTablet) TextAlign.Start else TextAlign.Center,
+                textAlign = TextAlign.Start,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -1061,9 +1073,49 @@ private fun HeroContentBlock(
         Spacer(modifier = Modifier.height(12.dp))
         HomeHeroMetaRows(
             item = item,
-            isTablet = layout.isTablet,
+            isTablet = true,
             showImdbRating = showImdbRating,
             showMdbListRatings = showMdbListRatings,
+        )
+        item.description?.takeIf { it.isNotBlank() }?.let { overview ->
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = overview,
+                modifier = Modifier.fillMaxWidth(),
+                color = Color.White.copy(alpha = 0.8f),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeroBadgeLine(item: MetaPreview, rank: Int) {
+    val type = item.type.trim().lowercase()
+    val typeLabel = when (type) {
+        "movie" -> stringResource(Res.string.media_movie)
+        "series", "tv" -> stringResource(Res.string.media_series)
+        else -> item.type.replaceFirstChar(Char::uppercase)
+    }
+    val year = item.releaseInfo?.trim()?.takeIf { it.length >= 4 && it.take(4).all(Char::isDigit) }?.let {
+        if (it.length >= 10) formatReleaseDateShortForDisplay(it) else it.take(4)
+    }
+    val text = listOfNotNull("#$rank ${stringResource(Res.string.home_hero_trending)}", typeLabel, year)
+        .joinToString("  \u00B7  ")
+        .uppercase()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(Color.White))
+        Text(
+            text = text,
+            color = Color.White.copy(alpha = 0.7f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.6.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -1300,7 +1352,7 @@ internal fun homeHeroLayout(
             contentMaxWidth = 480.dp,
             contentContainerMaxWidth = maxWidthDp.dp,
             contentWidthFraction = 1f,
-            contentHorizontalPadding = 24.dp,
+            contentHorizontalPadding = 20.dp,
             contentVerticalPadding = 16.dp,
             topFadeHeight = 0.dp,
             bottomFadeHeight = 220.dp,

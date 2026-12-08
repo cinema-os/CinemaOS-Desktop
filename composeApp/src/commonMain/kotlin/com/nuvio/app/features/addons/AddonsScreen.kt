@@ -115,7 +115,9 @@ private fun AddonsPageHeader(
     val enterAddonUrlMessage = stringResource(Res.string.addons_error_enter_url)
     val usePersonalMediaCopy = AppFeaturePolicy.personalMediaAddonCopyEnabled
 
-    val overview = remember(uiState.addons) { uiState.addons.toOverview() }
+    // Built-in addons (Live Sports) stay installed and are never listed here; they are always last in the list.
+    val visibleAddons = remember(uiState.addons) { uiState.addons.filterNot { it.isBuiltInAddon() } }
+    val overview = remember(visibleAddons) { visibleAddons.toOverview() }
 
     Column(
         modifier = modifier,
@@ -164,7 +166,7 @@ private fun AddonsPageHeader(
         )
 
         SectionHeader(stringResource(Res.string.addons_section_installed))
-        if (uiState.addons.isEmpty()) {
+        if (visibleAddons.isEmpty()) {
             EmptyStateCard(usePersonalMediaCopy = usePersonalMediaCopy)
         }
     }

@@ -63,6 +63,7 @@ internal actual object EpisodeReleaseNotificationPlatform {
                 socketTimeoutMillis = 15_000
             }
             engine {
+                config { dns(com.nuvio.app.core.network.IPv4FirstDns()) }
                 addInterceptor(NetworkErrorInterceptor())
             }
         }
@@ -193,16 +194,6 @@ internal actual object EpisodeReleaseNotificationPlatform {
                 .remove(scopedScheduledIdsKey())
                 .apply()
         }
-    }
-
-    actual suspend fun showTestNotification(request: EpisodeReleaseNotificationRequest) {
-        val context = appContext ?: return
-        ensureNotificationChannel()
-
-        val notification = buildNotification(context, request)
-
-        NotificationManagerCompat.from(context)
-            .notify(kotlin.math.abs(request.requestId.hashCode()), notification)
     }
 
     internal suspend fun buildNotification(

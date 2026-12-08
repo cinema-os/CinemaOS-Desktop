@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.features.sports.isSportsVideoId
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.addons.AddonRepository
@@ -180,7 +181,7 @@ object StreamsRepository {
         val serverSources = ServerStreams.sources(type, videoId, season, episode, forceRefresh)
         val preferredGroupIds = serverSources.filter { it.preferred }.mapTo(mutableSetOf()) { it.addonId }
         val installedAddons = if (isNativeServerRequest) emptyList() else AddonRepository.uiState.value.addons.enabledAddons()
-        val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest) {
+        val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest && !isSportsVideoId(videoId)) {
             PluginRepository.getEnabledScrapersForType(type)
         } else {
             emptyList()
@@ -189,10 +190,17 @@ object StreamsRepository {
             repositories = pluginUiState.repositories,
             groupByRepository = pluginUiState.groupStreamsByRepository,
         )
-        // Built-in sources are searched on play, so a title can play even with no addon installed.
-        val usenetSource = if (isNativeServerRequest) null else UsenetStreamSource.create(type, videoId, season, episode, parentMetaId)
+        // Built-in sources (Movy > HdHub > Wing > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u) for movies and non-anime series.
+        val nativeTargets = if (!isNativeServerRequest && supportsNativeSources(type, videoId)) {
+            NativeCinemaSources.providers().map { it.toTarget() }
+        } else {
+            emptyList()
+        }
 
-        if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null) {
+        // Usenet is not part of CinemaOS Desktop (no local relay), so this source is always absent.
+        val usenetSource: UsenetStreamSource? = null
+
+        if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && nativeTargets.isEmpty()) {
             _uiState.value = StreamsUiState(
                 requestToken = requestToken,
                 isAnyLoading = false,
@@ -217,7 +225,7 @@ object StreamsRepository {
 
         log.d { "Found ${streamAddons.size} addons for stream type=$type id=$videoId" }
 
-        if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && usenetSource == null) {
+        if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && nativeTargets.isEmpty()) {
             _uiState.value = StreamsUiState(
                 requestToken = requestToken,
                 isAnyLoading = false,
@@ -236,16 +244,17 @@ object StreamsRepository {
             streamAddons = streamAddons,
             serverSources = serverSources,
             pluginProviderGroups = pluginProviderGroups,
-            usenetSource = usenetSource,
+            nativeProviders = nativeTargets,
         )
-        // Built-in Usenet is listed where it was placed among the addons, and counts as one for auto-play.
-        val installedAddonOrder = BuiltInUsenetOrder.sourceOrder(
-            addonNames = streamAddons.map { it.addonName },
-            addonUrls = streamAddons.map { it.manifestUrl },
-            usenetName = usenetSource?.addonName,
-            addonsAbove = UsenetRepository.sources().addonsAbove,
-        )
-        val initialGroups = StreamAutoPlaySelector.orderAddonStreams(streamAddons.map { addon ->
+        val installedAddonOrder = streamAddons.map { it.addonName }
+        val initialGroups = StreamAutoPlaySelector.orderAddonStreams(nativeTargets.map { target ->
+            AddonStreamGroup(
+                addonName = target.addonName,
+                addonId = target.addonId,
+                streams = emptyList(),
+                isLoading = true,
+            )
+        } + streamAddons.map { addon ->
             AddonStreamGroup(
                 addonName = addon.addonName,
                 addonId = addon.addonId,
@@ -300,11 +309,20 @@ object StreamsRepository {
                     bingeGroupOnly = bingeGroupOnly,
                     debridEnabled = debridSettings.canResolvePlayableLinks,
                     activeResolverProviderId = debridSettings.activeResolverProviderId,
+                    isSeries = !type.equals("movie", ignoreCase = true),
                 )
 
-            fun settleAutoPlay(evaluation: StreamAutoPlayEvaluation) {
+            fun settleAutoPlay(initialEvaluation: StreamAutoPlayEvaluation) {
                 if (autoSelectTriggered) return
                 autoSelectTriggered = true
+                // The source filters of auto-play matched nothing, yet playable links were found: start the best of
+                // them instead of dropping into an empty player.
+                var evaluation = initialEvaluation
+                if (evaluation.stream == null && !evaluation.hasPendingDebridCandidate && autoPlayMode == StreamAutoPlayMode.FIRST_STREAM) {
+                    val playable = _uiState.value.groups.flatMap { it.streams }.filter { it.playableDirectUrl != null }
+                    val best = AutoPlayRanking.rank(playable, isSeries = !type.equals("movie", ignoreCase = true)).firstOrNull()
+                    if (best != null) evaluation = StreamAutoPlayEvaluation(stream = best, readyStreams = listOf(best))
+                }
                 _uiState.update { current ->
                     if (evaluation.stream == null) {
                         current.copy(
@@ -368,6 +386,16 @@ object StreamsRepository {
                 if (earlyEvaluation?.stream != null) {
                     settleAutoPlay(earlyEvaluation)
                     return
+                }
+
+                // CinemaOS: the first playable link opens the player right away (like the TV app); the
+                // remaining sources keep loading from inside the player's sources panel.
+                if (autoPlayMode == StreamAutoPlayMode.FIRST_STREAM && persistedBingeGroup == null) {
+                    val evaluation = evaluateAutoPlay()
+                    if (evaluation.stream != null && AutoPlayRanking.isEarlyAcceptable(evaluation.stream)) {
+                        settleAutoPlay(evaluation)
+                        return
+                    }
                 }
 
                 if (
@@ -481,6 +509,9 @@ object StreamsRepository {
                                     } else {
                                         val mergedStreams = if (completion.streams.isEmpty()) {
                                             group.streams
+                                        } else if (group.addonId.startsWith("native:")) {
+                                            // Built-in sources already deliver their links best first.
+                                            group.streams + completion.streams
                                         } else {
                                             (group.streams + completion.streams).sortedForGroupedDisplay()
                                         }

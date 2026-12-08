@@ -42,6 +42,8 @@ import com.nuvio.app.features.player.desktop.MacosAppMenuBar
 import com.nuvio.app.features.player.desktop.preloadNativePlayerBridgeAsync
 import com.nuvio.app.features.player.desktop.registerDesktopAppFullscreenToggle
 import com.nuvio.app.features.player.desktop.trackMaximizedBoundsForCurrentScreen
+import com.nuvio.app.features.cinemaos.CinemaOsAccount
+import com.nuvio.app.features.cinemaos.DesktopCinemaOsAccountService
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.settings.AppIconRepository
 import com.nuvio.app.features.settings.applyDesktopRendererPreference
@@ -73,8 +75,13 @@ fun main(args: Array<String>) {
     // on the very first Compose frame (matching Android's SharedPreferences behavior).
     ProfileRepository.loadCachedProfiles()
     AppIconRepository.ensureLoaded()
+    // CinemaOS account: sign-in plus Continue Watching / library sync with the website.
+    DesktopCinemaOsAccountService().also { service ->
+        CinemaOsAccount.service = service
+        service.start()
+    }
     AutoSyncPreferencesDesktop.initialize()
-    DiscordPresenceManager.start()
+    // Discord Rich Presence is off: it would show another app's name (the registered Discord application).
 
     application {
         val appIconState by AppIconRepository.state.collectAsState()
@@ -135,7 +142,7 @@ fun main(args: Array<String>) {
 
         SwingWindow(
             onCloseRequest = closeApplication,
-            title = if (smokePlayerUrl == null) "Nuvio" else "Nuvio Player Smoke",
+            title = if (smokePlayerUrl == null) "CinemaOS" else "CinemaOS Player Smoke",
             state = windowState,
             icon = painterResource(appIconState.selected.transparentPreviewResource),
             init = ::configureMacosWindowBeforePeer,
@@ -308,5 +315,6 @@ private fun handleDesktopLaunchArgs(args: Array<String>) {
 }
 
 private fun isDesktopAppUrl(value: String): Boolean =
-    value.startsWith("nuvio://", ignoreCase = true) ||
+    value.startsWith("cinemaos://", ignoreCase = true) ||
+        value.startsWith("nuvio://", ignoreCase = true) ||
         value.startsWith("stremio://", ignoreCase = true)

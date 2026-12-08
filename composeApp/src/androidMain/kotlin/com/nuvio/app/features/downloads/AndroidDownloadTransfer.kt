@@ -14,6 +14,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 internal val downloadHttpClient = OkHttpClient.Builder()
+    .dns(com.nuvio.app.core.network.IPv4FirstDns())
     .connectTimeout(60, TimeUnit.SECONDS)
     .readTimeout(60, TimeUnit.SECONDS)
     .writeTimeout(60, TimeUnit.SECONDS)
@@ -46,6 +47,9 @@ internal suspend fun transferAndroidDownload(
                     item.sourceHeaders.forEach { (key, value) ->
                         if (!key.equals("Range", true) && !key.equals("If-Range", true) &&
                             !key.equals("Accept-Encoding", true)) header(key, value)
+                    }
+                    if (item.sourceHeaders.keys.none { it.equals("User-Agent", true) }) {
+                        header("User-Agent", com.nuvio.app.features.player.PlayerPlaybackNetworking.DEFAULT_USER_AGENT)
                     }
                     header("Accept-Encoding", "identity")
                     if (offset > 0L) {

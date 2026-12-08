@@ -22,6 +22,7 @@ import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipFile
 
 object AndroidAppUpdaterPlatform {
     private const val preferencesName = "nuvio_updater"
@@ -29,9 +30,10 @@ object AndroidAppUpdaterPlatform {
     private const val updateChannelKey = "update_channel"
 
     private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(60, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
+        .dns(com.nuvio.app.core.network.IPv4FirstDns())
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
         .followRedirects(true)
         .followSslRedirects(true)
         .build()
@@ -42,11 +44,50 @@ object AndroidAppUpdaterPlatform {
         appContext = context.applicationContext
     }
 
-    fun getSupportedAbis(): List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
+    private val knownAbis = setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+
+    /**
+     * Update asset selection must match the installed APK flavour: an ABI split carries native libraries for one
+     * ABI only, the universal APK for all of them. Returns that single ABI, or an empty list (universal APK) when
+     * several ABIs are present or the APK can't be read.
+     */
+    fun getSupportedAbis(): List<String> {
+        val context = appContext ?: return emptyList()
+        return runCatching {
+            ZipFile(context.applicationInfo.sourceDir).use { zip ->
+                zip.entries().asSequence()
+                    .map { it.name }
+                    .filter { it.startsWith("lib/") }
+                    .mapNotNull { it.split('/').getOrNull(1) }
+                    .filter { it in knownAbis }
+                    .toSet()
+            }
+        }.getOrNull()?.singleOrNull()?.let(::listOf).orEmpty()
+    }
 
     fun isDebugBuild(): Boolean {
         val context = appContext ?: return false
         return context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+    }
+
+    /** Meta Quest headsets report manufacturer "Oculus" (newer builds "Meta") and a "Quest" model. */
+    fun isMetaQuest(): Boolean {
+        val manufacturer = Build.MANUFACTURER.orEmpty()
+        val model = Build.MODEL.orEmpty()
+        val product = Build.PRODUCT.orEmpty()
+        return manufacturer.equals("Oculus", ignoreCase = true) ||
+            model.contains("Quest", ignoreCase = true) ||
+            product.contains("hollywood", ignoreCase = true) ||
+            product.contains("eureka", ignoreCase = true)
+    }
+
+    fun openExternalUrl(url: String): Boolean {
+        val context = appContext ?: return false
+        return runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.isSuccess
     }
 
     fun getIgnoredTag(): String? =

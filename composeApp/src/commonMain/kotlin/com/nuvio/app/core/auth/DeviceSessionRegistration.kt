@@ -16,6 +16,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
+private const val CLIENT_NAME = "CinemaOS Mobile"
 private val REGISTRATION_INTERVAL = 15.minutes
 
 internal data class DeviceClientMetadata(

@@ -121,7 +121,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         }
     }
 
-    LaunchedEffect(activePlaybackKey, activeSourceUrl, activeSourceAudioUrl, activeSourceHeaders, activeSourceResponseHeaders) {
+    LaunchedEffect(activePlaybackKey, sourceRetryGeneration, activeSourceUrl, activeSourceAudioUrl, activeSourceHeaders, activeSourceResponseHeaders) {
         errorMessage = null
         playerController = null
         playerControllerSourceUrl = null
@@ -168,12 +168,21 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
 
         // A source that does not finish loading within the configured time counts as failed when
         // falling back to the next source. It has an effect only where that fallback applies.
+        if (activeSourceUrl.isBlank()) return@LaunchedEffect
         val startupTimeoutSeconds = playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds
         delay(startupTimeoutSeconds * 1_000L)
         if (!initialLoadCompleted && errorMessage == null) {
             tryFallbackToNextSourceAfterError(
                 getString(Res.string.player_error_source_startup_timeout, startupTimeoutSeconds),
             )
+        }
+    }
+
+    // Auto-pick found no playable link: the player opens with no source and lists the fetched
+    // links in its own sources panel instead of sending the user to the streams screen.
+    LaunchedEffect(args.openSourcesOnStart, activeSourceUrl) {
+        if (args.openSourcesOnStart && activeSourceUrl.isBlank()) {
+            openSourcesPanel()
         }
     }
 
@@ -381,6 +390,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             return@LaunchedEffect
         }
         if (trackPreferenceRestoreApplied && preferredAudioSelectionApplied && preferredSubtitleSelectionApplied) {
+            // Addon subtitles usually arrive after the first selection pass; one of them may rank higher.
+            if (addonSubtitles.isNotEmpty() && !isLoadingAddonSubtitles) refreshTracks()
             return@LaunchedEffect
         }
 
@@ -424,6 +435,11 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         if (playerControllerSourceUrl != activeSourceUrl) return@LaunchedEffect
         if (initialSeekApplied || playbackSnapshot.isLoading) return@LaunchedEffect
         if (isPartySynced && PartyRepository.playback.value != null) {
+            initialSeekApplied = true
+            return@LaunchedEffect
+        }
+        // Live streams start at the live edge; there is no position to resume.
+        if (isLivePlayback) {
             initialSeekApplied = true
             return@LaunchedEffect
         }
@@ -533,7 +549,6 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
             isScrubbingTimeline ||
             !playbackSnapshot.isPlaying ||
             playbackSnapshot.isLoading ||
-            showParentalGuide ||
             errorMessage != null
         ) {
             return@LaunchedEffect
@@ -757,7 +772,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         activeSourceUrl,
     ) {
         recomputeChapterSkipIntervalsIfNeeded()
-        if (skipIntervals.isEmpty()) {
+        if (skipIntervals.isEmpty() || isLivePlayback) {
             activeSkipInterval = null
             return@LaunchedEffect
         }

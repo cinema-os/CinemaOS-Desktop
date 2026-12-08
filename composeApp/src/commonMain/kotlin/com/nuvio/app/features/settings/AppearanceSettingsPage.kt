@@ -76,7 +76,6 @@ internal fun LazyListScope.appearanceSettingsContent(
         var showLanguageSheet by remember { mutableStateOf(false) }
         var showLanguageRestartDialog by remember { mutableStateOf(false) }
         val layoutDirection = LocalLayoutDirection.current
-        var showAppIconPicker by remember { mutableStateOf(false) }
         SettingsSection(
             title = stringResource(Res.string.settings_appearance_section_display),
             isTablet = isTablet,
@@ -138,18 +137,6 @@ internal fun LazyListScope.appearanceSettingsContent(
             isVisible = showLanguageRestartDialog,
             onConfirm = { showLanguageRestartDialog = false },
         )
-
-        if (showAppIconPicker) {
-            AppIconPicker(
-                isTablet = isTablet,
-                state = appIconState,
-                onSelected = onAppIconSelected,
-                onDismiss = {
-                    onAppIconFailureDismissed()
-                    showAppIconPicker = false
-                },
-            )
-        }
     }
 }
 

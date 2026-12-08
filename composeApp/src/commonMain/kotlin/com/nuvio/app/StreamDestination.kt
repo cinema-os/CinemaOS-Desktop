@@ -38,6 +38,7 @@ import com.nuvio.app.features.player.sanitizePlaybackHeaders
 import com.nuvio.app.features.player.sanitizePlaybackResponseHeaders
 import com.nuvio.app.features.servers.ServerPlayback
 import com.nuvio.app.features.servers.serverPlaybackMessage
+import com.nuvio.app.features.streams.StreamAutoPlayPolicy
 import com.nuvio.app.features.usenet.BUILT_IN_USENET_GROUP_ID
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.streams.StreamBehaviorHints
@@ -64,6 +65,8 @@ import com.nuvio.app.features.party.partyMediaKey
 import com.nuvio.app.features.streams.LocalSharedStream
 import com.nuvio.app.features.streams.LocalStreamHighlight
 import com.nuvio.app.features.streams.SharedStream
+
+private const val CONTINUE_WATCHING_REUSE_MAX_AGE_MS = 7L * 24L * 60L * 60L * 1000L
 
 private data class PendingP2pStreamOpen(
     val stream: StreamItem,
@@ -190,7 +193,7 @@ internal fun StreamDestination(
     ) {
         val infoHash = stream.p2pInfoHash ?: return
         val sentinelUrl = p2pSentinelUrl(infoHash, stream.p2pFileIdx)
-        if (playerSettings.streamReuseLastLinkEnabled) {
+        run {
             val cacheKey = StreamLinkCacheRepository.contentKey(
                 type = launch.type,
                 videoId = effectiveVideoId,
@@ -306,7 +309,7 @@ internal fun StreamDestination(
         if (reuseHandled) return@LaunchedEffect
         reuseHandled = true
         if (launch.manualSelection) return@LaunchedEffect
-        if (!playerSettings.streamReuseLastLinkEnabled) return@LaunchedEffect
+        if (!playerSettings.streamReuseLastLinkEnabled && !launch.fromContinueWatching) return@LaunchedEffect
         val cacheKey = StreamLinkCacheRepository.contentKey(
             type = launch.type,
             videoId = effectiveVideoId,
@@ -314,7 +317,13 @@ internal fun StreamDestination(
             season = launch.seasonNumber,
             episode = launch.episodeNumber,
         )
-        val maxAgeMs = playerSettings.streamReuseLastLinkCacheHours * 60L * 60L * 1000L
+        val configuredMaxAgeMs = playerSettings.streamReuseLastLinkCacheHours * 60L * 60L * 1000L
+        // Continue Watching resumes keep reusing the last picked stream for up to 7 days.
+        val maxAgeMs = if (launch.fromContinueWatching) {
+            maxOf(configuredMaxAgeMs, CONTINUE_WATCHING_REUSE_MAX_AGE_MS)
+        } else {
+            configuredMaxAgeMs
+        }
         val cached = StreamLinkCacheRepository.getValid(cacheKey, maxAgeMs)
         if (cached != null && !cached.nzbUrl.isNullOrBlank()) {
             // A built-in Usenet release opens again with today's providers, unless it cannot or has
@@ -491,6 +500,17 @@ internal fun StreamDestination(
     }
 
     val streamsUiState by StreamsRepository.uiState.collectAsStateWithLifecycle()
+
+    // The player's Sources panel starts from the links this screen already fetched instead of scraping again.
+    fun seedPlayerSources() {
+        com.nuvio.app.features.player.PlayerStreamsRepository.seedSources(
+            type = launch.type,
+            videoId = effectiveVideoId,
+            season = launch.seasonNumber,
+            episode = launch.episodeNumber,
+            groups = streamsUiState.groups,
+        )
+    }
     val expectedStreamsRequestToken = StreamsRepository.requestToken(
         type = launch.type,
         videoId = effectiveVideoId,
@@ -619,19 +639,7 @@ internal fun StreamDestination(
         }
         autoPlayHandled = true
         val serverResumeMs = serverResumePositionMs(stream)
-        // An engine link ends with its session, so it is never kept for reuse.
-        if (playerSettings.streamReuseLastLinkEnabled && UsenetPlayback.isEngineUrl(sourceUrl)) {
-            // The release is kept instead, to open again with today's providers.
-            val cacheKey = StreamLinkCacheRepository.contentKey(
-                type = launch.type,
-                videoId = effectiveVideoId,
-                parentMetaId = launch.parentMetaId,
-                season = launch.seasonNumber,
-                episode = launch.episodeNumber,
-            )
-            UsenetPlayback.rememberForReuse(cacheKey, selectedStream, resolveLaunchContentLanguage())
-        }
-        if (playerSettings.streamReuseLastLinkEnabled && stream.serverTarget == null && !UsenetPlayback.isEngineUrl(sourceUrl)) {
+        if (stream.serverTarget == null) {
             val cacheKey = StreamLinkCacheRepository.contentKey(
                 type = launch.type,
                 videoId = effectiveVideoId,
@@ -702,6 +710,53 @@ internal fun StreamDestination(
         StreamsRepository.consumeAutoPlay()
         StreamsRepository.cancelLoading()
         autoPlayNavigationStarted = true
+        seedPlayerSources()
+        val launchId = PlayerLaunchStore.put(playerLaunch)
+        navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title)) {
+            popUpTo<StreamRoute> { inclusive = true }
+        }
+    }
+
+    // Auto-pick finished without a playable link: still land in the player, which opens its own
+    // sources panel with the fetched links, rather than showing the streams screen.
+    val autoPickFoundNothing = !launch.manualSelection &&
+        StreamAutoPlayPolicy.isEffectivelyEnabled(playerSettings) &&
+        reuseHandled && !reuseNavigated && !autoPlayHandled && !autoPlayNavigationStarted &&
+        pendingP2pStreamOpen == null &&
+        streamsUiState.requestToken == expectedStreamsRequestToken &&
+        streamsUiState.autoPlayDecided &&
+        !streamsUiState.isDirectAutoPlayFlow &&
+        streamsUiState.autoPlayStream == null &&
+        !streamsUiState.isAnyLoading &&
+        streamsUiState.groups.none { it.isLoading }
+    LaunchedEffect(autoPickFoundNothing, hasResolvedVideoId) {
+        if (!autoPickFoundNothing || !hasResolvedVideoId) return@LaunchedEffect
+        autoPlayNavigationStarted = true
+        val playerLaunch = PlayerLaunch(
+            profileId = launch.profileId,
+            title = launch.title,
+            sourceUrl = "",
+            streamType = null,
+            logo = launch.logo,
+            poster = launch.poster,
+            background = launch.background,
+            seasonNumber = launch.seasonNumber,
+            episodeNumber = launch.episodeNumber,
+            episodeTitle = launch.episodeTitle,
+            episodeThumbnail = launch.episodeThumbnail,
+            streamTitle = "",
+            pauseDescription = pauseDescription,
+            providerName = "",
+            contentType = launch.type,
+            videoId = effectiveVideoId,
+            parentMetaId = launch.parentMetaId ?: effectiveVideoId,
+            parentMetaType = launch.parentMetaType ?: launch.type,
+            initialPositionMs = launch.resumePositionMs ?: 0L,
+            initialProgressFraction = launch.resumeProgressFraction,
+            contentLanguage = resolveLaunchContentLanguage(),
+            openSourcesOnStart = true,
+        )
+        seedPlayerSources()
         val launchId = PlayerLaunchStore.put(playerLaunch)
         navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title)) {
             popUpTo<StreamRoute> { inclusive = true }
@@ -878,7 +933,7 @@ internal fun StreamDestination(
             return
         }
         val sourceUrl = stream.playableDirectUrl ?: return
-        if (saveForReuse && playerSettings.streamReuseLastLinkEnabled && stream.serverTarget == null) {
+        if (saveForReuse && stream.serverTarget == null) {
             val cacheKey = StreamLinkCacheRepository.contentKey(
                 type = launch.type,
                 videoId = effectiveVideoId,
@@ -949,6 +1004,7 @@ internal fun StreamDestination(
             return
         }
 
+        seedPlayerSources()
         val launchId = PlayerLaunchStore.put(playerLaunch)
         StreamsRepository.cancelLoading()
         navController.navigate(

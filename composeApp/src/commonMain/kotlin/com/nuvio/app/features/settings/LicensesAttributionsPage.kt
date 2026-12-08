@@ -146,18 +146,6 @@ private fun LicensesAttributionsBody(
                     PlainStackDivider()
                 }
             }
-            if (UsenetRepository.isSupported) {
-                PlainStackDivider()
-                LicenseRow(
-                    item = LicenseItem(
-                        titleRes = Res.string.settings_licenses_attributions_usenet_title,
-                        bodyRes = Res.string.settings_licenses_attributions_usenet_body,
-                        licenseRes = Res.string.settings_licenses_attributions_usenet_license,
-                        link = UsenetEngineUrl,
-                    ),
-                    isTablet = isTablet,
-                )
-            }
         }
 
         PlainSettingsStack(

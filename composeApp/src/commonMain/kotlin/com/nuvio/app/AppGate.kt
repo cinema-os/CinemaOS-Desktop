@@ -62,6 +62,8 @@ import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileEditScreen
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.profiles.ProfileSelectionScreen
+import com.nuvio.app.features.profiles.ProfileSwitchRequests
+import com.nuvio.app.features.profiles.profileAvatarEmoji
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
 import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.trakt.TraktSettingsRepository
@@ -188,14 +190,19 @@ internal fun AppGate(
         val avatarItem = activeProfile?.avatarId?.let { avatarId ->
             profileAvatars.find { it.id == avatarId }
         }
+        // The native iOS tab bar draws the first character of `name` when there is no image URL,
+        // so built-in emoji avatars are published through it.
+        val avatarEmoji = activeProfile?.let { profileAvatarEmoji(it, avatarItem) }
         NativeTabBridge.publishProfileTabIcon(
-            name = activeProfile?.name,
+            name = avatarEmoji ?: activeProfile?.name,
             avatarColorHex = activeProfile?.avatarColorHex,
             avatarImageUrl = activeProfile?.let { profileAvatarImageUrl(it, avatarItem) },
             avatarBackgroundColorHex = avatarItem?.bgColor,
         )
     }
 
+    val gateScope = rememberCoroutineScope()
+    var creatingDefaultProfile by remember { mutableStateOf(false) }
     var gateScreen by rememberSaveable { mutableStateOf(AppGateScreen.Loading.name) }
     var editingProfile by remember { mutableStateOf<NuvioProfile?>(null) }
     var autoSkipProfileSelection by rememberSaveable { mutableStateOf(false) }
@@ -357,8 +364,17 @@ internal fun AppGate(
     suspend fun enterProfileGate(profiles: List<NuvioProfile>, syncOnEnter: Boolean) {
         profileSelectionLoading = false
         if (profiles.isEmpty()) {
-            autoSkipProfileSelection = true
-            gateScreen = AppGateScreen.ProfileSelection.name
+            autoSkipProfileSelection = false
+            if (creatingDefaultProfile) return
+            creatingDefaultProfile = true
+            gateScope.launch {
+                ProfileRepository.createProfile(name = "CinemaOS", avatarColorHex = "#1E88E5")
+                ProfileRepository.state.value.profiles.firstOrNull()?.let {
+                    selectProfile(it, sync = syncOnEnter)
+                }
+                gateScreen = AppGateScreen.Main.name
+                creatingDefaultProfile = false
+            }
             return
         }
 
@@ -421,10 +437,8 @@ internal fun AppGate(
                 if (allowCachedProfileAccess) {
                     enterWithCachedProfiles(cachedProfiles)
                 } else {
-                    cachedProfileEntry?.cancel()
-                    ProfileRepository.clearInMemory()
-                    profileSelectionLoading = false
-                    gateScreen = AppGateScreen.Auth.name
+                    // CinemaOS: skip the sign-in screen; use the local (anonymous) account.
+                    AuthRepository.signInAnonymously()
                 }
             }
             is AuthState.Authenticated -> {

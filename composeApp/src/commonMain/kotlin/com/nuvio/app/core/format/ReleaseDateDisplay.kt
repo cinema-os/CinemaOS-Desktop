@@ -43,6 +43,12 @@ internal expect fun formatCalendarDate(
 internal fun calendarDateSkeleton(includeYear: Boolean, abbreviatedMonth: Boolean): String =
     (if (abbreviatedMonth) "dMMM" else "dMMMM") + if (includeYear) "y" else ""
 
+/** Short-month full date for meta lines; returns [raw] unchanged when it is not a full date. */
+fun formatReleaseDateShortForDisplay(raw: String): String {
+    val date = parseEpisodeReleaseLocalDate(raw) ?: return raw
+    return formatCompactReleaseDate(raw)
+}
+
 /**
  * Parses a release/air string (ISO date, year-only, or timestamp prefix) for compact UI (e.g. year chips).
  */

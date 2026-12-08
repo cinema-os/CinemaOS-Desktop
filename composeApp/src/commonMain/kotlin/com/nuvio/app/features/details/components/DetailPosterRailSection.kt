@@ -48,6 +48,7 @@ fun DetailPosterRailSection(
     sourceLabel: String? = null,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    onViewAllClick: (() -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
     val posterCardStyle = rememberPosterCardStyleUiState()
@@ -67,6 +68,7 @@ fun DetailPosterRailSection(
                 .nuvioHorizontalScrollBleed(horizontalScrollPadding)
                 .nuvioShelfHoverOverdraw(rowHoverInset),
             headerHorizontalPadding = headerHorizontalPadding,
+            onViewAllClick = onViewAllClick,
             rowContentPadding = PaddingValues(
                 start = rowEdgePadding,
                 top = rowHoverInset,

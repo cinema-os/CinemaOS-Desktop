@@ -125,6 +125,7 @@ internal fun PlayerScreenRuntime.openExternalSourceUrl(stream: StreamItem): Bool
     val openExternalUrl = args.onOpenExternalUrl ?: return false
     openExternalUrl(url)
     showSourcesPanel = false
+    showQualityPanel = false
     showEpisodesPanel = false
     showChaptersPanel = false
     controlsVisible = true
@@ -289,6 +290,7 @@ internal fun PlayerScreenRuntime.switchToP2pSourceStream(stream: StreamItem) {
     activeInitialPositionMs = currentPositionMs
     activeInitialProgressFraction = null
     showSourcesPanel = false
+    showQualityPanel = false
     controlsVisible = true
     PlayerStreamsRepository.pauseSearchForPlayback()
 }
@@ -373,10 +375,19 @@ internal fun PlayerScreenRuntime.switchToSource(
     val url = stream.playableDirectUrl ?: return
     val sourceIdentityKey = stream.playerSourceIdentityKey()
     if (url == activeSourceUrl) {
+        val sameHeaders = sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request) == activeSourceHeaders &&
+            sanitizePlaybackResponseHeaders(stream.behaviorHints.proxyHeaders?.response) == activeSourceResponseHeaders
         activeSourceIdentityKey = sourceIdentityKey ?: activeSourceIdentityKey
-        return
+        if (errorMessage == null && sameHeaders && stream.streamType == activeStreamType) {
+            showSourcesPanel = false
+            showQualityPanel = false
+            return
+        }
+        // A failed source must get a fresh engine even when its URL did not change.
+        sourceRetryGeneration++
     }
-    val currentPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
+    val currentPositionMs = playbackSnapshot.positionMs.takeIf { it > 0L }
+        ?: activeInitialPositionMs.coerceAtLeast(0L)
     flushWatchProgress()
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.
@@ -406,6 +417,7 @@ internal fun PlayerScreenRuntime.switchToSource(
     activeInitialPositionMs = currentPositionMs
     activeInitialProgressFraction = null
     showSourcesPanel = false
+    showQualityPanel = false
     controlsVisible = true
     PlayerStreamsRepository.pauseSearchForPlayback()
 }
@@ -421,6 +433,7 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
     saveForReuse: Boolean = true,
     isAutoPlay: Boolean = false,
     autoSelection: PlayerSourceFallbackTried? = null,
+    isAutoPlay: Boolean = false,
 ) {
     if (
         prepareUsenetForPlayer(stream, episode.season, episode.episode, PlayerStreamsRepository.episodeStreamsState.value.allStreams) { prepared ->
@@ -435,6 +448,7 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
                 serverResumeMs = newerServerResumeMs(it, episode),
                 isAutoPlay = isAutoPlay,
                 autoSelection = autoSelection,
+                isAutoPlay = isAutoPlay,
             )
         }
     ) return
@@ -613,6 +627,7 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
         onNextEpisodeCardVisibleChanged = {
             if (playbackKey == activePlaybackKey) showNextEpisodeCard = it
         },
+        automatic = automatic,
     )?.let { job ->
         nextEpisodeAutoPlayJob = job
     }
@@ -628,6 +643,22 @@ internal fun PlayerScreenRuntime.openSourcesPanel() {
         episode = activeEpisodeNumber,
     )
     showSourcesPanel = true
+    showEpisodesPanel = false
+    showChaptersPanel = false
+    controlsVisible = false
+}
+
+internal fun PlayerScreenRuntime.openQualityPanel() {
+    val vid = activeVideoId ?: return
+    // Same loader as the sources panel, so the quality list is the same set of links.
+    PlayerStreamsRepository.loadSources(
+        type = contentType ?: parentMetaType,
+        videoId = vid,
+        season = activeSeasonNumber,
+        episode = activeEpisodeNumber,
+    )
+    showQualityPanel = true
+    showSourcesPanel = false
     showEpisodesPanel = false
     showChaptersPanel = false
     controlsVisible = false
@@ -650,6 +681,7 @@ private data class EpisodeResume(val positionMs: Long, val fraction: Float?)
 private fun PlayerScreenRuntime.resetEpisodePanelAndNextEpisodeState() {
     showNextEpisodeCard = false
     showSourcesPanel = false
+    showQualityPanel = false
     showEpisodesPanel = false
     showChaptersPanel = false
     episodeStreamsPanelState = EpisodeStreamsPanelState()

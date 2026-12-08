@@ -21,7 +21,7 @@ object ThemeSettingsRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _selectedThemePreference = MutableStateFlow<AppTheme?>(null)
     val selectedThemePreference: StateFlow<AppTheme?> = _selectedThemePreference.asStateFlow()
-    private val _selectedTheme = MutableStateFlow(AppTheme.WHITE)
+    private val _selectedTheme = MutableStateFlow(AppTheme.CINEMAOS)
     val selectedTheme: StateFlow<AppTheme> = _selectedTheme.asStateFlow()
 
     private val _customThemePreference = MutableStateFlow(CustomThemeColors.Default)
@@ -47,6 +47,9 @@ object ThemeSettingsRepository {
     private val _navBarGlowEnabled = MutableStateFlow(true)
     val navBarGlowEnabled: StateFlow<Boolean> = _navBarGlowEnabled.asStateFlow()
 
+    private val _hiddenNavigationPages = MutableStateFlow<Set<String>>(emptySet())
+    val hiddenNavigationPages: StateFlow<Set<String>> = _hiddenNavigationPages.asStateFlow()
+
     private var hasLoaded = false
     private var observesMembership = false
 
@@ -63,16 +66,17 @@ object ThemeSettingsRepository {
     fun clearLocalState() {
         hasLoaded = false
         _selectedThemePreference.value = null
-        _selectedTheme.value = AppTheme.WHITE
+        _selectedTheme.value = AppTheme.CINEMAOS
         _customThemePreference.value = CustomThemeColors.Default
         _customThemeColors.value = CustomThemeColors.solid(CustomThemeColors.Default.second)
         _amoledEnabled.value = false
         _liquidGlassNativeTabBarEnabled.value = false
         _desktopNavigationLayout.value = DesktopNavigationLayout.Default
-        NativeTabBridge.publishAccentColor(ThemeColors.White.nativeAccentHex)
+        NativeTabBridge.publishAccentColor(ThemeColors.CinemaOs.nativeAccentHex)
         NativeTabBridge.publishLiquidGlassEnabled(false)
         _selectedAppLanguage.value = AppLanguage.DEVICE
         _navBarGlowEnabled.value = true
+        _hiddenNavigationPages.value = emptySet()
         _navBarStyle.value = NavBarStyle.ADAPTIVE
     }
 
@@ -96,6 +100,7 @@ object ThemeSettingsRepository {
         val appLanguage = AppLanguage.fromCode(ThemeSettingsStorage.loadSelectedAppLanguage())
         ThemeSettingsStorage.applySelectedAppLanguage(appLanguage.code)
         _selectedAppLanguage.value = appLanguage
+        _hiddenNavigationPages.value = parseHiddenNavigationPages(ThemeSettingsStorage.loadHiddenNavigationPages())
         _navBarGlowEnabled.value = ThemeSettingsStorage.loadNavBarGlowEnabled() ?: true
         _navBarStyle.value = NavBarStyle.fromKey(ThemeSettingsStorage.loadNavBarStyle())
     }
@@ -165,6 +170,14 @@ object ThemeSettingsRepository {
         ThemeSettingsStorage.saveNavBarGlowEnabled(enabled)
     }
 
+    fun setNavigationPageVisible(page: String, visible: Boolean) {
+        ensureLoaded()
+        if (page !in optionalNavigationPages) return
+        val hidden = if (visible) _hiddenNavigationPages.value - page else _hiddenNavigationPages.value + page
+        ThemeSettingsStorage.saveHiddenNavigationPages(hidden.sorted().joinToString(","))
+        _hiddenNavigationPages.value = hidden
+    }
+
     private fun observeMembership() {
         if (observesMembership) return
         observesMembership = true
@@ -189,3 +202,8 @@ object ThemeSettingsRepository {
         )
     }
 }
+
+internal val optionalNavigationPages = setOf("Search", "Library", "Anime", "Sports")
+
+internal fun parseHiddenNavigationPages(value: String?): Set<String> =
+    value.orEmpty().split(',').filter { it in optionalNavigationPages }.toSet()
