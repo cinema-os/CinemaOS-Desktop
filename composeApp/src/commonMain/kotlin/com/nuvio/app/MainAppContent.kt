@@ -1468,6 +1468,8 @@ internal fun MainAppContent(
                         ControllerFocusEngine.setNavigationZoneExpanded(true)
                         val tabName = when (selectedTab) {
                             AppScreenTab.Home -> "home"
+                            AppScreenTab.Anime -> "anime"
+                            AppScreenTab.Sports -> "sports"
                             AppScreenTab.Search -> "search"
                             AppScreenTab.Library -> "library"
                             AppScreenTab.Settings -> "settings"

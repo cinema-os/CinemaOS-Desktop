@@ -1226,6 +1226,7 @@ private fun TabletSettingsScreen(
                             upNextFromFurthestEpisode = continueWatchingPreferencesUiState.upNextFromFurthestEpisode,
                             useEpisodeThumbnails = continueWatchingPreferencesUiState.useEpisodeThumbnails,
                             showUnairedNextUp = continueWatchingPreferencesUiState.showUnairedNextUp,
+                            showPremieresInCw = continueWatchingPreferencesUiState.showPremieresInCw,
                             blurNextUp = continueWatchingPreferencesUiState.blurNextUp,
                             showResumePromptOnLaunch = continueWatchingPreferencesUiState.showResumePromptOnLaunch,
                             sortMode = continueWatchingPreferencesUiState.sortMode,
@@ -1237,10 +1238,6 @@ private fun TabletSettingsScreen(
                         )
                         SettingsPage.ContentDiscovery -> contentDiscoveryContent(
                             isTablet = true,
-                            showPluginsEntry = AppFeaturePolicy.pluginsEnabled,
-                            onAddonsClick = { openInlinePage(SettingsPage.Addons) },
-                            onPluginsClick = { openInlinePage(SettingsPage.Plugins) },
-                            onMediaServersClick = { openInlinePage(SettingsPage.MediaServers) },
                         )
                         SettingsPage.Usenet -> usenetSettingsContent(
                             isTablet = true,

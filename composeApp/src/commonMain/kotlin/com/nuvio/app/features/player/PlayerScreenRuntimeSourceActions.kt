@@ -433,7 +433,6 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
     saveForReuse: Boolean = true,
     isAutoPlay: Boolean = false,
     autoSelection: PlayerSourceFallbackTried? = null,
-    isAutoPlay: Boolean = false,
 ) {
     if (
         prepareUsenetForPlayer(stream, episode.season, episode.episode, PlayerStreamsRepository.episodeStreamsState.value.allStreams) { prepared ->
@@ -448,7 +447,6 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
                 serverResumeMs = newerServerResumeMs(it, episode),
                 isAutoPlay = isAutoPlay,
                 autoSelection = autoSelection,
-                isAutoPlay = isAutoPlay,
             )
         }
     ) return
@@ -627,7 +625,6 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
         onNextEpisodeCardVisibleChanged = {
             if (playbackKey == activePlaybackKey) showNextEpisodeCard = it
         },
-        automatic = automatic,
     )?.let { job ->
         nextEpisodeAutoPlayJob = job
     }

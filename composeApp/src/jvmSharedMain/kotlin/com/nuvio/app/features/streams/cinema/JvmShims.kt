@@ -20,7 +20,3 @@ internal object Base64 {
         }
 }
 
-/** Debug logging is dropped on desktop; scrapers only use it for tracing. */
-internal object Log {
-    fun d(@Suppress("UNUSED_PARAMETER") tag: String, @Suppress("UNUSED_PARAMETER") message: String): Int = 0
-}

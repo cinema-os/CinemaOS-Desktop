@@ -4,6 +4,7 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.settings_nav_bar_style_adaptive
 import nuvio.composeapp.generated.resources.settings_nav_bar_style_expanded
 import nuvio.composeapp.generated.resources.settings_nav_bar_style_compact
+import nuvio.composeapp.generated.resources.settings_nav_bar_style_classic
 import org.jetbrains.compose.resources.StringResource
 
 enum class NavBarStyle(
@@ -13,6 +14,7 @@ enum class NavBarStyle(
     ADAPTIVE("adaptive", Res.string.settings_nav_bar_style_adaptive),
     EXPANDED("expanded", Res.string.settings_nav_bar_style_expanded),
     COMPACT("compact", Res.string.settings_nav_bar_style_compact),
+    CLASSIC("classic", Res.string.settings_nav_bar_style_classic),
     ;
 
     companion object {

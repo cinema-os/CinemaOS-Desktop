@@ -12,7 +12,6 @@ data class TraktAuthState(
     val username: String? = null,
     val userSlug: String? = null,
     val pendingAuthorizationState: String? = null,
-    val pendingCodeVerifier: String? = null,
     val pendingAuthorizationStartedAtMillis: Long? = null,
     val pendingDeviceCode: String? = null,
     val pendingDeviceUserCode: String? = null,
