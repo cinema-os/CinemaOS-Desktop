@@ -488,7 +488,7 @@ object AddonRepository {
         _uiState.value.addons
             .filter { addon -> addon.isBuiltInAddon() && addon.manifest == null }
             .forEach { addon ->
-                if (activeRefreshJobs[addon.manifestUrl]?.isActive != true) {
+                if (!activeRefreshJobs.isActive(addon.manifestUrl)) {
                     refreshAddon(addon.manifestUrl)
                 }
             }
@@ -528,6 +528,8 @@ internal class AddonRefreshJobs {
     }
 
     fun isCurrent(manifestUrl: String, job: Job): Boolean = active.value[manifestUrl] === job
+
+    fun isActive(manifestUrl: String): Boolean = active.value[manifestUrl]?.isActive == true
 
     fun cancelAll() {
         val previous = active.getAndUpdate { emptyMap() }
