@@ -2,6 +2,7 @@ package com.nuvio.app.features.player.desktop
 
 import androidx.compose.ui.graphics.Color
 import co.touchlab.kermit.Logger
+import com.nuvio.app.features.player.NightMode
 import com.nuvio.app.features.player.PlayerControlAddonSubtitleItem
 import com.nuvio.app.features.player.PlayerControlEpisodeItem
 import com.nuvio.app.features.player.PlayerControlFilterItem
@@ -125,6 +126,7 @@ internal class NativePlayerController(
     @Volatile
     private var currentVolumeLevel = rememberedVolumeLevel.coerceDesktopPlayerVolumeLevel()
     private var pendingSubtitleDelayMs: Int? = null
+    private var pendingNightMode: NightMode = NightMode.OFF
     private var pendingSubtitleStyle: SubtitleStyleState? = null
     private var pendingUseLibass: Boolean = false
     private var lastSentControlsStructureKey: NativeControlsStructureKey? = null
@@ -1266,6 +1268,24 @@ internal class NativePlayerController(
         }
     }
 
+    override val supportsNightMode: Boolean = true
+
+    /** Night mode through mpv's `af` chain: dynaudnorm lifts quiet dialogue and tames loud effects. */
+    override fun setNightMode(mode: NightMode) {
+        pendingNightMode = mode
+        handle.takeIf { it != 0L }?.let { applyNightMode(it, mode) }
+    }
+
+    private fun applyNightMode(handle: Long, mode: NightMode) {
+        val filter = when (mode) {
+            NightMode.OFF -> ""
+            NightMode.LIGHT -> "lavfi=[dynaudnorm=f=500:g=11:p=0.8:m=4]"
+            NightMode.MEDIUM -> "lavfi=[dynaudnorm=f=300:g=15:p=0.7:m=8]"
+            NightMode.STRONG -> "lavfi=[dynaudnorm=f=150:g=21:p=0.55:m=12]"
+        }
+        runCatching { NativePlayerBridge.setAudioFilter(handle, filter) }
+    }
+
     override val supportsAssStyleCustomization = true
 
     override val rendersAssNatively = true
@@ -1286,6 +1306,7 @@ internal class NativePlayerController(
         pendingSubtitleStyle?.let { style ->
             applySubtitleStyle(current, style, pendingUseLibass)
         }
+        if (pendingNightMode != NightMode.OFF) applyNightMode(current, pendingNightMode)
     }
 
     private fun applySubtitleStyle(handle: Long, style: SubtitleStyleState, useLibass: Boolean) {

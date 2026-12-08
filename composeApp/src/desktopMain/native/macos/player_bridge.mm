@@ -167,6 +167,7 @@ static jstring javaStringFromNSString(JNIEnv *env, NSString *value) {
 - (void)removeExternalSubtitles;
 - (void)removeExternalSubtitlesAndSelect:(int)trackId;
 - (void)setSubtitleDelayMs:(int)delayMs;
+- (void)setAudioFilter:(NSString *)filter;
 - (void)setSubtitleVisible:(BOOL)visible;
 - (void)applySubtitleStyleWithTextColor:(NSString *)textColor
                         backgroundColor:(NSString *)backgroundColor
@@ -2593,6 +2594,11 @@ static void nuvioMpvWakeup(void *ctx) {
     [self setStringProperty:"sub-visibility" value:visible ? @"yes" : @"no"];
 }
 
+- (void)setAudioFilter:(NSString *)filter {
+    if (!_mpv) return;
+    [self setStringProperty:"af" value:filter ?: @""];
+}
+
 - (void)setSubtitleDelayMs:(int)delayMs {
     if (!_mpv) return;
     int clamped = MAX(-60000, MIN(60000, delayMs));
@@ -3859,6 +3865,21 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSubtitleVisible
     MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
     runOnMainAsync(^{
         [player setSubtitleVisible:visible == JNI_TRUE];
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setAudioFilter(
+    JNIEnv *env,
+    jobject /* bridge */,
+    jlong handle,
+    jstring filter
+) {
+    if (handle == 0) return;
+    std::string audioFilter = jstringToString(env, filter);
+    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    runOnMainAsync(^{
+        [player setAudioFilter:[NSString stringWithUTF8String:audioFilter.c_str()]];
     });
 }
 

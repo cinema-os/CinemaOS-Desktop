@@ -2261,6 +2261,13 @@ JNIEXPORT void JNICALL NP(setSubtitleVisible)(JNIEnv *, jobject, jlong handle, j
     if (p) mpv_set_property_string(p->mpv, "sub-visibility", visible ? "yes" : "no");
 }
 
+JNIEXPORT void JNICALL NP(setAudioFilter)(JNIEnv *env, jobject, jlong handle, jstring filter) {
+    Player *p = asPlayer(handle);
+    if (!p) return;
+    std::string value = jstringToUtf8(env, filter);
+    mpv_set_property_string(p->mpv, "af", value.c_str());
+}
+
 JNIEXPORT void JNICALL NP(setSubtitleDelayMs)(JNIEnv *, jobject, jlong handle, jint delayMs) {
     Player *p = asPlayer(handle);
     if (p) mpvSetDouble(p->mpv, "sub-delay", delayMs / 1000.0);
