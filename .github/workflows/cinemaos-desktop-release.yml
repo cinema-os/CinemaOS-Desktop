@@ -1,0 +1,198 @@
+name: CinemaOS Desktop Release
+
+# Manual only. Builds unsigned macOS DMGs (arm64 + x86_64) and a Windows x64 MSI,
+# then publishes a GitHub Release with SHA256SUMS. No secrets are required.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a GitHub Release (otherwise artifacts only)
+        required: true
+        type: boolean
+        default: true
+      prerelease:
+        description: Mark the release as a pre-release
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cinemaos-desktop-release
+  cancel-in-progress: false
+
+env:
+  # Public repo whose Git LFS store holds the libmpv runtimes (this fork has none).
+  UPSTREAM_LFS_URL: https://github.com/NuvioMedia/NuvioDesktop.git
+  # Optional repository secrets; builds work without them.
+  TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+
+jobs:
+  metadata:
+    name: Read version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: v
+        run: |
+          version="$(grep -E '^VERSION_NAME=' composeApp/Configuration/DesktopVersion.properties | cut -d= -f2 | tr -d '[:space:]')"
+          if [[ -z "${version}" ]]; then echo "VERSION_NAME missing" >&2; exit 1; fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+
+  macos:
+    name: macOS ${{ matrix.arch }}
+    needs: metadata
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+    env:
+      RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Fetch macOS libmpv runtime from upstream LFS
+        run: python3 scripts/fetch-upstream-lfs.py "${UPSTREAM_LFS_URL}" "composeApp/src/desktopMain/native/macos/runtime/${{ matrix.arch }}"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build unsigned DMG
+        env:
+          NUVIO_MACOS_NOTARY_KEYCHAIN_PROFILE: ''
+          NUVIO_MACOS_SIGNING_IDENTITY: ''
+        run: |
+          ./gradlew \
+            :composeApp:packageReleaseDmg \
+            "-Pnuvio.macos.arch=${{ matrix.arch }}" \
+            -Pcompose.desktop.packaging.checkJdkVendor=false \
+            --no-configuration-cache \
+            --no-daemon \
+            --stacktrace
+
+      - name: Verify DMG
+        run: |
+          dmg="composeApp/build/compose/release-dmgs/CinemaOS-macOS-${{ matrix.arch }}-${RELEASE_VERSION}.dmg"
+          if [[ ! -f "${dmg}" ]]; then
+            echo "Expected DMG was not produced: ${dmg}" >&2
+            ls -R composeApp/build/compose/release-dmgs || true
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cinemaos-desktop-macos-${{ matrix.arch }}
+          path: composeApp/build/compose/release-dmgs/CinemaOS-macOS-${{ matrix.arch }}-${{ needs.metadata.outputs.version }}.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+  windows:
+    name: Windows x64
+    needs: metadata
+    runs-on: windows-2022
+    env:
+      RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
+      WEBVIEW2_VERSION: 1.0.4078.44
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Fetch Windows libmpv runtime from upstream LFS
+        shell: bash
+        run: |
+          python3 scripts/fetch-upstream-lfs.py "${UPSTREAM_LFS_URL}" composeApp/src/desktopMain/native/windows/runtime
+          size="$(wc -c < composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll)"
+          if (( size < 1000000 )); then
+            echo "libmpv-2.dll was not materialized from LFS." >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Install WebView2 SDK
+        shell: pwsh
+        run: |
+          nuget install Microsoft.Web.WebView2 `
+            -Version $env:WEBVIEW2_VERSION `
+            -OutputDirectory "$env:RUNNER_TEMP\nuget" `
+            -DirectDownload `
+            -NonInteractive `
+            -NoCache
+          $webView2Root = Join-Path $env:RUNNER_TEMP "nuget\Microsoft.Web.WebView2.$env:WEBVIEW2_VERSION"
+          if (-not (Test-Path (Join-Path $webView2Root "build\native\x64\WebView2Loader.dll.lib"))) {
+            throw "WebView2Loader.dll.lib was not found in $webView2Root"
+          }
+          "WEBVIEW2_ROOT=$webView2Root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build MSI
+        shell: pwsh
+        run: |
+          & .\gradlew.bat `
+            :composeApp:packageReleaseMsi `
+            "-Pnuvio.webview2.dir=$env:WEBVIEW2_ROOT" `
+            "-Pcompose.desktop.packaging.checkJdkVendor=false" `
+            --no-configuration-cache `
+            --no-daemon `
+            --stacktrace
+
+      - name: Verify MSI
+        shell: pwsh
+        run: |
+          $msi = "composeApp\build\compose\release-msis\CinemaOS-Windows-x64-$env:RELEASE_VERSION.msi"
+          if (-not (Test-Path $msi)) { throw "Expected MSI was not produced: $msi" }
+          Get-Item $msi | Format-List Name, Length
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cinemaos-desktop-windows-x64
+          path: composeApp/build/compose/release-msis/CinemaOS-Windows-x64-${{ needs.metadata.outputs.version }}.msi
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish release
+    if: inputs.publish
+    needs: [metadata, macos, windows]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_VERSION: ${{ needs.metadata.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cinemaos-desktop-*
+          path: release
+          merge-multiple: true
+
+      - name: Create checksums
+        run: |
+          cd release
+          sha256sum CinemaOS-macOS-arm64-${RELEASE_VERSION}.dmg \
+            CinemaOS-macOS-x86_64-${RELEASE_VERSION}.dmg \
+            CinemaOS-Windows-x64-${RELEASE_VERSION}.msi > SHA256SUMS.txt
+          cat SHA256SUMS.txt >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Create GitHub release
+        run: |
+          args=("v${RELEASE_VERSION}" --target "${GITHUB_SHA}" --title "CinemaOS Desktop ${RELEASE_VERSION}"
+            --notes "Unsigned builds. macOS: right-click the app and choose Open the first time. Verify downloads with SHA256SUMS.txt.")
+          if [[ "${{ inputs.prerelease }}" == "true" ]]; then args+=(--prerelease); fi
+          gh release create --repo "${GITHUB_REPOSITORY}" "${args[@]}" release/*.dmg release/*.msi release/SHA256SUMS.txt
