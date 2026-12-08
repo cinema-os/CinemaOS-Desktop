@@ -7,6 +7,19 @@ fun formatReleaseDateForDisplay(raw: String): String = formatReleaseDate(raw, in
 
 fun formatReleaseDateWithoutYear(raw: String): String = formatReleaseDate(raw, includeYear = false)
 
+/** Short date for badges: abbreviated month, and the year only when it differs from today's. */
+fun formatShortReleaseDate(raw: String, todayIsoDate: String): String =
+    formatShortReleaseDate(raw, todayIsoDate, Locale.current.toLanguageTag())
+
+internal fun formatShortReleaseDate(raw: String, todayIsoDate: String, localeTag: String): String {
+    val date = parseEpisodeReleaseLocalDate(raw) ?: return raw
+    return if (date.take(4) != todayIsoDate.take(4)) {
+        formatCalendarDateShort(date, localeTag)
+    } else {
+        formatCalendarDate(date, localeTag, includeYear = false)
+    }
+}
+
 internal fun formatReleaseDate(
     raw: String,
     includeYear: Boolean,

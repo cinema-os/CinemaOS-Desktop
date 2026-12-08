@@ -2,6 +2,7 @@ package com.nuvio.app.features.watchprogress
 
 import androidx.compose.runtime.Composable
 import com.nuvio.app.core.format.formatReleaseDateWithoutYear
+import com.nuvio.app.core.format.formatShortReleaseDate
 import com.nuvio.app.core.time.daysUntilEpisodeRelease
 import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
 import nuvio.composeapp.generated.resources.*
