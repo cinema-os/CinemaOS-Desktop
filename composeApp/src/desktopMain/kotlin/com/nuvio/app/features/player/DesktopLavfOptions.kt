@@ -26,9 +26,11 @@ internal fun desktopHlsCompatibilityOptions(sourceUrl: String, currentOptions: S
     // Keep the nested demuxers and network protocols limited to this HLS use case.
     val formats = "hls,mpegts,aac,mov,webvtt"
     val protocols = "https,http,tls,tcp,crypto"
+    val extensions = "aac,ac3,eac3,fmp4,m3u8,m4a,m4s,m4v,m4f,mp4,mov,mpeg,mpegts,ts,vtt,webvtt,cmfv,cmfa,txt,png"
     return listOfNotNull(
         currentOptions.takeIf(String::isNotEmpty),
         HlsExtensionCheckDisabled,
+        "allowed_extensions=%${extensions.length}%$extensions",
         "format_whitelist=%${formats.length}%$formats",
         "protocol_whitelist=%${protocols.length}%$protocols",
     ).joinToString(",")
