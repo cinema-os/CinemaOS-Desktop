@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.ui.cubesPointer
 import androidx.compose.runtime.key
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
@@ -179,9 +180,11 @@ fun SettingsScreen(
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
 ) {
+    val cubesState = com.nuvio.app.core.ui.rememberCubesState()
     BoxWithConstraints(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().cubesPointer(cubesState),
     ) {
+        com.nuvio.app.core.ui.CubesBackground(cubesState)
         val screenActive = LocalScreenActive.current
         val pageStateHolder = rememberSaveableStateHolder()
 

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.calendar
 
+import com.nuvio.app.core.ui.cubesPointer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -81,7 +82,9 @@ fun CalendarScreen(
         monthIndex = CalendarMonth.of(day).index
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val cubesState = com.nuvio.app.core.ui.rememberCubesState()
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().cubesPointer(cubesState)) {
+        com.nuvio.app.core.ui.CubesBackground(cubesState)
         val landscape = maxWidth > maxHeight
         val largeScreen = minOf(maxWidth, maxHeight) >= 600.dp
         when {
