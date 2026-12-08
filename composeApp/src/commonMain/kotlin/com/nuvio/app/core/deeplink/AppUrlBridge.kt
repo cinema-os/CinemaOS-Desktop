@@ -45,6 +45,9 @@ internal object AppDeepLinkRepository {
     }
 }
 
+/** Links the app builds use cinemaos://; nuvio:// links from older installs and notifications still open. */
+internal val APP_URL_SCHEMES = setOf("cinemaos", "nuvio")
+
 fun handleAppUrl(url: String) {
     val normalizedUrl = url.trim()
     if (normalizedUrl.isBlank()) return
@@ -59,13 +62,13 @@ fun buildMetaDeepLinkUrl(
     type: String,
     id: String,
 ): String = buildString {
-    append("nuvio://meta?type=")
+    append("cinemaos://meta?type=")
     append(type.trim().encodeURLParameter())
     append("&id=")
     append(id.trim().encodeURLParameter())
 }
 
-fun buildDownloadsDeepLinkUrl(): String = "nuvio://downloads"
+fun buildDownloadsDeepLinkUrl(): String = "cinemaos://downloads"
 
 internal fun parseAppDeepLink(url: String): AppDeepLink? {
     val parsedUrl = runCatching { Url(url) }.getOrNull() ?: return null
@@ -82,7 +85,7 @@ internal fun parseAppDeepLink(url: String): AppDeepLink? {
     if (scheme == "https") {
         return if (host == "nuvio.tv" && pathSegments.firstOrNull() == "party") partyDeepLink(pathSegments.getOrNull(1)) else null
     }
-    if (scheme != "nuvio") return null
+    if (scheme !in APP_URL_SCHEMES) return null
 
     return when (host) {
         "meta" -> {

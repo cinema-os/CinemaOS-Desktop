@@ -45,6 +45,7 @@
 			<string>com.nuvio.app.auth</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>cinemaos</string>
 				<string>nuvio</string>
 				<string>stremio</string>
 			</array>

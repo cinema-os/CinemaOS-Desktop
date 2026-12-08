@@ -9,6 +9,7 @@ class AppUrlBridgeTest {
     @Test
     fun `parses party invites from the app and the website`() {
         assertEquals(AppDeepLink.Party("K7M2QX"), parseAppDeepLink("nuvio://party/k7m-2qx"))
+        assertEquals(AppDeepLink.Party("K7M2QX"), parseAppDeepLink("cinemaos://party/k7m-2qx"))
         assertEquals(AppDeepLink.Party("K7M2QX"), parseAppDeepLink("https://nuvio.tv/party/K7M2QX"))
         assertEquals(AppDeepLink.Party("K7M2QX"), parseAppDeepLink("https://NUVIO.tv/party/K7M2QX/"))
         assertNull(parseAppDeepLink("https://nuvio.tv/party/K7M2Q"))
@@ -22,6 +23,42 @@ class AppUrlBridgeTest {
         assertEquals(
             AppDeepLink.Meta(type = "series", id = "tt0944947"),
             parseAppDeepLink("nuvio://meta?type=series&id=tt0944947"),
+        )
+    }
+
+    @Test
+    fun `generated links use cinemaos and parse back`() {
+        val meta = buildMetaDeepLinkUrl(type = "series", id = "tt0944947")
+        assertEquals("cinemaos://meta?type=series&id=tt0944947", meta)
+        assertEquals(AppDeepLink.Meta(type = "series", id = "tt0944947"), parseAppDeepLink(meta))
+        assertEquals("cinemaos://downloads", buildDownloadsDeepLinkUrl())
+        assertEquals(AppDeepLink.Downloads, parseAppDeepLink(buildDownloadsDeepLinkUrl()))
+        assertEquals(AppDeepLink.Downloads, parseAppDeepLink("nuvio://downloads"))
+    }
+
+    @Test
+    fun `parses cinemaos detail and provider deeplinks`() {
+        assertEquals(
+            AppDeepLink.Meta(type = "series", id = "tt0944947"),
+            parseAppDeepLink("cinemaos://meta?type=series&id=tt0944947"),
+        )
+        assertEquals(
+            AppDeepLink.Meta(type = "series", id = "tt0944947"),
+            parseAppDeepLink("cinemaos://series/tt0944947"),
+        )
+        assertEquals(
+            AppDeepLink.Meta(type = "series", id = "tmdb:1399"),
+            parseAppDeepLink("cinemaos://tmdb/tv/1399"),
+        )
+        assertNull(parseAppDeepLink("cinemaos://auth/trakt?code=abc"))
+        assertNull(parseAppDeepLink("other://meta?type=series&id=tt0944947"))
+    }
+
+    @Test
+    fun `parses direct cinemaos addon install deeplink`() {
+        assertEquals(
+            AppDeepLink.AddonInstall("https://free.nebulapro.xyz/sports/i/free/manifest.json"),
+            parseAppDeepLink("cinemaos://free.nebulapro.xyz/sports/i/free/manifest.json"),
         )
     }
 
