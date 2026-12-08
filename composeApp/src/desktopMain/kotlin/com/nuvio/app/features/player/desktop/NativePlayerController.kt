@@ -21,6 +21,8 @@ import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.MpvErrorLog
 import com.nuvio.app.features.player.PlayerEngineController
 import com.nuvio.app.features.player.PlayerMediaInfo
+import com.nuvio.app.features.player.desktopHlsCompatibilityOptions
+import com.nuvio.app.features.player.isDesktopHlsExtensionError
 import com.nuvio.app.features.player.mpvHttpStatusCode
 import com.nuvio.app.features.player.mpvMediaInfo
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
@@ -125,6 +127,8 @@ internal class NativePlayerController(
     private var pictureInPictureActive = false
     @Volatile
     private var currentVolumeLevel = rememberedVolumeLevel.coerceDesktopPlayerVolumeLevel()
+    @Volatile
+    private var hlsExtensionRejectedSource: PendingSource? = null
     private var reportedPrematureEnd: PendingSource? = null
     private var pendingSubtitleDelayMs: Int? = null
     private var pendingNightMode: NightMode = NightMode.OFF
@@ -150,6 +154,7 @@ internal class NativePlayerController(
                 SwingUtilities.invokeLater {
                     if (errorMessage != null) {
                         if (!releaseRequested && pendingSource === source &&
+                            !retryWithHlsCompatibility(source) &&
                             !retryWithOtherUserAgent(source, mpvHttpStatusCode(logLine))
                         ) {
                             source.onError(errorMessage)
@@ -161,6 +166,9 @@ internal class NativePlayerController(
             }
 
             override fun onPlayerLog(prefix: String, level: Int, text: String) {
+                if (pendingSource === source && isDesktopHlsExtensionError(text)) {
+                    hlsExtensionRejectedSource = source
+                }
                 mpvDiagnosticLogLine(prefix, level, text)?.let { line -> log.w { line } }
                 errorLog.onLog(prefix, level, text)
             }
@@ -203,6 +211,17 @@ internal class NativePlayerController(
                 onError = onError,
             )
         )
+    }
+
+    private fun retryWithHlsCompatibility(source: PendingSource): Boolean {
+        if (hlsExtensionRejectedSource !== source) return false
+        val options = desktopHlsCompatibilityOptions(source.sourceUrl, source.lavfOptions) ?: return false
+        log.i { "Retrying HLS after a segment extension error: ${source.sourceUrl.toPlaybackLogKey()}" }
+        val position = readState(source.initialPositionMs) {
+            NativePlayerBridge.positionMs(it).takeIf { it > 0 } ?: source.initialPositionMs
+        }
+        attachSource(source.copy(lavfOptions = options, initialPositionMs = position))
+        return true
     }
 
     private fun retryWithOtherUserAgent(source: PendingSource, httpStatus: Int?): Boolean {
@@ -832,7 +851,9 @@ internal class NativePlayerController(
                 val source = pendingSource
                 if (!releaseRequested && handle == current && source != null && reportedPrematureEnd !== source) {
                     reportedPrematureEnd = source
-                    source.onError("The stream stopped before the end of playback. Try a different source.")
+                    if (!retryWithHlsCompatibility(source)) {
+                        source.onError("The stream stopped before the end of playback. Try a different source.")
+                    }
                 }
             }
         }
@@ -845,7 +866,7 @@ internal class NativePlayerController(
             }
         }
         PlayerPlaybackSnapshot(
-            isLoading = isLoading && !prematureEnd,
+            isLoading = isLoading || prematureEnd,
             isPlaying = !NativePlayerBridge.isPaused(current) && !isLoading && !rawEnded,
             isEnded = isEnded,
             durationMs = duration,
