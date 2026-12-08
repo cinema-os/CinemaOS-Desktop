@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
@@ -117,6 +118,7 @@ fun LibraryScreen(
     onPreviewLongClick: ((MetaPreview) -> Unit)? = null,
     onDownloadsClick: (() -> Unit)? = null,
     onDiscoverCalendarClick: (() -> Unit)? = null,
+    onCalendarClick: (() -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
 ) {
     val uiState by remember {
@@ -385,10 +387,19 @@ fun LibraryScreen(
                                         }
                                     }
                                 }
+                                if (onCalendarClick != null) {
+                                    IconButton(onClick = onCalendarClick) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CalendarMonth,
+                                            contentDescription = stringResource(Res.string.calendar_title),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                                 if (onDiscoverCalendarClick != null) {
                                     IconButton(onClick = onDiscoverCalendarClick) {
                                         Icon(
-                                            imageVector = Icons.Rounded.CalendarMonth,
+                                            imageVector = Icons.Rounded.Explore,
                                             contentDescription = stringResource(Res.string.discover_calendar_open),
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
