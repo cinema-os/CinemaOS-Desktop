@@ -1,20 +1,15 @@
 package com.nuvio.app.features.player
 
-private const val MegaPlayOrigin = "https://megaplay.buzz"
 private const val HlsExtensionCheckDisabled = "extension_picky=0"
 
 internal fun desktopLavfOptions(
     sourceUrl: String,
-    headers: Map<String, String>,
+    @Suppress("UNUSED_PARAMETER") headers: Map<String, String>,
     clearKeys: String?,
 ): String {
     val options = clearKeys?.let(::clearKeyLavfOptions).orEmpty()
-    val origin = headers.entries.firstOrNull { it.key.equals("Origin", ignoreCase = true) }?.value
-    return if (origin == MegaPlayOrigin) {
-        desktopHlsCompatibilityOptions(sourceUrl, options) ?: options
-    } else {
-        options
-    }
+    // Every HLS link (anime CDNs, not only MegaPlay) may disguise MPEG-TS segments as images/scripts.
+    return desktopHlsCompatibilityOptions(sourceUrl, options) ?: options
 }
 
 internal fun desktopHlsCompatibilityOptions(sourceUrl: String, currentOptions: String): String? {
@@ -24,9 +19,9 @@ internal fun desktopHlsCompatibilityOptions(sourceUrl: String, currentOptions: S
 
     // Some HLS sources use names such as .txt and .png for MPEG-TS segments.
     // Keep the nested demuxers and network protocols limited to this HLS use case.
-    val formats = "hls,mpegts,aac,mov,webvtt"
-    val protocols = "https,http,tls,tcp,crypto"
-    val extensions = "aac,ac3,eac3,fmp4,m3u8,m4a,m4s,m4v,m4f,mp4,mov,mpeg,mpegts,ts,vtt,webvtt,cmfv,cmfa,txt,png"
+    val formats = "hls,mpegts,aac,mp3,ac3,eac3,mov,webvtt"
+    val protocols = "https,http,tls,tcp,crypto,data"
+    val extensions = "aac,ac3,eac3,fmp4,m3u8,m4a,m4s,m4v,m4f,mp4,mov,mpeg,mpegts,ts,vtt,webvtt,cmfv,cmfa,txt,png,jpg,jpeg,webp,gif,ico,html,htm,js,css,json,bin"
     return listOfNotNull(
         currentOptions.takeIf(String::isNotEmpty),
         HlsExtensionCheckDisabled,
