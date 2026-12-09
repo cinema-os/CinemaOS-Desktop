@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.isDesktop
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -281,7 +282,7 @@ private fun AddonFilterChip(
         } else {
             Text(
                 text = label,
-                modifier = Modifier.shimmer(isLoading),
+                modifier = Modifier.shimmer(isLoading && !isDesktop),
                 color = contentColor,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,

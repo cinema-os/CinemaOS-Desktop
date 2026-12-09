@@ -123,9 +123,11 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
 
     LaunchedEffect(activePlaybackKey, sourceRetryGeneration, activeSourceUrl, activeSourceAudioUrl, activeSourceHeaders, activeSourceResponseHeaders) {
         errorMessage = null
-        playerController = null
-        playerControllerSourceUrl = null
-        playbackSnapshot = PlayerPlaybackSnapshot()
+        if (!isDesktop) {
+            playerController = null
+            playerControllerSourceUrl = null
+        }
+        playbackSnapshot = PlayerPlaybackSnapshot(isLoading = isDesktop && activeSourceUrl.isNotBlank())
         playbackSnapshotKey = null
         cancelNextEpisodeAutoPlay()
         isScrubbingTimeline = false

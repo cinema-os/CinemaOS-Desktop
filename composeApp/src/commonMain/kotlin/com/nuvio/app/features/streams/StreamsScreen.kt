@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -1100,7 +1101,7 @@ private fun StreamSectionHeader(
         AnimatedVisibility(visible = isLoading, enter = fadeIn(), exit = fadeOut()) {
             Text(
                 text = fetchingText,
-                modifier = Modifier.shimmer(),
+                modifier = Modifier.shimmer(!isDesktop),
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -1487,6 +1488,12 @@ private fun LoadingStateBlock(
     findingStreamsText: String,
     modifier: Modifier = Modifier,
 ) {
+    if (isDesktop) {
+        Box(modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
+            NuvioLoadingIndicator()
+        }
+        return
+    }
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1495,7 +1502,7 @@ private fun LoadingStateBlock(
             text = findingStreamsText,
             modifier = Modifier
                 .padding(horizontal = 12.dp, vertical = 8.dp)
-                .shimmer(),
+                .shimmer(!isDesktop),
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
             color = MaterialTheme.colorScheme.primary,
         )
@@ -1576,7 +1583,7 @@ private fun FooterLoadingBlock(
     ) {
         Text(
             text = checkingMoreAddonsText,
-            modifier = Modifier.shimmer(),
+            modifier = Modifier.shimmer(!isDesktop),
             style = MaterialTheme.typography.bodySmall.copy(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,

@@ -50,16 +50,12 @@ const openingFullscreenButton = document.getElementById("openingFullscreenButton
 const openingFullscreenIcon = document.getElementById("openingFullscreenIcon");
 const openingLogoSlot = document.getElementById("openingLogoSlot");
 const openingLogoBase = document.getElementById("openingLogoBase");
-const openingLogoFillClip = document.getElementById("openingLogoFillClip");
-const openingLogoFill = document.getElementById("openingLogoFill");
 const openingTitle = document.getElementById("openingTitle");
 const openingSpinner = document.getElementById("openingSpinner");
 const openingLoadingIndicator = window.createLoadingIndicator(openingSpinner);
 const bufferingLoadingIndicator = window.createLoadingIndicator(bufferingStatus.querySelector("canvas"));
 const openingStatus = document.getElementById("openingStatus");
 const openingMessage = document.getElementById("openingMessage");
-const openingProgressTrack = document.getElementById("openingProgressTrack");
-const openingProgressBar = document.getElementById("openingProgressBar");
 const parentalGuide = document.getElementById("parentalGuide");
 const parentalGuideLine = document.getElementById("parentalGuideLine");
 const parentalGuideList = document.getElementById("parentalGuideList");
@@ -344,7 +340,6 @@ let state = {
   openingLogo: "",
   openingTitle: "",
   openingMessage: "",
-  openingProgress: null,
   openingSpinnerOnly: true,
   skipPromptVisible: false,
   skipPromptLabel: "Skip",
@@ -1155,11 +1150,6 @@ const renderPauseMetadataOverlay = showOpening => {
   pauseDescription.hidden = !descriptionText;
   pauseMetadataOverlay.classList.toggle("visible", showOverlay);
   pauseMetadataOverlay.setAttribute("aria-hidden", showOverlay ? "false" : "true");
-};
-
-const normalizedOpeningProgress = () => {
-  const progress = Number(state.openingProgress);
-  return Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : null;
 };
 
 const playbackErrorText = () => String(state.playbackErrorMessage || "").trim();
@@ -2749,18 +2739,14 @@ let openingHideTimer = 0;
 
 const renderOpeningOverlay = suppress => {
   const spinnerOnly = state.openingSpinnerOnly;
-  const progress = spinnerOnly ? null : normalizedOpeningProgress();
   const artworkUrl = setImageSource(openingArtwork, spinnerOnly ? null : state.openingArtwork);
   const logoUrl = setImageSource(openingLogoBase, spinnerOnly ? null : state.openingLogo);
-  setImageSource(openingLogoFill, spinnerOnly ? null : state.openingLogo);
 
-  const hasProgress = progress !== null;
   const openingBootstrap = !hasReceivedPlayerControls;
   const wantsOpening = Boolean(openingBootstrap || state.showOpeningOverlay);
   const showOpening = Boolean(!suppress && wantsOpening && state.isLoading);
   const titleText = spinnerOnly ? "" : String(state.openingTitle || state.title || "").trim();
   const messageText = spinnerOnly ? "" : String(state.openingMessage || "").trim();
-  const showHorizontalProgress = hasProgress && !logoUrl;
 
   window.clearTimeout(openingHideTimer);
   if (showOpening) {
@@ -2775,14 +2761,11 @@ const renderOpeningOverlay = suppress => {
   openingOverlay.classList.toggle("visible", showOpening);
   openingOverlay.classList.toggle("has-artwork", Boolean(artworkUrl));
   openingOverlay.classList.toggle("spinner-only", spinnerOnly);
-  openingOverlay.classList.toggle("has-progress", hasProgress);
   openingOverlay.setAttribute("aria-hidden", showOpening ? "false" : "true");
   openingBackButton.setAttribute("aria-label", state.closeLabel || "Close player");
   syncFullscreenButtons();
 
-  // Same backdrop + logo shimmer as the source-search screen, so the handover has no visible jump.
   openingLogoSlot.hidden = !logoUrl;
-  openingLogoFillClip.style.width = `${(progress || 0) * 100}%`;
 
   openingTitle.textContent = titleText;
   openingTitle.hidden = Boolean(logoUrl || !titleText);
@@ -2791,9 +2774,7 @@ const renderOpeningOverlay = suppress => {
   openingLoadingIndicator.setActive(showOpening && !openingSpinner.hidden);
 
   openingMessage.textContent = messageText;
-  openingStatus.hidden = !(messageText || showHorizontalProgress);
-  openingProgressTrack.hidden = !showHorizontalProgress;
-  openingProgressBar.style.width = `${(progress || 0) * 100}%`;
+  openingStatus.hidden = !messageText;
 
   return showOpening;
 };

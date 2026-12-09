@@ -222,7 +222,7 @@ private fun NativePlayerSurface(
 
     // The native player lives as long as there is a source; a new link is loaded into it
     // (see the attach effect below) so the window and controls never go black in between.
-    DisposableEffect(controller, sourceAvailable) {
+    DisposableEffect(controller) {
         onDispose { controller.dispose() }
     }
     val attachedEngineConfig = remember(controller) { mutableStateOf<Triple<Int, Boolean, Boolean>?>(null) }
@@ -344,13 +344,14 @@ private fun NativePlayerSurface(
         }
     }
 
+    val latestOnSnapshot by rememberUpdatedState(onSnapshot)
     LaunchedEffect(controller) {
         while (true) {
             if (!controller.isReleasing) {
                 val (snapshot, paused) = withContext(Dispatchers.IO) {
                     controller.snapshot() to controller.isPausedForMediaControls()
                 }
-                onSnapshot(snapshot)
+                latestOnSnapshot(snapshot)
                 mprisPlayer?.setPlaying(!paused)
             }
             delay(250L)

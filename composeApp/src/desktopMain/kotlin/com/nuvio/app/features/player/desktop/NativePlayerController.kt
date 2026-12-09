@@ -255,6 +255,8 @@ internal class NativePlayerController(
      * controls stay up, instead of tearing everything down. Returns false when it can't; the
      * caller then does a full [attach].
      */
+    private val liveLoadLock = Any()
+
     fun switchSource(
         sourceUrl: String,
         sourceHeaders: Map<String, String>,
@@ -296,12 +298,17 @@ internal class NativePlayerController(
                 if (next.initialPositionMs > 0) add("start=" + String.format(java.util.Locale.ROOT, "%.3f", next.initialPositionMs / 1000.0))
                 add("pause=" + if (playWhenReady) "no" else "yes")
             }.joinToString(",")
-            val result = runCatching {
-                NativePlayerBridge.mpvCommand(current, arrayOf("loadfile", url, "replace", "-1", options))
-            }.getOrElse { -1 }
+            val result = synchronized(liveLoadLock) {
+                if (pendingSource !== next || handle != current || releaseRequested) return@Thread
+                runCatching {
+                    NativePlayerBridge.mpvCommand(current, arrayOf("loadfile", url, "replace", "-1", options))
+                }.getOrElse { -1 }
+            }
             if (result < 0) {
-                log.w { "live source switch failed; recreating the player" }
-                SwingUtilities.invokeLater { if (pendingSource === next) attachSource(next.copy(liveSwitch = false)) }
+                log.w { "live source switch failed: mpv loadfile returned $result" }
+                SwingUtilities.invokeLater {
+                    if (pendingSource === next) next.onError("mpv could not open this source ($result).")
+                }
             } else {
                 log.i { "switched source in the running player" }
             }
@@ -1995,8 +2002,6 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRea
         appendJsonField("openingTitle", openingTitle)
         append(',')
         appendJsonField("openingMessage", openingMessage.orEmpty())
-        append(',')
-        appendJsonField("openingProgress", openingProgress)
         append(',')
         appendJsonField("skipPromptVisible", skipPromptVisible)
         append(',')

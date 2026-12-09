@@ -110,6 +110,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         )
     }
 
+    var desktopOpeningConsumed by remember(activeVideoId ?: parentMetaId, activeSeasonNumber, activeEpisodeNumber) { mutableStateOf(false) }
     val introKey = "${activeVideoId ?: parentMetaId ?: title}:$activeSeasonNumber:$activeEpisodeNumber"
     // Same logo the loading screen shows.
     val nowPlayingMeta = metaUiState.meta
@@ -227,7 +228,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         releaseInFlight = playerReleaseSurfaceRetention.inFlight,
         desktop = isDesktop,
     )
-    val openingOverlayWanted = (isDesktop || playerSettingsUiState.showLoadingOverlay) &&
+    val openingOverlayWanted = (if (isDesktop) !desktopOpeningConsumed else playerSettingsUiState.showLoadingOverlay) &&
         !initialLoadCompleted &&
         errorMessage == null
     val episodeText = if (seasonNumber != null && episodeNumber != null && !episodeTitle.isNullOrBlank()) {
@@ -557,7 +558,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 snapshot = playbackSnapshot,
             )
         } else null,
-        openingProgress = p2pInitialLoadingProgress,
+        openingProgress = p2pInitialLoadingProgress.takeUnless { isDesktop },
         skipPromptVisible = nativeSkipInterval != null && !playerControlsLocked,
         skipPromptLabel = if (nativeSkipAction?.skipsToPostCredits == true) {
             stringResource(Res.string.player_skip_to_post_credits)
@@ -648,26 +649,25 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 }
             ),
     ) {
-        val playbackKey = activePlaybackKey
-        val sourcePlaybackKey = playbackKey.copy(playbackEngine = null)
         val initialPositionRequestKey = currentInitialPositionRequestKey()
-
-        val resolvedAutoEngineState = remember(sourcePlaybackKey) {
-            mutableStateOf<AndroidPlaybackEngine?>(null)
-        }
-        if (!initialLoadCompleted || resolvedAutoEngineState.value == null) {
-            resolvedAutoEngineState.value = resolveAutoPlaybackEngine(
-                playbackEngineSetting = playerSettingsUiState.androidPlaybackEngine,
-                videoId = activeVideoId,
-                streamFilename = activeTorrentFilename ?: activeStreamFilename,
-                streamName = activeStreamTitle,
-                streamDescription = activeStreamSubtitle,
-                contentTitle = title,
-                genres = playerMeta?.genres.orEmpty(),
-                country = playerMeta?.country,
-            )
-        }
-        val resolvedAutoEngine = resolvedAutoEngineState.value
+        val resolvedAutoEngine = if (!isDesktop) {
+            val resolvedAutoEngineState = remember(sourcePlaybackKey) {
+                mutableStateOf<AndroidPlaybackEngine?>(null)
+            }
+            if (!initialLoadCompleted || resolvedAutoEngineState.value == null) {
+                resolvedAutoEngineState.value = resolveAutoPlaybackEngine(
+                    playbackEngineSetting = playerSettingsUiState.androidPlaybackEngine,
+                    videoId = activeVideoId,
+                    streamFilename = activeTorrentFilename ?: activeStreamFilename,
+                    streamName = activeStreamTitle,
+                    streamDescription = activeStreamSubtitle,
+                    contentTitle = title,
+                    genres = playerMeta?.genres.orEmpty(),
+                    country = playerMeta?.country,
+                )
+            }
+            resolvedAutoEngineState.value
+        } else null
 
         if (renderPlayerSurface) {
             val surfaceSource = currentPlayerSurfaceSource
@@ -712,6 +712,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     if (!updatePlaybackSnapshot(snapshot)) return@PlatformPlayerSurface
                     refreshAudioTracksIfChanged()
                     if (!snapshot.isLoading) initialLoadCompleted = true
+                    if (isDesktop && snapshot.isPlaying && !snapshot.isLoading && !snapshot.isEnded) {
+                        desktopOpeningConsumed = true
+                    }
                     if (snapshot.isEnded) {
                         shouldPlay = false
                         controlsVisible = !playerControlsLocked
@@ -796,7 +799,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 showP2pRebufferStats = showP2pRebufferStats,
                 p2pRebufferMessage = p2pRebufferMessage,
                 p2pRebufferProgress = p2pRebufferProgress,
-                suppressOpeningOverlay = isDesktop && playerSurfaceSourceUrl != null,
+                suppressOpeningOverlay = isDesktop && (playerSurfaceSourceUrl != null || desktopOpeningConsumed),
                 folded = fold != null,
             )
         }
@@ -2125,8 +2128,8 @@ private fun BoxScope.RenderPlaybackOverlays(
                     snapshot = playbackSnapshot,
                 )
             } else null,
-            p2pInitialLoadingProgress = p2pInitialLoadingProgress,
-            showP2pRebufferStats = showP2pRebufferStats,
+            p2pInitialLoadingProgress = p2pInitialLoadingProgress.takeUnless { isDesktop },
+            showP2pRebufferStats = showP2pRebufferStats && !isDesktop,
             p2pRebufferMessage = p2pRebufferMessage,
             p2pRebufferProgress = p2pRebufferProgress,
             currentGestureFeedback = currentGestureFeedback,

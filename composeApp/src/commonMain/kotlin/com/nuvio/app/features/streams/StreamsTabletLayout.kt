@@ -651,7 +651,7 @@ private fun ActiveScrapersStatusBlock(
                 ) {
                     Text(
                         text = addonName,
-                        modifier = Modifier.shimmer(),
+                        modifier = Modifier.shimmer(!isDesktop),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Normal,

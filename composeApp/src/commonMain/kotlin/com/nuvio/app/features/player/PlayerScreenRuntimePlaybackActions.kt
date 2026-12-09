@@ -163,7 +163,7 @@ internal fun PlayerScreenRuntime.resetIdentityStateIfNeeded() {
         resetTrackSelectionState()
     }
 
-    val videoIdentity = "$identity:$activeVideoId:$activeSeasonNumber:$activeEpisodeNumber"
+    val videoIdentity = "${parentMetaType}:${parentMetaId}:$activeVideoId:$activeSeasonNumber:$activeEpisodeNumber"
     if (lastResetVideoIdentity != videoIdentity) {
         lastResetVideoIdentity = videoIdentity
         hasRequestedScrobbleStartForCurrentItem = false
