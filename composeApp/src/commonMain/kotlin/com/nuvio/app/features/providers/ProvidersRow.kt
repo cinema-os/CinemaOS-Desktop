@@ -1,15 +1,20 @@
 package com.nuvio.app.features.providers
 
-import com.nuvio.app.features.home.MetaPreview
-import com.nuvio.app.features.home.PosterShape
-import com.nuvio.app.features.home.components.HomePosterCard
+import com.nuvio.app.controller.controllerFocusable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -35,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.NuvioShelfSection
+import com.nuvio.app.core.ui.nuvioFocusBorder
 import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.providers_row_title
@@ -71,20 +79,40 @@ internal fun ProviderLogoTile(
     provider: StreamingProvider,
     onClick: () -> Unit,
     size: Dp = 72.dp,
-    focusIdPrefix: String = "home_provider",
+    gridTile: Boolean = false,
 ) {
     if (isDesktop) {
-        val item = remember(provider, focusIdPrefix) {
-            MetaPreview(
-                id = "${focusIdPrefix}_${provider.id}",
-                type = "provider",
-                name = provider.name,
-                posterShape = PosterShape.Square,
+        val shape = RoundedCornerShape(12.dp)
+        if (!gridTile) {
+            ProviderBrandArt(
+                provider = provider,
+                tmdbLogoUrl = provider.logoUrl,
+                modifier = Modifier.width(200.dp).height(112.dp).clip(shape)
+                    .nuvioFocusBorder(shape)
+                    .controllerFocusable(id = "home_provider_${provider.id}", shape = shape, onSelect = onClick)
+                    .clickable(onClick = onClick),
             )
+            return
         }
-        HomePosterCard(item = item, onClick = onClick) {
-            ProviderBrandArt(provider, provider.logoUrl, Modifier.fillMaxSize(), cornerRadius = 0.dp)
-        }
+        val interaction = remember { MutableInteractionSource() }
+        val hovered by interaction.collectIsHoveredAsState()
+        val focused by interaction.collectIsFocusedAsState()
+        val scale by animateFloatAsState(if (hovered || focused) 1.06f else 1f)
+        ProviderBrandArt(
+            provider = provider,
+            tmdbLogoUrl = provider.logoUrl,
+            modifier = Modifier.fillMaxWidth().aspectRatio(200f / 112).graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }.clip(shape).then(
+                if (focused) Modifier.border(2.dp, Color.White, shape) else Modifier,
+            ).controllerFocusable(id = "featured_provider_${provider.id}", shape = shape, onSelect = onClick)
+                .hoverable(interaction).clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            ),
+        )
         return
     }
     Column(

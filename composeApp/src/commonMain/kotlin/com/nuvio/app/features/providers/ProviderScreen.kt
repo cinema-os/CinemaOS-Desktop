@@ -647,11 +647,11 @@ private fun ProviderPosterRow(
         key = { it.stableKey() },
         state = state,
     ) { item ->
+        // Exactly like a Home catalog row: same card, same style settings, no extra play button.
         HomePosterCard(
             item = item,
-            showLandscapeOverlay = false,
+            useLandscapeBackdropMode = com.nuvio.app.core.ui.rememberPosterCardStyleUiState().catalogLandscapeModeEnabled,
             onClick = { onOpenMeta(item) },
-            onPlay = { onPlayMeta(item) },
         )
     }
 }

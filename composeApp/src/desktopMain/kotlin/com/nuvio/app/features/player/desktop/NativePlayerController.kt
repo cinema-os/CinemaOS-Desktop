@@ -250,13 +250,10 @@ internal class NativePlayerController(
             } else if (DesktopHlsProxy.looksLikeHls(pending.sourceUrl) && isDisguisingAnimeCdn(pending)) {
                 // Only the anime CDNs that hide TS segments behind fake headers go through the local
                 // proxy. Every other HLS link goes straight to mpv, exactly like upstream Nuvio.
-                // Only disguised streams go through the proxy (runs off the EDT); clean ones play direct.
-                val headerMap = pending.headerLines.toHeaderMap()
-                if (DesktopHlsProxy.needsProxy(pending.sourceUrl, headerMap)) {
-                    DesktopHlsProxy.wrap(pending.sourceUrl, headerMap)
-                } else {
-                    pending.sourceUrl
-                }
+                // No up-front probe: it cost three round trips before mpv even started and only looked at
+                // the first segment, so streams that disguise later segments played a few seconds and
+                // stopped. Clean segments pass through the proxy untouched, and it prefetches ahead.
+                DesktopHlsProxy.wrap(pending.sourceUrl, pending.headerLines.toHeaderMap())
             } else {
                 pending.sourceUrl
             }

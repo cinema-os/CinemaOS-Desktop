@@ -1,10 +1,6 @@
 package com.nuvio.app
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.features.player.PlayerSettingsRepository
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.player.OpeningOverlay
 import com.nuvio.app.features.player.subtitleLoadingStatusMessage
@@ -31,10 +27,6 @@ internal fun StreamLoadingScreen(
     /** Replaces the generic preparing text, such as the release automatic fallback is trying. */
     preparingMessage: String? = null,
 ) {
-    val playerSettings by remember {
-        PlayerSettingsRepository.ensureLoaded()
-        PlayerSettingsRepository.uiState
-    }.collectAsStateWithLifecycle()
     // Only the source being fetched right now (CinemaOS sources run one after the other).
     val currentFetcher = state.groups.firstOrNull { it.isLoading }?.addonName?.takeIf { it.isNotBlank() }
     val message = when {
@@ -55,6 +47,5 @@ internal fun StreamLoadingScreen(
         onBack = onBack,
         horizontalSafePadding = 0.dp,
         message = message,
-        spinnerOnly = isDesktop && !playerSettings.desktopPlayback.loadingArtwork,
     )
 }
