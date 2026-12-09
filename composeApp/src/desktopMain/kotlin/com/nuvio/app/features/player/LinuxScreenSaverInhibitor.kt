@@ -60,7 +60,7 @@ internal class LinuxScreenSaverInhibitor private constructor(
     }
 
     companion object {
-        private const val APPLICATION = "Nuvio"
+        private const val APPLICATION = "CinemaOS"
         private const val REASON = "Media playback"
         internal const val GNOME_INHIBIT_SUSPEND = 4L
         internal const val GNOME_INHIBIT_IDLE = 8L

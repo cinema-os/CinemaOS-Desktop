@@ -16,8 +16,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.rounded.GridView
 import nuvio.composeapp.generated.resources.calendar_title
 import nuvio.composeapp.generated.resources.providers_row_title
 import androidx.compose.material3.Scaffold
@@ -45,6 +44,7 @@ import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
 import com.nuvio.app.core.ui.NuvioNavBarScrollState
 import com.nuvio.app.core.ui.NuvioClassicNavigationBar
 import com.nuvio.app.core.ui.DesktopNavigationBar
+import com.nuvio.app.core.ui.DesktopBrowseMenu
 import com.nuvio.app.core.ui.FloatingNavigationBar
 import com.nuvio.app.core.ui.FloatingNavigationItem
 import com.nuvio.app.core.ui.PlatformBackHandler
@@ -59,6 +59,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_nav_anime
+import nuvio.composeapp.generated.resources.nav_browse
 import nuvio.composeapp.generated.resources.compose_nav_home
 import nuvio.composeapp.generated.resources.compose_nav_library
 import nuvio.composeapp.generated.resources.compose_nav_profile
@@ -132,6 +133,7 @@ internal fun MainTabsDestination(
         }
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
         var isTopProfileSwitcherOpen by remember { mutableStateOf(false) }
+        var browseOpen by remember(rootRouteActive, useDesktopTopBar) { mutableStateOf(false) }
         val needsFloatingNavigationItems = useDesktopTopBar ||
             (isTabletLayout && !useNativeBottomTabs && !isDesktop) ||
             (!isDesktop && !isTabletLayout && !useNativeBottomTabs && navBarStyleSetting != NavBarStyle.CLASSIC)
@@ -166,18 +168,28 @@ internal fun MainTabsDestination(
                     ),
                 )
                 if (useDesktopTopBar) {
-                    add(FloatingNavigationItem(
-                        label = stringResource(Res.string.providers_row_title),
-                        selected = false,
-                        onClick = { tabActions.onProvidersClick?.invoke() },
-                        icon = Icons.Filled.LiveTv,
-                    ))
-                    add(FloatingNavigationItem(
-                        label = stringResource(Res.string.calendar_title),
-                        selected = false,
-                        onClick = tabActions.onCalendarClick,
-                        icon = Icons.Filled.CalendarMonth,
-                    ))
+                    val providersLabel = stringResource(Res.string.providers_row_title)
+                    val calendarLabel = stringResource(Res.string.calendar_title)
+                    add(
+                        FloatingNavigationItem(
+                            label = stringResource(Res.string.nav_browse),
+                            selected = browseOpen,
+                            onClick = { browseOpen = !browseOpen },
+                            icon = Icons.Rounded.GridView,
+                            content = {
+                                DesktopBrowseMenu(
+                                    expanded = browseOpen,
+                                    onOpen = { browseOpen = true },
+                                    onDismiss = { browseOpen = false },
+                                    hazeState = navBarHazeState,
+                                    providersLabel = providersLabel,
+                                    calendarLabel = calendarLabel,
+                                    onProvidersClick = { tabActions.onProvidersClick?.invoke() },
+                                    onCalendarClick = tabActions.onCalendarClick,
+                                )
+                            },
+                        ),
+                    )
                 }
                 add(FloatingNavigationItem(
                     selected = selectedTab == AppScreenTab.Settings,
@@ -337,9 +349,10 @@ internal fun MainTabsDestination(
                         hazeState = navBarHazeState,
                         navBarStyle = navBarStyleSetting,
                         isHeroEnabled = homeCatalogSettingsUiState.heroEnabled,
-                        profileSwitcherOpen = isTopProfileSwitcherOpen,
+                        profileSwitcherOpen = isTopProfileSwitcherOpen || browseOpen,
                         windowWidth = screenWidth,
                         glowEnabled = navBarGlowEnabled,
+                        focusIds = listOf("top_nav_home", "top_nav_anime", "top_nav_search", "top_nav_library", "top_nav_browse", "top_nav_settings"),
                     )
                 }
 

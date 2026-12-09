@@ -292,7 +292,7 @@ class AppUpdaterController internal constructor(
             updateChannel = preferences.channel.value,
             update = AppUpdate(
                 tag = "9.9.9",
-                title = "Nuvio 9.9.9",
+                title = "CinemaOS 9.9.9",
                 notes = """
                     A local preview of the new update experience.
 

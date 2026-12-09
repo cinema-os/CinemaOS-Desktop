@@ -357,7 +357,7 @@
     <string name="compose_auth_link_code_expired">Este código expirou.</string>
     <string name="compose_auth_link_creating_code">A criar código…</string>
     <string name="compose_auth_link_failed">A autenticação por hiperligação falhou.</string>
-    <string name="compose_auth_link_open">Abrir nuvio.tv/link</string>
+    <string name="compose_auth_link_open">Abrir cinemaos.in/tv-login</string>
     <string name="compose_auth_link_open_failed">Não foi possível abrir a hiperligação.</string>
     <string name="compose_auth_link_sign_in">Iniciar sessão com hiperligação</string>
     <string name="compose_auth_link_signing_in">A iniciar sessão…</string>

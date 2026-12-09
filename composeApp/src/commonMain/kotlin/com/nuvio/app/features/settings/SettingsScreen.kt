@@ -43,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -52,7 +53,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -952,8 +952,11 @@ private fun TabletSettingsScreen(
     onCollectionsClick: () -> Unit = {},
     onWatchPartyClick: () -> Unit = {},
 ) {
-    var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.Look.name) }
-    val activeCategory = settingsCategoryForName(selectedCategory)
+    var selectedCategory by rememberSaveable {
+        mutableStateOf(if (isDesktop) SettingsCategory.You.name else SettingsCategory.Look.name)
+    }
+    val activeCategory = if (isDesktop && page == SettingsPage.Root) SettingsCategory.You
+        else settingsCategoryForName(selectedCategory)
     val statusBarPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val topOffset = topChromePadding ?: (max(statusBarPadding + 24.dp, 48.dp) + 64.dp)
 
@@ -972,59 +975,91 @@ private fun TabletSettingsScreen(
     val categoryEntryRequester = remember { FocusRequester() }
 
     Row(modifier = Modifier.fillMaxSize()) {
-        Surface(
-            modifier = Modifier
-                .width(280.dp)
-                .fillMaxSize(),
-            color = if (isDesktop) Color.Transparent else MaterialTheme.colorScheme.surface,
-        ) {
-            Column(
+        if (isDesktop) {
+            val pages = remember { desktopSettingsRailPages.filter { it.isEnabledByPolicy() } }
+            val selected = generateSequence(page) { it.previousPage() }.first { it in pages }
+            val focusManager = LocalFocusManager.current
+            var focusContent by remember { mutableStateOf(false) }
+            fun select(destination: SettingsPage) {
+                if (destination == SettingsPage.Root) {
+                    selectedCategory = SettingsCategory.You.name
+                    if (page != destination) onPageChange(destination)
+                } else if (destination != page) {
+                    openInlinePage(destination)
+                }
+            }
+            LaunchedEffect(page, focusContent) {
+                if (focusContent) {
+                    withFrameNanos { }
+                    if (!ContentEntry.request()) focusManager.moveFocus(FocusDirection.Right)
+                    focusContent = false
+                }
+            }
+            DesktopSettingsRail(
+                pages = pages,
+                selected = selected,
+                topPadding = topOffset,
+                onSelect = ::select,
+                onEnterContent = {
+                    select(it)
+                    focusContent = true
+                },
+            )
+        } else {
+            Surface(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = topOffset),
+                    .width(280.dp)
+                    .fillMaxSize(),
+                color = MaterialTheme.colorScheme.surface,
             ) {
-                Text(
-                    text = stringResource(Res.string.compose_settings_page_root),
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp)
-                        .padding(bottom = 20.dp),
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = FontWeight.Bold,
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                Spacer(modifier = Modifier.height(10.dp))
-                SettingsCategory.entries.forEach { category ->
-                    SettingsSidebarItem(
-                        label = stringResource(category.labelRes),
-                        icon = category.icon,
-                        selected = category == activeCategory,
-                        onClick = {
-                            selectedCategory = category.name
-                            if (page != SettingsPage.Root) {
-                                onPageChange(SettingsPage.Root)
-                            }
-                        },
+                        .fillMaxSize()
+                        .padding(top = topOffset),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.compose_settings_page_root),
                         modifier = Modifier
-                            .focusProperties {
-                                if (category == SettingsCategory.entries.first()) {
-                                    up = FocusRequester.Cancel
-                                }
-                                if (category == SettingsCategory.entries.last()) {
-                                    down = FocusRequester.Cancel
-                                }
-                                right = ContentEntry.requester
-                            }
-                            .then(
-                                if (category == activeCategory) {
-                                    Modifier.focusRequester(categoryEntryRequester)
-                                } else {
-                                    Modifier
-                                },
-                            ),
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp)
+                            .padding(bottom = 20.dp),
+                        style = MaterialTheme.typography.displayLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.Bold,
                     )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SettingsCategory.entries.forEach { category ->
+                        SettingsSidebarItem(
+                            label = stringResource(category.labelRes),
+                            icon = category.icon,
+                            selected = category == activeCategory,
+                            onClick = {
+                                selectedCategory = category.name
+                                if (page != SettingsPage.Root) {
+                                    onPageChange(SettingsPage.Root)
+                                }
+                            },
+                            modifier = Modifier
+                                .focusProperties {
+                                    if (category == SettingsCategory.entries.first()) {
+                                        up = FocusRequester.Cancel
+                                    }
+                                    if (category == SettingsCategory.entries.last()) {
+                                        down = FocusRequester.Cancel
+                                    }
+                                    right = ContentEntry.requester
+                                }
+                                .then(
+                                    if (category == activeCategory) {
+                                        Modifier.focusRequester(categoryEntryRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        )
+                    }
                 }
             }
         }

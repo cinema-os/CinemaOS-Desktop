@@ -205,7 +205,7 @@ internal class LinuxMprisPlayer(
         const val ROOT_INTERFACE = "org.mpris.MediaPlayer2"
         const val PLAYER_INTERFACE = "org.mpris.MediaPlayer2.Player"
         private const val TRACK_ID = "/com/nuvio/app/CurrentTrack"
-        private const val IDENTITY = "Nuvio"
+        private const val IDENTITY = "CinemaOS"
         private const val DESKTOP_ENTRY = "nuvio"
         private val ROOT_PROPERTIES = listOf(
             "CanQuit", "CanRaise", "HasTrackList", "Identity", "DesktopEntry",

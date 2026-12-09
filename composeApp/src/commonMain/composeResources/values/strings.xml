@@ -362,7 +362,7 @@
     <string name="compose_auth_link_code_expired">This code expired.</string>
     <string name="compose_auth_link_creating_code">Creating code…</string>
     <string name="compose_auth_link_failed">Link sign-in failed.</string>
-    <string name="compose_auth_link_open">Open nuvio.tv/link</string>
+    <string name="compose_auth_link_open">Open cinemaos.in/tv-login</string>
     <string name="compose_auth_link_open_failed">Couldn't open the link.</string>
     <string name="compose_auth_link_sign_in">Sign In with Link</string>
     <string name="compose_auth_link_signing_in">Signing in…</string>
@@ -424,6 +424,7 @@
     <string name="compose_catalog_subtitle_simkl_library">Simkl Watchlist</string>
     <string name="compose_nav_home">Home</string>
     <string name="compose_nav_anime">Anime</string>
+    <string name="nav_browse">Browse</string>
     <string name="anime_empty_message">Anime catalogs are loading. Pull to refresh or check your connection.</string>
     <string name="compose_nav_library">Library</string>
     <string name="compose_nav_profile">Profile</string>
