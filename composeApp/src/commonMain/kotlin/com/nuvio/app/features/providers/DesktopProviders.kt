@@ -1,5 +1,10 @@
 package com.nuvio.app.features.providers
 
+import com.nuvio.app.controller.controllerFocusable
+import com.nuvio.app.controller.RegisterControllerVerticalScroll
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
@@ -81,6 +86,8 @@ internal fun ProvidersDirectory(
         providers.filter { it.name.contains(query, ignoreCase = true) }.sortedBy { it.name.lowercase() }
     }
 
+    val gridState = rememberLazyGridState()
+    val searchFocus = remember { FocusRequester() }
     val cubesState = com.nuvio.app.core.ui.rememberCubesState()
     val branded = remember(providers) { providers.filter { hasProviderBrand(it.id) } }
     // Texts here sit on dark artwork, not a Surface, so give them a light default colour.
@@ -90,6 +97,8 @@ internal fun ProvidersDirectory(
         // Square icon tiles are ~132dp wide; a branded card spans two of them.
         val columns = ((maxWidth - providerInset * 2).value / 132f).toInt().coerceAtLeast(4)
         LazyVerticalGrid(
+            modifier = RegisterControllerVerticalScroll(lazyGridState = gridState),
+            state = gridState,
             columns = GridCells.Fixed(columns),
             contentPadding = PaddingValues(start = providerInset, end = providerInset, top = topInset + 70.dp, bottom = 36.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -113,14 +122,27 @@ internal fun ProvidersDirectory(
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         trailingIcon = {
                             if (search.isNotEmpty()) {
-                                TextButton(onClick = { search = "" }) {
+                                TextButton(
+                                    onClick = { search = "" },
+                                    modifier = Modifier.controllerFocusable(
+                                        id = "provider_directory_clear",
+                                        shape = CircleShape,
+                                        onSelect = { search = "" },
+                                    ),
+                                ) {
                                     Text(stringResource(Res.string.action_clear))
                                 }
                             }
                         },
                         shape = CircleShape,
                         singleLine = true,
-                        modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+                        modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().focusRequester(searchFocus)
+                            .controllerFocusable(
+                                id = "provider_directory_search",
+                                shape = CircleShape,
+                                isTextInput = true,
+                                onSelect = { searchFocus.requestFocus() },
+                            ),
                     )
                 }
             }
@@ -143,7 +165,11 @@ internal fun ProvidersDirectory(
                 }
             }
         }
-        NuvioBackButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = topInset + 14.dp))
+        NuvioBackButton(
+            onClick = onBack,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = topInset + 14.dp)
+                .controllerFocusable(id = "provider_directory_back", shape = CircleShape, onSelect = onBack),
+        )
     }
     }
 }
@@ -168,6 +194,7 @@ private fun ProviderSquareTile(provider: StreamingProvider, onClick: () -> Unit)
     val shape = RoundedCornerShape(22.dp)
     Column(
         Modifier.fillMaxWidth()
+            .controllerFocusable(id = "directory_provider_${provider.id}", shape = shape, onSelect = onClick)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.providers
 
+import com.nuvio.app.controller.controllerFocusable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,7 +88,9 @@ internal fun ProviderLogoTile(
                 provider = provider,
                 tmdbLogoUrl = provider.logoUrl,
                 modifier = Modifier.width(200.dp).height(112.dp).clip(shape)
-                    .nuvioFocusBorder(shape).clickable(onClick = onClick),
+                    .nuvioFocusBorder(shape)
+                    .controllerFocusable(id = "home_provider_${provider.id}", shape = shape, onSelect = onClick)
+                    .clickable(onClick = onClick),
             )
             return
         }
@@ -103,7 +106,8 @@ internal fun ProviderLogoTile(
                 scaleY = scale
             }.clip(shape).then(
                 if (focused) Modifier.border(2.dp, Color.White, shape) else Modifier,
-            ).hoverable(interaction).clickable(
+            ).controllerFocusable(id = "featured_provider_${provider.id}", shape = shape, onSelect = onClick)
+                .hoverable(interaction).clickable(
                 interactionSource = interaction,
                 indication = null,
                 onClick = onClick,

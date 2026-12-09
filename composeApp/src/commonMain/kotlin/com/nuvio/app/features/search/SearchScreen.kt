@@ -1,5 +1,6 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.controller.RegisterControllerHandler
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -191,7 +192,15 @@ fun SearchScreen(
             }
         }
     }
-    PlatformBackHandler(enabled = isDesktop && LocalScreenActive.current && query.isNotEmpty()) {
+    val canClearSearch = isDesktop && LocalScreenActive.current && query.isNotEmpty()
+    if (canClearSearch) {
+        RegisterControllerHandler(key = "search_clear_query", onBack = {
+            query = ""
+            focusRequester.requestFocus()
+            true
+        })
+    }
+    PlatformBackHandler(enabled = canClearSearch) {
         query = ""
         focusRequester.requestFocus()
     }
@@ -346,7 +355,13 @@ fun SearchScreen(
                                     query = query,
                                     onQueryChange = { query = it },
                                     onDown = { focusManager.moveFocus(FocusDirection.Down) },
-                                    modifier = Modifier.focusRequester(focusRequester),
+                                    modifier = Modifier.focusRequester(focusRequester)
+                                        .controllerFocusable(
+                                            id = "desktop_search",
+                                            shape = CircleShape,
+                                            isTextInput = true,
+                                            onSelect = { focusRequester.requestFocus() },
+                                        ),
                                 )
                             } else NuvioInputField(
                                 value = query,
@@ -556,7 +571,11 @@ private fun DesktopSearchField(
                     input()
                 }
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }, modifier = Modifier.nuvioFocusBorder(CircleShape)) {
+                    IconButton(
+                        onClick = { onQueryChange("") },
+                        modifier = Modifier.nuvioFocusBorder(CircleShape)
+                            .controllerFocusable(id = "desktop_search_clear", shape = CircleShape, onSelect = { onQueryChange("") }),
+                    ) {
                         Icon(Icons.Rounded.Close, stringResource(Res.string.compose_search_clear), tint = Color.White)
                     }
                 }
@@ -656,12 +675,14 @@ private fun SearchRecentSection(
                         Text(
                             recentQuery,
                             modifier = Modifier.nuvioFocusBorder(CircleShape)
+                                .controllerFocusable(id = "desktop_recent_$recentQuery", groupKey = "desktop_recent_searches", shape = CircleShape, onSelect = { onSearchPress(recentQuery) })
                                 .clickable { onSearchPress(recentQuery) }.padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
                             color = Color.White,
                         )
                         IconButton(
                             onClick = { onRemoveSearch(recentQuery) },
-                            modifier = Modifier.nuvioFocusBorder(CircleShape),
+                            modifier = Modifier.nuvioFocusBorder(CircleShape)
+                                .controllerFocusable(id = "desktop_recent_remove_$recentQuery", groupKey = "desktop_recent_searches", shape = CircleShape, onSelect = { onRemoveSearch(recentQuery) }),
                         ) {
                             Icon(Icons.Rounded.Close, stringResource(Res.string.compose_search_remove_recent_search), tint = Color.White)
                         }

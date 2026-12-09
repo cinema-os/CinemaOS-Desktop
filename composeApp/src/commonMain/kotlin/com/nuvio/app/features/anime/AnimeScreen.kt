@@ -163,6 +163,7 @@ fun AnimeScreen(
                     stretchPx = { heroStretchState.stretchPx },
                     onItemClick = onPosterClick,
                     onItemPlay = onPosterPlay,
+                    focusGroup = "anime_hero",
                     onActiveItemChange = { ambientHeroItem = it },
                 )
             }

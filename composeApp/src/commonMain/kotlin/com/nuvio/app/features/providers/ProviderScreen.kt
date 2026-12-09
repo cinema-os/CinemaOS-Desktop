@@ -1,5 +1,10 @@
 package com.nuvio.app.features.providers
 
+import com.nuvio.app.controller.controllerFocusable
+import com.nuvio.app.controller.RegisterControllerVerticalScroll
+import com.nuvio.app.isDesktop
+import androidx.compose.foundation.shape.CircleShape
+import com.nuvio.app.core.ui.nuvioFocusBorder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -368,6 +373,14 @@ internal fun ProviderTabs(
                     .background(
                         if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                     )
+                    .then(if (isDesktop) {
+                        Modifier.nuvioFocusBorder(shape).controllerFocusable(
+                            id = "provider_media_type_$tv",
+                            groupKey = "provider_media_type",
+                            shape = shape,
+                            onSelect = { onTabChange(tv) },
+                        )
+                    } else Modifier)
                     .clickable { onTabChange(tv) }
                     .padding(horizontal = 18.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
@@ -464,12 +477,10 @@ internal fun DesktopProviderScreen(
         )
         val listState = rememberLazyListState()
         val heroStretchState = com.nuvio.app.core.ui.rememberHeroStretchState(listState)
-        // The carousel is inserted above the header once titles load; the list would keep the header
-        // in view and open scrolled down. Jump back to the top when the carousel appears.
-        LaunchedEffect(providerId, heroItems.isNotEmpty()) { listState.scrollToItem(0) }
         LazyColumn(
             // Same scroll behaviour as Home: overscroll stretch + parallax driven by the list.
-            modifier = Modifier.fillMaxSize().heroStretchOverscroll(heroStretchState),
+            modifier = Modifier.fillMaxSize().heroStretchOverscroll(heroStretchState)
+                .then(RegisterControllerVerticalScroll(lazyListState = listState)),
             state = listState,
             contentPadding = PaddingValues(
                 top = if (heroItems.isEmpty() && popularMovies != null && popularShows != null) topInset + 70.dp else 0.dp,
@@ -494,6 +505,7 @@ internal fun DesktopProviderScreen(
                             stretchPx = { heroStretchState.stretchPx },
                             onItemClick = onOpenMeta,
                             onItemPlay = onPlayMeta,
+                            focusGroup = "provider_hero_$providerId",
                             onActiveItemChange = { ambientHeroItem = it },
                         )
                     }
@@ -601,7 +613,11 @@ internal fun DesktopProviderScreen(
                 }
             }
         }
-        NuvioBackButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = topInset + 14.dp))
+        NuvioBackButton(
+            onClick = onBack,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = topInset + 14.dp)
+                .controllerFocusable(id = "provider_detail_back_$providerId", shape = CircleShape, onSelect = onBack),
+        )
     }
     }
 }

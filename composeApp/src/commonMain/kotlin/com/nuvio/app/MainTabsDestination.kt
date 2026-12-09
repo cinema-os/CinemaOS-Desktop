@@ -1,5 +1,7 @@
 package com.nuvio.app
 
+import com.nuvio.app.controller.ControllerFocusEngine
+import com.nuvio.app.controller.RegisterControllerHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -175,6 +177,23 @@ internal fun MainTabsDestination(
             enabled = rootRouteActive && (!isDesktop || (providerPageOpen && !browseOpen && !isTopProfileSwitcherOpen)),
             onBack = if (isDesktop) backFromProviders else onBack,
         )
+        if (rootRouteActive && providerPageOpen) {
+            RegisterControllerHandler(key = "providers_back", onBack = {
+                backFromProviders()
+                true
+            })
+        }
+        LaunchedEffect(rootRouteActive, selectedTab, providerPageOpen, provider?.id) {
+            if (isDesktop && rootRouteActive) {
+                ControllerFocusEngine.isHomeTabActive = !providerPageOpen && selectedTab == AppScreenTab.Home
+                val key = when {
+                    provider != null -> "Provider:${provider?.id}:$selectedTab"
+                    providerPageOpen -> "Providers:$selectedTab"
+                    else -> "TabsRoute:$selectedTab"
+                }
+                ControllerFocusEngine.onRouteOrTabChanged(key)
+            }
+        }
         val needsFloatingNavigationItems = useDesktopTopBar ||
             (isTabletLayout && !useNativeBottomTabs && !isDesktop) ||
             (!isDesktop && !isTabletLayout && !useNativeBottomTabs && navBarStyleSetting != NavBarStyle.CLASSIC)

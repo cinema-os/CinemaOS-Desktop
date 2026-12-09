@@ -2,7 +2,9 @@ package com.nuvio.app.features.home.components
 
 import com.nuvio.app.core.format.formatReleaseDateShortForDisplay
 import androidx.compose.animation.animateContentSize
+import com.nuvio.app.controller.ControllerFocusEngine
 import com.nuvio.app.controller.ControllerFocusZone
+import com.nuvio.app.controller.ControllerManager
 import com.nuvio.app.controller.controllerFocusable
 import com.nuvio.app.core.ui.NuvioDesktopAnimation
 import androidx.compose.foundation.background
@@ -163,9 +165,10 @@ fun HomeHeroSection(
     onItemClick: ((MetaPreview) -> Unit)? = null,
     onItemPlay: ((MetaPreview) -> Unit)? = null,
     onActiveItemChange: ((MetaPreview) -> Unit)? = null,
+    focusGroup: String = "home_hero",
 ) {
     if (items.isEmpty()) return
-    CompositionLocalProvider(LocalHeroPlay provides onItemPlay) {
+    CompositionLocalProvider(LocalHeroPlay provides onItemPlay, LocalHeroFocusGroup provides focusGroup) {
         HomeHeroSectionContent(
             items, modifier, viewportHeight, mobileBelowSectionHeightHint, sectionPadding, listState,
             stretchPx, showImdbRating, showMdbListRatings, onItemClick, onActiveItemChange,
@@ -174,6 +177,7 @@ fun HomeHeroSection(
 }
 
 /** Play action for the hero's Play button (S1 E1 / resume for series via the details play flow). */
+private val LocalHeroFocusGroup = staticCompositionLocalOf { "home_hero" }
 private val LocalHeroPlay = staticCompositionLocalOf<((MetaPreview) -> Unit)?> { null }
 
 @Composable
@@ -224,12 +228,15 @@ private fun HomeHeroSectionContent(
         }
     }
 
+    val heroFocusGroup = LocalHeroFocusGroup.current
     ScreenActivityEffect(autoScrollPage, items.size, heroTrailerActive) { active ->
         // The banner stays on its title while that title's trailer is loading or playing.
         if (!active || items.size <= 1 || heroTrailerActive) return@ScreenActivityEffect
         delay(HERO_AUTO_SCROLL_INTERVAL_MS)
         while (
             pagerState.isScrollInProgress ||
+            (isDesktop && ControllerManager.isNavigationActive.value &&
+                ControllerFocusEngine.focusedNodeId.value?.startsWith("${heroFocusGroup}_") == true) ||
             listState?.isScrollInProgress == true ||
             (listState != null && listState.firstVisibleItemIndex > 0)
         ) {
@@ -632,6 +639,7 @@ private fun HeroDesktopContentLayers(
             ) {
                 DesktopHeroContentBlock(
                     item = items[page % items.size],
+                    focusEnabled = page == pagerState.currentPage,
                     layout = layout,
                     showImdbRating = showImdbRating,
                     showMdbListRatings = showMdbListRatings,
@@ -966,6 +974,7 @@ private fun HeroPageIndicatorRow(
 ) {
     if (itemCount <= 1) return
 
+    val focusGroup = LocalHeroFocusGroup.current
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -974,14 +983,16 @@ private fun HeroPageIndicatorRow(
         repeat(itemCount) { index ->
             val page = heroPageForItem(pagerState.currentPage, index, itemCount)
             val activeFraction = heroPageVisibility(pagerState, page)
+            val select: () -> Unit = {
+                coroutineScope.launch {
+                    pagerState.animateScrollToPage(heroPageForItem(pagerState.currentPage, index, itemCount))
+                }
+            }
             Box(
                 modifier = Modifier
                     .nuvioFocusBorder(CircleShape, borderWidth = 2.dp)
-                    .clickable {
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(heroPageForItem(pagerState.currentPage, index, itemCount))
-                        }
-                    }
+                    .controllerFocusable(id = "${focusGroup}_page_$index", groupKey = "${focusGroup}_pages", shape = CircleShape, onSelect = select)
+                    .clickable(onClick = select)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.onBackground)
                     .graphicsLayer {
@@ -1168,12 +1179,14 @@ private fun HeroBadgeLine(item: MetaPreview, rank: Int) {
 @Composable
 private fun DesktopHeroContentBlock(
     item: MetaPreview,
+    focusEnabled: Boolean,
     layout: HomeHeroLayout,
     showImdbRating: Boolean,
     showMdbListRatings: Boolean,
     onItemClick: ((MetaPreview) -> Unit)?,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val focusGroup = LocalHeroFocusGroup.current
     var logoLoadError by remember(item.type, item.id, item.logo) {
         mutableStateOf(false)
     }
@@ -1281,16 +1294,16 @@ private fun DesktopHeroContentBlock(
                         modifier = Modifier
                             .height(48.dp)
                             .nuvioFocusBorder(RoundedCornerShape(40.dp))
-                            .controllerFocusable(
-                                id = "home_hero_play",
+                            .then(if (focusEnabled) Modifier.controllerFocusable(
+                                id = "${focusGroup}_play",
                                 zone = ControllerFocusZone.Content,
-                                groupKey = "home_hero",
+                                groupKey = focusGroup,
                                 shape = RoundedCornerShape(40.dp),
                                 cornerRadius = 40.dp,
                                 selectLabel = stringResource(Res.string.action_play),
                                 onSelect = { onPlay(item) },
-                            )
-                            .clickable { onPlay(item) },
+                            ) else Modifier)
+                            .clickable(enabled = focusEnabled) { onPlay(item) },
                         color = colorScheme.onBackground,
                         contentColor = colorScheme.background,
                         shape = RoundedCornerShape(40.dp),
@@ -1314,16 +1327,16 @@ private fun DesktopHeroContentBlock(
                     modifier = Modifier
                         .height(48.dp)
                         .nuvioFocusBorder(RoundedCornerShape(40.dp))
-                        .controllerFocusable(
-                            id = "home_hero_view_details",
+                        .then(if (focusEnabled) Modifier.controllerFocusable(
+                            id = "${focusGroup}_view_details",
                             zone = ControllerFocusZone.Content,
-                            groupKey = "home_hero",
+                            groupKey = focusGroup,
                             shape = RoundedCornerShape(40.dp),
                             cornerRadius = 40.dp,
                             selectLabel = stringResource(Res.string.home_view_details),
                             onSelect = { onItemClick(item) },
-                        )
-                        .clickable { onItemClick(item) },
+                        ) else Modifier)
+                        .clickable(enabled = focusEnabled) { onItemClick(item) },
                     color = if (onPlay != null) Color.White.copy(alpha = 0.16f) else colorScheme.onBackground,
                     contentColor = if (onPlay != null) Color.White else colorScheme.background,
                     shape = RoundedCornerShape(40.dp),
