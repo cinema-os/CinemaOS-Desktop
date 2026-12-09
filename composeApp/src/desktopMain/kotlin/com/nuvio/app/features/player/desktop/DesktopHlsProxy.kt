@@ -32,6 +32,11 @@ internal object DesktopHlsProxy {
         .build()
     private val sessions = ConcurrentHashMap<String, Map<String, String>>()
     private val counter = AtomicLong()
+    /** Segment order per session, so the proxy can fetch the next segments ahead of mpv. */
+    private val segmentOrder = ConcurrentHashMap<String, List<String>>()
+    /** Segments being fetched ahead (url -> body). Small: a few segments per playing stream. */
+    private val prefetched = ConcurrentHashMap<String, java.util.concurrent.CompletableFuture<ByteArray?>>()
+    private const val PrefetchAhead = 3
     private val pool = Executors.newCachedThreadPool { r -> Thread(r, "hls-proxy").apply { isDaemon = true } }
 
     @Volatile private var server: ServerSocket? = null
@@ -177,6 +182,14 @@ internal object DesktopHlsProxy {
         }
         val headers = sessions[parts[1]] ?: emptyMap()
         val target = runCatching { dec(parts[2]) }.getOrNull() ?: return respond(out, 400, "text/plain", ByteArray(0))
+        if (kind == "s") {
+            prefetchAfter(parts[1], target, headers)
+            prefetched.remove(target)?.let { future ->
+                val body = runCatching { future.get(40, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull()
+                if (body != null) return respond(out, 200, "video/mp2t", stripFakeHeader(body))
+            }
+            return streamSegment(out, target, headers)
+        }
         val upstream = fetch(target, headers) ?: return respond(out, 502, "text/plain", ByteArray(0))
         val (status, body, finalUrl) = upstream
         if (status !in 200..299) return respond(out, status, "application/octet-stream", body)
@@ -206,6 +219,7 @@ internal object DesktopHlsProxy {
         val segmentKind = if (encrypted || fmp4) "r" else "s"
         val uriAttr = Regex("URI=\"([^\"]+)\"")
         var nextIsVariant = false
+        val order = mutableListOf<String>()
         return text.lines().joinToString("\n") { raw ->
             val line = raw.trim()
             when {
@@ -222,9 +236,58 @@ internal object DesktopHlsProxy {
                     val absolute = resolve(base, line)
                     val kind = if (isMaster || nextIsVariant || absolute.lowercase().contains(".m3u8")) "m" else segmentKind
                     nextIsVariant = false
+                    if (kind == "s") order += absolute
                     local(kind, session, absolute)
                 }
             }
+        }.also {
+            if (order.isNotEmpty()) {
+                segmentOrder[session] = order
+                // Start the first segments now, in parallel, so playback starts without waiting.
+                val headers = sessions[session] ?: emptyMap()
+                order.take(PrefetchAhead).forEach { prefetch(it, headers) }
+            }
+        }
+    }
+
+    private fun prefetch(url: String, headers: Map<String, String>) {
+        if (prefetched.containsKey(url)) return
+        if (prefetched.size > 24) prefetched.keys.take(prefetched.size - 24).forEach { prefetched.remove(it) }
+        prefetched[url] = java.util.concurrent.CompletableFuture.supplyAsync({
+            fetch(url, headers)?.takeIf { it.first in 200..299 }?.second
+        }, pool)
+    }
+
+    private fun prefetchAfter(session: String, url: String, headers: Map<String, String>) {
+        val order = segmentOrder[session] ?: return
+        val index = order.indexOf(url).takeIf { it >= 0 } ?: return
+        order.drop(index + 1).take(PrefetchAhead).forEach { prefetch(it, headers) }
+    }
+
+    /** Streams a segment to mpv as it downloads, dropping any junk before the first TS packet. */
+    private fun streamSegment(out: OutputStream, url: String, headers: Map<String, String>) {
+        val response = runCatching {
+            val builder = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(40)).GET()
+            headers.forEach { (k, v) ->
+                if (!k.equals("host", true) && !k.equals("connection", true) && !k.equals("content-length", true)) {
+                    runCatching { builder.header(k, v) }
+                }
+            }
+            client.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream())
+        }.getOrNull() ?: return respond(out, 502, "text/plain", ByteArray(0))
+        response.body().use { input ->
+            if (response.statusCode() !in 200..299) {
+                return respond(out, response.statusCode(), "application/octet-stream", input.readBytes())
+            }
+            val head = input.readNBytes(64 * 1024)
+            val start = if (startsWithTs(head)) 0 else tsStartOffset(head).coerceAtLeast(0)
+            out.write(
+                ("HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\nAccess-Control-Allow-Origin: *\r\n" +
+                    "Connection: close\r\n\r\n").toByteArray(Charsets.ISO_8859_1)
+            )
+            out.write(head, start, head.size - start)
+            input.copyTo(out, 64 * 1024)
+            out.flush()
         }
     }
 
