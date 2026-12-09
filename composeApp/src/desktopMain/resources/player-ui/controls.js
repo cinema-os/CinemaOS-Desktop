@@ -3002,6 +3002,8 @@ const renderChrome = () => {
   setVisible(submitIntroButton, Boolean(state.showSubmitIntro));
   setVisible(videoSettingsButton, Boolean(state.showVideoSettings));
   setVisible(sourcesButton, Boolean(state.showSources));
+  setVisible(document.getElementById("playbackErrorVlc"), Boolean(state.vlcAvailable));
+  setVisible(document.getElementById("vlcButton"), Boolean(state.vlcAvailable));
   setVisible(episodesButton, Boolean(state.showEpisodes));
   const hasChapters = Array.isArray(state.chapters) && state.chapters.length > 0;
   setVisible(chaptersButton, hasChapters);

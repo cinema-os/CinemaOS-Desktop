@@ -4143,3 +4143,5 @@ svg {
 .episode-number.active.current::after { background: #fff; }
 #episodeList.episode-deck-host { flex: 0 0 auto; max-height: none; overflow-x: clip; overflow-y: visible; }
 #episodesModal #episodeListView { display: flex; flex-direction: column; }
+
+.header-button.vlc-button { width: auto; padding: 0 12px; font-size: 12px; font-weight: 800; letter-spacing: .6px; color: #ff8800; }

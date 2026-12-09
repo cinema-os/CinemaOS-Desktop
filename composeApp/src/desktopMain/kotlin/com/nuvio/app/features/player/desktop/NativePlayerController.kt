@@ -111,6 +111,8 @@ internal class NativePlayerController(
 
     @Volatile
     private var pendingSource: PendingSource? = null
+    /** The last link handed to mpv, kept for "Play in VLC" after mpv gave up on it. */
+    private var lastSource: PendingSource? = null
     @Volatile
     private var fallbackUserAgentHostToRemember: String? = null
     @Volatile
@@ -266,6 +268,7 @@ internal class NativePlayerController(
                 }
                 else -> {
                     pendingSource = pending
+                    lastSource = pending
                     true
                 }
             }
@@ -704,6 +707,15 @@ internal class NativePlayerController(
                 }
             }
             "dragWindow" -> NativePlayerBridge.beginWindowDrag(handle)
+            "playInVlc" -> {
+                val source = lastSource ?: return
+                if (DesktopVlcFallback.play(source.sourceUrl, source.requestedHeaders, null)) {
+                    log.i { "Opened the current link in VLC" }
+                    pause()
+                } else {
+                    log.w { "VLC is not installed or could not start" }
+                }
+            }
             "volumeChange" -> setFallbackVolume(value.toFloat())
             "volumeChangeTemporary" -> setTemporaryVolume(value.toFloat())
             "setPlaybackSpeed" -> {
@@ -1550,6 +1562,8 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRea
     buildString {
         append('{')
         appendJsonField("title", title)
+        append(',')
+        appendJsonField("vlcAvailable", DesktopVlcFallback.isAvailable)
         append(',')
         appendJsonField("episodeText", episodeText)
         append(',')
