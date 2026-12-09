@@ -273,3 +273,37 @@ object ProvidersRepository {
         return path?.let { "https://image.tmdb.org/t/p/w500$it" }.also { titleLogoCache[key] = it }
     }
 }
+
+@Serializable
+private data class TmdbWatchProviderList(
+    val results: List<TmdbWatchProviderEntry> = emptyList(),
+)
+
+@Serializable
+private data class TmdbWatchProviderEntry(
+    @SerialName("provider_id") val providerId: Int,
+    @SerialName("provider_name") val providerName: String? = null,
+    @SerialName("logo_path") val logoPath: String? = null,
+)
+
+@Serializable
+private data class TmdbProviderDiscoverPage(
+    val page: Int? = null,
+    @SerialName("total_pages") val totalPages: Int? = null,
+    val results: List<TmdbProviderDiscoverItem> = emptyList(),
+)
+
+@Serializable
+private data class TmdbProviderDiscoverItem(
+    val id: Int,
+    val title: String? = null,
+    val name: String? = null,
+    val overview: String? = null,
+    @SerialName("poster_path") val posterPath: String? = null,
+    @SerialName("backdrop_path") val backdropPath: String? = null,
+    @SerialName("release_date") val releaseDate: String? = null,
+    @SerialName("first_air_date") val firstAirDate: String? = null,
+    @SerialName("vote_average") val voteAverage: Double? = null,
+    @SerialName("vote_count") val voteCount: Int? = null,
+    val popularity: Double? = null,
+)
