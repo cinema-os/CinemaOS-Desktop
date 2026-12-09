@@ -43,10 +43,13 @@ internal fun NativeCinemaProvider.toTarget(): NativeProviderTarget =
 internal fun isAnimeVideoId(videoId: String): Boolean =
     Regex("^(kitsu|anilist|mal|myanimelist|anidb)[:/]", RegexOption.IGNORE_CASE).containsMatchIn(videoId.trim())
 
-/** Anime scrapers (MegaPlay, Anikoto ...) only run for anime ids; movies and series never show them. */
-internal fun List<PluginScraper>.forContent(videoId: String): List<PluginScraper> =
-    if (isAnimeVideoId(videoId)) this
-    else filterNot { com.nuvio.app.features.player.isAnimeProviderName(it.name) }
+/**
+ * Anime scrapers (MegaPlay, Anikoto ...) never run for sports ids. For TMDB / IMDb ids the search
+ * session checks whether the title is anime before running them (see [isAnimeScraper]).
+ */
+internal fun List<PluginScraper>.forContent(videoId: String): List<PluginScraper> = this
+
+internal fun PluginScraper.isAnimeScraper(): Boolean = com.nuvio.app.features.player.isAnimeProviderName(name)
 
 internal fun supportsNativeSources(type: String, videoId: String): Boolean =
     !isAnimeVideoId(videoId) && !isSportsVideoId(videoId) && when (type.lowercase()) {

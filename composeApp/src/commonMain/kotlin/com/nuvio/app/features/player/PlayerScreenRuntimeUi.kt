@@ -1705,10 +1705,12 @@ private fun PlayerScreenRuntime.buildPlayerControlFilters(
     allLabel: String,
     selectedFilter: String?,
 ): List<PlayerControlFilterItem> {
-    if (groups.size <= 1) return emptyList()
+    // Like the phone: sources that finished with nothing are not listed.
+    val shown = groups.filter { it.isLoading || it.streams.isNotEmpty() }
+    if (shown.size <= 1) return emptyList()
     return buildList {
         add(PlayerControlFilterItem(id = "", label = allLabel, isSelected = selectedFilter == null))
-        groups.distinctBy { it.addonId }.forEach { group ->
+        shown.distinctBy { it.addonId }.forEach { group ->
             add(
                 PlayerControlFilterItem(
                     id = group.addonId,

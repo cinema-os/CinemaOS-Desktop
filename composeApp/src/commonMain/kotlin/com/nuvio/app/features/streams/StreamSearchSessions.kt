@@ -343,10 +343,23 @@ private fun CoroutineScope.launchStreamSearchTasks(
         (contentId.startsWith("tt", ignoreCase = true) && targets.pluginProviderGroups.any { group ->
             group.scrapers.any { it.repositoryUrl == CINEMAOS_DEFAULT_PLUGIN_MANIFEST_URL }
         })
-    if (!usesTmdbResolution) tmdbId.cancel()
+    val needsAnimeCheck = !isAnimeVideoId(contentId) && targets.pluginProviderGroups.any { group ->
+        group.scrapers.any { it.isAnimeScraper() }
+    }
+    if (!usesTmdbResolution && !needsAnimeCheck) tmdbId.cancel()
     targets.pluginProviderGroups.forEach { providerGroup ->
         providerGroup.scrapers.forEach { scraper ->
             launch {
+                // Anime scrapers only answer for anime: kitsu/anilist ids, or TMDB titles that ARM maps to anime.
+                if (scraper.isAnimeScraper() && !isAnimeVideoId(contentId)) {
+                    val id = tmdbId.await()
+                    val anime = id != null && id.all(Char::isDigit) &&
+                        runCatchingUnlessCancelled { NativeCinemaSources.isAnimeTmdb(id) }.getOrDefault(false)
+                    if (!anime) {
+                        onCompletion(StreamLoadCompletion.PluginScraper(providerGroup.addonId, emptyList(), null))
+                        return@launch
+                    }
+                }
                 val completion = PluginRepository.executeScraper(
                     scraper = scraper,
                     tmdbId = if (scraper.repositoryUrl == CINEMAOS_DEFAULT_PLUGIN_MANIFEST_URL &&
