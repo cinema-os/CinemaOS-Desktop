@@ -309,6 +309,7 @@ internal class NativePlayerController(
 
     private fun retryWithHlsCompatibility(source: PendingSource): Boolean {
         if (hlsExtensionRejectedSource !== source) return false
+        if (!isDisguisingAnimeCdn(source)) return false // the HLS workaround is for anime only
         val options = desktopHlsCompatibilityOptions(source.sourceUrl, source.lavfOptions) ?: return false
         log.i { "Retrying HLS after a segment extension error: ${source.sourceUrl.toPlaybackLogKey()}" }
         val position = readState(source.initialPositionMs) {
