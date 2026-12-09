@@ -1164,7 +1164,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     std::atomic<double> _cachedSpeed;
     std::atomic_bool _cachedPaused;
     std::atomic_bool _cachedLoading;
-    std::atomic_bool _firstFrameShown{false};
+    std::atomic_bool _firstFrameShown;
     std::atomic_bool _cachedEnded;
     std::mutex _subtitleStyleMutex;
     BOOL _hasAppliedSubtitleStyle;
