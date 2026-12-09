@@ -1052,6 +1052,8 @@ internal fun PlayerScreenRuntime.tryRefreshExpiredLinkAfterError(message: String
     if (credentialRefreshAttemptedSourceUrl == failedUrl) return false
 
     val currentVideoId = activeVideoId ?: return false
+    val refreshKey = "$currentVideoId|$activeProviderName|$activeStreamTitle|${activeStream?.behaviorHints?.filename ?: currentStreamFilename}"
+    if (!credentialRefreshTriedSources.add(refreshKey)) return false
     credentialRefreshAttemptedSourceUrl = failedUrl
     linkCacheSourceUrl = null
     removeFailedStreamFromCache()
