@@ -231,9 +231,13 @@ internal class NativePlayerController(
             } else if (DesktopHlsProxy.looksLikeHls(pending.sourceUrl) && isDisguisingAnimeCdn(pending)) {
                 // Only the anime CDNs that hide TS segments behind fake headers go through the local
                 // proxy. Every other HLS link goes straight to mpv, exactly like upstream Nuvio.
-                // No up-front check (it cost several round trips): clean segments pass through
-                // the proxy untouched, and it fetches the next segments in parallel.
-                DesktopHlsProxy.wrap(pending.sourceUrl, pending.headerLines.toHeaderMap())
+                // Only disguised streams go through the proxy (runs off the EDT); clean ones play direct.
+                val headerMap = pending.headerLines.toHeaderMap()
+                if (DesktopHlsProxy.needsProxy(pending.sourceUrl, headerMap)) {
+                    DesktopHlsProxy.wrap(pending.sourceUrl, headerMap)
+                } else {
+                    pending.sourceUrl
+                }
             } else {
                 pending.sourceUrl
             }
@@ -275,6 +279,7 @@ internal class NativePlayerController(
             onError = onError,
             liveSwitch = true,
         )
+        sourceStartedAtMs = System.currentTimeMillis()
         synchronized(lifecycleLock) {
             if (releaseRequested) return false
             pendingSource = next
@@ -348,6 +353,7 @@ internal class NativePlayerController(
     }
 
     private fun attachSource(pending: PendingSource) {
+        sourceStartedAtMs = System.currentTimeMillis()
         var terminalFailure: String? = null
         val accepted = synchronized(lifecycleLock) {
             when {
@@ -629,6 +635,9 @@ internal class NativePlayerController(
 
     @Volatile
     private var placeholderUrl: String? = null
+
+    @Volatile
+    private var sourceStartedAtMs: Long = 0L
 
     /** Loads the opening backdrop for the host canvas (shown before the native views draw). */
     private fun syncHostPlaceholder(state: PlayerControlsState) {
@@ -955,7 +964,10 @@ internal class NativePlayerController(
 
     fun snapshot(): PlayerPlaybackSnapshot = readState(PlayerPlaybackSnapshot(isLoading = true)) { current ->
         val isLoading = NativePlayerBridge.isLoading(current)
-        val rawEnded = NativePlayerBridge.isEnded(current)
+        // Right after a source starts (new player or live switch) mpv can still report the previous
+        // file's end; ignore it briefly so one dead link doesn't cascade through every source.
+        val rawEnded = NativePlayerBridge.isEnded(current) &&
+            System.currentTimeMillis() - sourceStartedAtMs > SOURCE_END_GRACE_MS
         val duration = NativePlayerBridge.durationMs(current)
         val position = NativePlayerBridge.positionMs(current)
         val prematureEnd = rawEnded && (
@@ -2422,3 +2434,5 @@ private fun String.toJsonString(): String =
 
 /** Anime stream hosts known to disguise MPEG-TS segments (matched in the URL or Referer/Origin). */
 private val AnimeDisguiseHosts = listOf("megaplay", "nexabloom", "megacloud", "rapid-cloud", "vidwish", "anineko")
+
+private const val SOURCE_END_GRACE_MS = 4_000L

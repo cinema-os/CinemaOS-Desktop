@@ -1827,10 +1827,12 @@ private fun formatStreamVideoSize(bytes: Long?): String {
 private fun PlayerScreenRuntime.isCurrentPlayerControlStream(stream: StreamItem): Boolean {
     val activeKey = activeSourceIdentityKey
     val streamKey = stream.playerSourceIdentityKey()
-    if (activeKey != null) {
-        return streamKey == activeKey
-    }
     val directUrl = stream.playableDirectUrl
+    if (activeKey != null) {
+        // Anime scrapers give several links the same identity; only the one actually playing counts.
+        return streamKey == activeKey &&
+            (directUrl == null || activeSourceUrl.isNullOrBlank() || directUrl == activeSourceUrl)
+    }
     if (directUrl != null && directUrl == activeSourceUrl) return true
     val infoHash = stream.p2pInfoHash
     if (infoHash != null && infoHash == activeTorrentInfoHash) return true
