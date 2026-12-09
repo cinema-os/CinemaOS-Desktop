@@ -47,6 +47,13 @@ internal object TmdbDiscoverService {
         )
     }
 
+    suspend fun trending(): List<MetaPreview> = withContext(Dispatchers.Default) {
+        val apiKey = TmdbSettingsRepository.effectiveApiKey()
+        val language = normalizeTmdbLanguage(TmdbSettingsRepository.snapshot().language)
+        fetch<TmdbDiscoverPage>("trending/movie/week", apiKey, mapOf("language" to language), throwOnFailure = true)
+            ?.results.orEmpty().mapNotNull { it.toPreview(isTv = false) }.take(12)
+    }
+
     /** [skip] is the number of items already loaded; TMDB pages hold [TMDB_DISCOVER_PAGE_SIZE] items. */
     suspend fun discover(isTv: Boolean, filters: DiscoverFilters, skip: Int, isAnime: Boolean = false): CatalogPage =
         withContext(Dispatchers.Default) {

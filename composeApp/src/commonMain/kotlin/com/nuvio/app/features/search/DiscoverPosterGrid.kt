@@ -1,5 +1,7 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.features.home.components.HomePosterCard
+import com.nuvio.app.isDesktop
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,19 +65,28 @@ internal fun DiscoverPosterRow(
         verticalAlignment = Alignment.Top,
     ) {
         items.forEach { item ->
-            DiscoverPosterTile(
-                item = item,
-                cornerRadiusDp = posterCardStyle.cornerRadiusDp,
-                hideLabels = posterCardStyle.hideLabelsEnabled,
-                modifier = Modifier.weight(1f),
-                isWatched = WatchingState.isPosterWatched(
-                    watchedKeys = watchedKeys,
+            val isWatched = WatchingState.isPosterWatched(watchedKeys = watchedKeys, item = item, fullyWatchedSeriesKeys = fullyWatchedSeriesKeys)
+            val onClick = onPosterClick?.let { { it(item) } }
+            val onLongClick = onPosterLongClick?.let { { it(item) } }
+            if (isDesktop) {
+                HomePosterCard(
                     item = item,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                ),
-                onClick = onPosterClick?.let { { it(item) } },
-                onLongClick = onPosterLongClick?.let { { it(item) } },
-            )
+                    modifier = Modifier.weight(1f),
+                    isWatched = isWatched,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                )
+            } else {
+                DiscoverPosterTile(
+                    item = item,
+                    cornerRadiusDp = posterCardStyle.cornerRadiusDp,
+                    hideLabels = posterCardStyle.hideLabelsEnabled,
+                    modifier = Modifier.weight(1f),
+                    isWatched = isWatched,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                )
+            }
         }
         repeat(columns - items.size) {
             Spacer(modifier = Modifier.weight(1f))

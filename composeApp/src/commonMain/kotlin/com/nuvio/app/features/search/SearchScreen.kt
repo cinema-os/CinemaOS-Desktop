@@ -1,10 +1,41 @@
 package com.nuvio.app.features.search
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import com.nuvio.app.core.ui.CubesBackground
+import com.nuvio.app.core.ui.cubesPointer
+import com.nuvio.app.core.ui.rememberCubesState
+import com.nuvio.app.core.ui.PlatformBackHandler
+import com.nuvio.app.core.ui.LocalScreenActive
+import com.nuvio.app.core.ui.NuvioShelfSection
+import com.nuvio.app.core.ui.nuvioFocusBorder
+import com.nuvio.app.features.home.components.HomePosterCard
+import com.nuvio.app.features.home.stableKey
+import kotlinx.coroutines.CancellationException
+import nuvio.composeapp.generated.resources.home_hero_trending
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -105,6 +136,7 @@ fun SearchScreen(
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
 ) {
     val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
     var isSearchFocused by remember { mutableStateOf(false) }
 
     ScreenActivityEffect(listState) { screenActive ->
@@ -117,10 +149,10 @@ fun SearchScreen(
 
     var handledFocusRequests by rememberSaveable { mutableStateOf(0) }
     ScreenActivityEffect(searchFocusRequestCount) { screenActive ->
-        if (screenActive && searchFocusRequestCount > 0) {
+        if (screenActive && (isDesktop || searchFocusRequestCount > 0)) {
             val fresh = searchFocusRequestCount > handledFocusRequests
             handledFocusRequests = searchFocusRequestCount
-            if (fresh || !ControllerManager.isNavigationActive.value) {
+            if (isDesktop || fresh || !ControllerManager.isNavigationActive.value) {
                 focusRequester.requestFocus()
             }
         }
@@ -146,6 +178,24 @@ fun SearchScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var lastRequestedQuery by rememberSaveable { mutableStateOf<String?>(null) }
     var observedOfflineState by remember { mutableStateOf(false) }
+    val cubes = if (isDesktop) rememberCubesState() else null
+    var trending by remember { mutableStateOf(emptyList<MetaPreview>()) }
+    ScreenActivityEffect(query.isBlank()) { active ->
+        if (isDesktop && active && query.isBlank() && trending.isEmpty()) {
+            trending = try {
+                TmdbDiscoverService.trending()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+    }
+    PlatformBackHandler(enabled = isDesktop && LocalScreenActive.current && query.isNotEmpty()) {
+        query = ""
+        focusRequester.requestFocus()
+    }
+
 
     ScreenActivityEffect(scrollToTopRequests) { screenActive ->
         if (!screenActive) return@ScreenActivityEffect
@@ -242,11 +292,13 @@ fun SearchScreen(
         modifier = modifier.fillMaxSize(),
     ) {
         val posterCardStyle = rememberPosterCardStyleUiState()
-        val discoverColumns = remember(maxWidth, maxHeight, posterCardStyle.widthDp, isDesktop) {
+        val discoverColumns = remember(maxWidth, posterCardStyle.widthDp, posterCardStyle.catalogLandscapeModeEnabled) {
             if (isDesktop) {
                 posterGridColumnCountForCatalogWidth(
                     screenWidth = maxWidth,
-                    basePosterWidthDp = posterCardStyle.widthDp,
+                    basePosterWidthDp = if (posterCardStyle.catalogLandscapeModeEnabled) {
+                        (posterCardStyle.widthDp * 1.78f).toInt()
+                    } else posterCardStyle.widthDp,
                 )
             } else {
                 posterGridColumnCountForWidth(maxWidth)
@@ -258,175 +310,207 @@ fun SearchScreen(
         // Discover has its own large page header below the search field, so the sticky title stays "Search".
         val headerTitle = stringResource(Res.string.compose_nav_search)
 
-        NuvioScreen(
-            horizontalPadding = 0.dp,
-            topPadding = if (topChromePadding != null) 0.dp else null,
-            listState = listState,
-            modifier = Modifier.fillMaxSize(),
-        ) {
-        stickyHeader {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(MaterialTheme.colorScheme.background)
-                        .nuvioConsumePointerEvents(),
-                )
-                androidx.compose.foundation.layout.Column(
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    NuvioScreenHeader(
-                        title = headerTitle,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        topPadding = topChromePadding,
+        val colors = MaterialTheme.colorScheme
+        MaterialTheme(colorScheme = if (isDesktop) colors.copy(
+            onBackground = Color.White,
+            onSurface = Color.White,
+            onSurfaceVariant = Color.White,
+        ) else colors) {
+            NuvioScreen(
+                horizontalPadding = 0.dp,
+                topPadding = if (topChromePadding != null) 0.dp else null,
+                listState = listState,
+                modifier = Modifier.fillMaxSize().then(if (cubes != null) Modifier.cubesPointer(cubes) else Modifier),
+                backdrop = if (cubes != null) ({ CubesBackground(cubes) }) else null,
+            ) {
+            stickyHeader {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(MaterialTheme.colorScheme.background.copy(alpha = if (isDesktop) 0.35f else 1f))
+                            .nuvioConsumePointerEvents(),
                     )
-                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
-                    androidx.compose.foundation.layout.Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        NuvioInputField(
-                            value = query,
-                            onValueChange = {
-                                focusRequester.captureFocus()
-                                query = it
-                            },
-                            placeholder = stringResource(Res.string.compose_search_placeholder),
-                            textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
-                            shape = RoundedCornerShape(NuvioTokens.Radius.xl),
-                            modifier = Modifier
-                                .focusRequester(focusRequester)
-                                .controllerFocusable(
-                                    id = "search_input_field",
-                                    zone = ControllerFocusZone.Content,
-                                    groupKey = "search_header",
-                                    isTextInput = true,
-                                    selectLabel = "Search",
-                                    onSelect = { focusRequester.requestFocus() },
-                                )
-                                .onFocusChanged {
-                                    isSearchFocused = it.isFocused
-                                    if (query.isNotBlank()) focusRequester.captureFocus()
-                                },
-                            trailingContent = if (query.isNotBlank()) {
-                                {
-                                    IconButton(onClick = { query = "" }) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Close,
-                                            contentDescription = stringResource(Res.string.compose_search_clear),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            } else {
-                                null
-                            },
+                    androidx.compose.foundation.layout.Column(
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        NuvioScreenHeader(
+                            title = headerTitle,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            topPadding = topChromePadding,
                         )
-                    }
-                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
-                }
-            }
-        }
-
-        if (query.isBlank()) {
-            if (isSearchFocused && recentSearches.isNotEmpty()) {
-                focusRequester.captureFocus()
-                item(key = "recent_searches") {
-                    SearchRecentSection(
-                        recentSearches = recentSearches,
-                        onSearchPress = { recentQuery -> query = recentQuery },
-                        onRemoveSearch = SearchHistoryRepository::removeSearch,
-                    )
-                }
-            }
-                discoverContent(
-                    state = discoverUiState,
-                    isSourceLoading = addonManifestsLoading,
-                    columns = discoverColumns,
-                    networkCondition = networkStatusUiState.condition,
-                    onTypeSelected = SearchRepository::selectDiscoverType,
-                    onCatalogSelected = SearchRepository::selectDiscoverCatalog,
-                    onGenreSelected = SearchRepository::selectDiscoverGenre,
-                    onFiltersChange = SearchRepository::updateDiscoverFilters,
-                    onClearFilters = SearchRepository::clearDiscoverFilters,
-                    onRetry = {
-                        NetworkStatusRepository.requestRefresh(force = true)
-                        if (addonsUiState.addons.firstEnabledManifestError() != null) {
-                            AddonRepository.refreshAll()
-                        } else {
-                            SearchRepository.refreshDiscover(
-                                addons = addonsUiState.addons,
-                                forceRefresh = true,
-                            )
-                        }
-                    },
-                    watchedKeys = watchedUiState.watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    onPosterClick = onPosterClick,
-                    onPosterLongClick = onPosterLongClick,
-                )
-            } else {
-                val normalizedQuery = query.trim()
-                val isWaitingForSearch = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
-                when {
-                    isWaitingForSearch -> {
-                        items(2) {
-                            HomeSkeletonRow(
-                                horizontalPadding = homeSectionPadding,
-                            )
-                        }
-                    }
-
-                    (uiState.isLoading || addonManifestsLoading) && uiState.sections.isEmpty() -> {
-                        items(2) {
-                            HomeSkeletonRow(
-                                horizontalPadding = homeSectionPadding,
-                            )
-                        }
-                    }
-
-                    uiState.sections.isEmpty() -> {
-                        item {
-                            SearchEmptyStateCard(
-                                reason = uiState.emptyStateReason,
-                                errorMessage = uiState.errorMessage,
-                                networkCondition = networkStatusUiState.condition,
-                                onRetry = {
-                                    if (normalizedQuery.isNotBlank()) {
-                                        NetworkStatusRepository.requestRefresh(force = true)
-                                        if (addonsUiState.addons.firstEnabledManifestError() != null) {
-                                            AddonRepository.refreshAll()
-                                        } else {
-                                            SearchRepository.search(
-                                                query = normalizedQuery,
-                                                addons = addonsUiState.addons,
-                                                forceRefresh = true,
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(6.dp))
+                        androidx.compose.foundation.layout.Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                            if (isDesktop) {
+                                DesktopSearchField(
+                                    query = query,
+                                    onQueryChange = { query = it },
+                                    onDown = { focusManager.moveFocus(FocusDirection.Down) },
+                                    modifier = Modifier.focusRequester(focusRequester),
+                                )
+                            } else NuvioInputField(
+                                value = query,
+                                onValueChange = {
+                                    focusRequester.captureFocus()
+                                    query = it
+                                },
+                                placeholder = stringResource(Res.string.compose_search_placeholder),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+                                shape = RoundedCornerShape(NuvioTokens.Radius.xl),
+                                modifier = Modifier
+                                    .focusRequester(focusRequester)
+                                    .controllerFocusable(
+                                        id = "search_input_field",
+                                        zone = ControllerFocusZone.Content,
+                                        groupKey = "search_header",
+                                        isTextInput = true,
+                                        selectLabel = "Search",
+                                        onSelect = { focusRequester.requestFocus() },
+                                    )
+                                    .onFocusChanged {
+                                        isSearchFocused = it.isFocused
+                                        if (query.isNotBlank()) focusRequester.captureFocus()
+                                    },
+                                trailingContent = if (query.isNotBlank()) {
+                                    {
+                                        IconButton(onClick = { query = "" }) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Close,
+                                                contentDescription = stringResource(Res.string.compose_search_clear),
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
                                     }
+                                } else {
+                                    null
                                 },
-                                modifier = Modifier.padding(horizontal = homeSectionPadding),
                             )
+                        }
+                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
+                    }
+                }
+            }
+
+            if (query.isBlank()) {
+                if ((isDesktop || isSearchFocused) && recentSearches.isNotEmpty()) {
+                    if (!isDesktop) focusRequester.captureFocus()
+                    item(key = "recent_searches") {
+                        SearchRecentSection(
+                            recentSearches = recentSearches,
+                            onSearchPress = { recentQuery -> query = recentQuery },
+                            onRemoveSearch = SearchHistoryRepository::removeSearch,
+                        )
+                    }
+                }
+                    if (isDesktop && trending.isNotEmpty()) {
+                        item(key = "search_trending") {
+                            NuvioShelfSection(
+                                title = stringResource(Res.string.home_hero_trending),
+                                entries = trending,
+                                key = { it.stableKey() },
+                                headerHorizontalPadding = homeSectionPadding,
+                                rowContentPadding = PaddingValues(horizontal = homeSectionPadding),
+                            ) { item ->
+                                HomePosterCard(
+                                    item = item,
+                                    onClick = onPosterClick?.let { { it(item) } },
+                                    onLongClick = onPosterLongClick?.let { { it(item) } },
+                                )
+                            }
                         }
                     }
-
-                    else -> {
-                        items(
-                            items = uiState.sections.withDuplicateSafeLazyKeys { section -> section.key },
-                            key = { section -> section.lazyKey },
-                        ) { keyedSection ->
-                            val section = keyedSection.value
-                            HomeCatalogRowSection(
-                                section = section,
-                                modifier = Modifier.padding(bottom = 12.dp),
-                                watchedKeys = watchedUiState.watchedKeys,
-                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                                onPosterClick = onPosterClick,
-                                onPosterLongClick = onPosterLongClick,
-                            )
-                        }
-                        if (uiState.isLoading) {
-                            item(key = "search_loading_more") {
+                    discoverContent(
+                        state = discoverUiState,
+                        isSourceLoading = addonManifestsLoading,
+                        columns = discoverColumns,
+                        networkCondition = networkStatusUiState.condition,
+                        onTypeSelected = SearchRepository::selectDiscoverType,
+                        onCatalogSelected = SearchRepository::selectDiscoverCatalog,
+                        onGenreSelected = SearchRepository::selectDiscoverGenre,
+                        onFiltersChange = SearchRepository::updateDiscoverFilters,
+                        onClearFilters = SearchRepository::clearDiscoverFilters,
+                        onRetry = {
+                            NetworkStatusRepository.requestRefresh(force = true)
+                            if (addonsUiState.addons.firstEnabledManifestError() != null) {
+                                AddonRepository.refreshAll()
+                            } else {
+                                SearchRepository.refreshDiscover(
+                                    addons = addonsUiState.addons,
+                                    forceRefresh = true,
+                                )
+                            }
+                        },
+                        watchedKeys = watchedUiState.watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        onPosterClick = onPosterClick,
+                        onPosterLongClick = onPosterLongClick,
+                    )
+                } else {
+                    val normalizedQuery = query.trim()
+                    val isWaitingForSearch = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
+                    when {
+                        isWaitingForSearch -> {
+                            items(2) {
                                 HomeSkeletonRow(
                                     horizontalPadding = homeSectionPadding,
                                 )
+                            }
+                        }
+
+                        (uiState.isLoading || addonManifestsLoading) && uiState.sections.isEmpty() -> {
+                            items(2) {
+                                HomeSkeletonRow(
+                                    horizontalPadding = homeSectionPadding,
+                                )
+                            }
+                        }
+
+                        uiState.sections.isEmpty() -> {
+                            item {
+                                SearchEmptyStateCard(
+                                    reason = uiState.emptyStateReason,
+                                    errorMessage = uiState.errorMessage,
+                                    networkCondition = networkStatusUiState.condition,
+                                    onRetry = {
+                                        if (normalizedQuery.isNotBlank()) {
+                                            NetworkStatusRepository.requestRefresh(force = true)
+                                            if (addonsUiState.addons.firstEnabledManifestError() != null) {
+                                                AddonRepository.refreshAll()
+                                            } else {
+                                                SearchRepository.search(
+                                                    query = normalizedQuery,
+                                                    addons = addonsUiState.addons,
+                                                    forceRefresh = true,
+                                                )
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.padding(horizontal = homeSectionPadding),
+                                )
+                            }
+                        }
+
+                        else -> {
+                            items(
+                                items = uiState.sections.withDuplicateSafeLazyKeys { section -> section.key },
+                                key = { section -> section.lazyKey },
+                            ) { keyedSection ->
+                                val section = keyedSection.value
+                                HomeCatalogRowSection(
+                                    section = section,
+                                    modifier = Modifier.padding(bottom = 12.dp),
+                                    watchedKeys = watchedUiState.watchedKeys,
+                                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                    onPosterClick = onPosterClick,
+                                    onPosterLongClick = onPosterLongClick,
+                                )
+                            }
+                            if (uiState.isLoading) {
+                                item(key = "search_loading_more") {
+                                    HomeSkeletonRow(
+                                        horizontalPadding = homeSectionPadding,
+                                    )
+                                }
                             }
                         }
                     }
@@ -434,6 +518,51 @@ fun SearchScreen(
             }
         }
     }
+}
+
+@Composable
+private fun DesktopSearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onDown: () -> Boolean,
+    modifier: Modifier = Modifier,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val placeholder = stringResource(Res.string.compose_search_placeholder)
+    BasicTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = Color.White, textDirection = TextDirection.Content),
+        cursorBrush = SolidColor(Color.White),
+        modifier = modifier.widthIn(max = 740.dp).fillMaxWidth()
+            .onFocusChanged { focused = it.isFocused }
+            .onPreviewKeyEvent { event ->
+                event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && onDown()
+            }
+            .semantics { contentDescription = placeholder },
+        decorationBox = { input ->
+            Row(
+                Modifier.height(52.dp).clip(CircleShape)
+                    .background(Color.White.copy(alpha = if (focused) 0.16f else 0.08f))
+                    .border(1.dp, if (focused) Color.White else Color.Transparent, CircleShape)
+                    .padding(start = 18.dp, end = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Rounded.Search, null, tint = Color.White)
+                Box(Modifier.weight(1f)) {
+                    if (query.isEmpty()) Text(placeholder, color = Color.White)
+                    input()
+                }
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }, modifier = Modifier.nuvioFocusBorder(CircleShape)) {
+                        Icon(Icons.Rounded.Close, stringResource(Res.string.compose_search_clear), tint = Color.White)
+                    }
+                }
+            }
+        },
+    )
 }
 
 @Composable
@@ -494,6 +623,7 @@ private fun SearchEmptyStateCard(
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SearchRecentSection(
     recentSearches: List<String>,
@@ -513,12 +643,39 @@ private fun SearchRecentSection(
             color = MaterialTheme.colorScheme.onBackground,
         )
         Spacer(modifier = Modifier.height(4.dp))
-        recentSearches.forEach { recentQuery ->
-            SearchRecentRow(
-                query = recentQuery,
-                onSearchPress = { onSearchPress(recentQuery) },
-                onRemovePress = { onRemoveSearch(recentQuery) },
-            )
+        if (isDesktop) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                recentSearches.forEach { recentQuery ->
+                    Row(
+                        Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.10f)),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            recentQuery,
+                            modifier = Modifier.nuvioFocusBorder(CircleShape)
+                                .clickable { onSearchPress(recentQuery) }.padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+                            color = Color.White,
+                        )
+                        IconButton(
+                            onClick = { onRemoveSearch(recentQuery) },
+                            modifier = Modifier.nuvioFocusBorder(CircleShape),
+                        ) {
+                            Icon(Icons.Rounded.Close, stringResource(Res.string.compose_search_remove_recent_search), tint = Color.White)
+                        }
+                    }
+                }
+            }
+        } else {
+            recentSearches.forEach { recentQuery ->
+                SearchRecentRow(
+                    query = recentQuery,
+                    onSearchPress = { onSearchPress(recentQuery) },
+                    onRemovePress = { onRemoveSearch(recentQuery) },
+                )
+            }
         }
         Spacer(modifier = Modifier.height(6.dp))
     }
