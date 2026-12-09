@@ -1888,6 +1888,13 @@ private:
             // Start sooner: probe streams for at most 1 s and resume from a stall after 1 s of buffer.
             setMpvOptionStringLocked("demuxer-lavf-analyzeduration", "1");
             setMpvOptionStringLocked("cache-pause-wait", "1");
+            // Same start-up/buffer tuning as IINA / Celluloid: small probe, keep reading ahead, no initial cache pause.
+            setMpvOptionStringLocked("cache", "yes");
+            setMpvOptionStringLocked("cache-pause-initial", "no");
+            setMpvOptionStringLocked("demuxer-readahead-secs", "30");
+            setMpvOptionStringLocked("demuxer-lavf-probesize", "2097152");
+            setMpvOptionStringLocked("network-timeout", "20");
+            setMpvOptionStringLocked("hls-bitrate", "max");
             setMpvOptionStringLocked("demuxer-max-back-bytes", "50MiB");
             setMpvOptionStringLocked("demuxer-seekable-cache", "yes");
             setMpvOptionStringLocked(

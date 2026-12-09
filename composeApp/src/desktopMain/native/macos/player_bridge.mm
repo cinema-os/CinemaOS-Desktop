@@ -1791,6 +1791,13 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     // Start sooner: probe streams for at most 1 s and resume from a stall after 1 s of buffer.
     setMpvOptionString(_mpv, "demuxer-lavf-analyzeduration", "1");
     setMpvOptionString(_mpv, "cache-pause-wait", "1");
+    // Same start-up/buffer tuning as IINA / Celluloid: small probe, keep reading ahead, no initial cache pause.
+    setMpvOptionString(_mpv, "cache", "yes");
+    setMpvOptionString(_mpv, "cache-pause-initial", "no");
+    setMpvOptionString(_mpv, "demuxer-readahead-secs", "30");
+    setMpvOptionString(_mpv, "demuxer-lavf-probesize", "2097152");
+    setMpvOptionString(_mpv, "network-timeout", "20");
+    setMpvOptionString(_mpv, "hls-bitrate", "max");
     setMpvOptionString(
         _mpv,
         "stream-lavf-o",
