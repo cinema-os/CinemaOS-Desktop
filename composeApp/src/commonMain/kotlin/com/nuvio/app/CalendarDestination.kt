@@ -12,6 +12,14 @@ internal fun CalendarDestination(
     navController: NuvioNavigator,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
+    if (isDesktop) {
+        // Desktop: the website's release calendar (TMDB, every popular show and movie).
+        com.nuvio.app.features.releasecalendar.ReleaseCalendarScreen(
+            onBack = onBack,
+            onOpenMeta = rememberOpenMeta(navController),
+        )
+        return
+    }
     CalendarScreen(
         onBack = onBack,
         onOpenSeries = { entry ->
