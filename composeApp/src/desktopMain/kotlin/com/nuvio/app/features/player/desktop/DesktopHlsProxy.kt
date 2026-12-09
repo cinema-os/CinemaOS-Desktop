@@ -158,6 +158,4 @@ internal object DesktopHlsProxy {
         out.flush()
     }
 
-    @Suppress("unused") private fun decodeQuery(v: String) = URLDecoder.decode(v, "UTF-8")
-    @Suppress("unused") private fun encodeQuery(v: String) = URLEncoder.encode(v, "UTF-8")
 }
