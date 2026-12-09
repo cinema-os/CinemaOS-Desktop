@@ -1769,10 +1769,10 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     setMpvOptionString(_mpv, "vo", "libmpv");
     setMpvOptionString(_mpv, "ao", "avfoundation,coreaudio,");
     setMpvOptionString(_mpv, "audio-channels", "auto");
-    setMpvOptionString(_mpv, "hwdec", "auto");
+    setMpvOptionString(_mpv, "hwdec", "auto-safe");
     setMpvOptionString(_mpv, "gpu-hwdec-interop", "auto");
     if (decoderPriority == 0) {
-        setMpvOptionString(_mpv, "vd-lavc-software-fallback", "no");
+        setMpvOptionString(_mpv, "vd-lavc-software-fallback", "yes"); // a failed hw decode shows green frames otherwise
     } else if (decoderPriority == 2) {
         setMpvOptionString(_mpv, "hwdec", "no");
         setMpvOptionString(_mpv, "vd-lavc-software-fallback", "yes");

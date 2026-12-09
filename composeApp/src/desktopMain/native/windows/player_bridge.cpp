@@ -1853,7 +1853,7 @@ private:
                 setMpvOptionStringLocked("d3d11-adapter", "NVIDIA");
             } else {
                 setMpvOptionStringLocked("gpu-api", "auto");
-                setMpvOptionStringLocked("hwdec", "auto");
+                setMpvOptionStringLocked("hwdec", "auto-safe");
             }
             setMpvOptionStringLocked("hwdec-codecs", "all");
 
@@ -1865,7 +1865,7 @@ private:
             }
             setMpvOptionStringLocked("target-colorspace-hint", "yes");
             if (decoderPriority == 0) {
-                setMpvOptionStringLocked("vd-lavc-software-fallback", "no");
+                setMpvOptionStringLocked("vd-lavc-software-fallback", "yes"); // a failed hw decode shows green frames otherwise
             } else if (decoderPriority == 2) {
                 setMpvOptionStringLocked("hwdec", "no");
                 setMpvOptionStringLocked("vd-lavc-software-fallback", "yes");

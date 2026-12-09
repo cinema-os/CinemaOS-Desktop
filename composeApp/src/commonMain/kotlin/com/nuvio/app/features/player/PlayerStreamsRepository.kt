@@ -25,6 +25,7 @@ import com.nuvio.app.features.streams.StreamSearchTargets
 import com.nuvio.app.features.streams.withoutPendingGroups
 import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.streams.sortedForGroupedDisplay
+import com.nuvio.app.features.streams.forContent
 import com.nuvio.app.features.streams.supportsNativeSources
 import com.nuvio.app.features.streams.toTarget
 import com.nuvio.app.features.streams.streamAddonInstanceId
@@ -298,7 +299,7 @@ object PlayerStreamsRepository {
         val playerSettings = PlayerSettingsRepository.uiState.value
         val debridSettings = DebridSettingsRepository.snapshot()
         val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest && !isSportsVideoId(videoId)) {
-            PluginRepository.getEnabledScrapersForType(type)
+            PluginRepository.getEnabledScrapersForType(type).forContent(videoId)
         } else {
             emptyList()
         }
