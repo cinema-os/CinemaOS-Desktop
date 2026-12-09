@@ -25,6 +25,8 @@ import nuvio.composeapp.generated.resources.providers_row_title
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.withFrameNanos
+import com.nuvio.app.controller.ControllerManager
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -173,6 +175,14 @@ internal fun MainTabsDestination(
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
         var isTopProfileSwitcherOpen by remember { mutableStateOf(false) }
         var browseOpen by remember(rootRouteActive, useDesktopTopBar) { mutableStateOf(false) }
+        var restoreBrowseFocus by remember { mutableStateOf(false) }
+        LaunchedEffect(restoreBrowseFocus, browseOpen) {
+            if (restoreBrowseFocus && !browseOpen) {
+                withFrameNanos { }
+                ControllerFocusEngine.focusNodeById("top_nav_browse", triggerScroll = false)
+                restoreBrowseFocus = false
+            }
+        }
         PlatformBackHandler(
             enabled = rootRouteActive && (!isDesktop || (providerPageOpen && !browseOpen && !isTopProfileSwitcherOpen)),
             onBack = if (isDesktop) backFromProviders else onBack,
@@ -241,6 +251,10 @@ internal fun MainTabsDestination(
                                     expanded = browseOpen,
                                     onOpen = { browseOpen = true },
                                     onDismiss = { browseOpen = false },
+                                    onCancel = {
+                                        restoreBrowseFocus = ControllerManager.isNavigationActive.value
+                                        browseOpen = false
+                                    },
                                     solid = solidNavigationBar,
                                     providersLabel = providersLabel,
                                     calendarLabel = calendarLabel,

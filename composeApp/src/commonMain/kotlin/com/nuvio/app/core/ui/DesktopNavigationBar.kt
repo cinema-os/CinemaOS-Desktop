@@ -34,6 +34,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -54,6 +56,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
+import com.nuvio.app.controller.ControllerFocusEngine
+import com.nuvio.app.controller.RegisterControllerHandler
 import com.nuvio.app.core.ui.jelly.JellyNavigationBar
 import com.nuvio.app.features.settings.NavBarStyle
 import dev.chrisbanes.haze.HazeState
@@ -133,6 +137,7 @@ internal fun DesktopBrowseMenu(
     expanded: Boolean,
     onOpen: () -> Unit,
     onDismiss: () -> Unit,
+    onCancel: () -> Unit,
     solid: Boolean,
     providersLabel: String,
     calendarLabel: String,
@@ -152,7 +157,7 @@ internal fun DesktopBrowseMenu(
         val colors = MaterialTheme.colorScheme
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = onDismiss,
+            onDismissRequest = onCancel,
             offset = DpOffset(0.dp, 10.dp),
             properties = PopupProperties(focusable = true, dismissOnBackPress = true),
             modifier = Modifier.widthIn(min = 220.dp)
@@ -164,19 +169,35 @@ internal fun DesktopBrowseMenu(
             shadowElevation = 18.dp,
         ) {
             val focusManager = LocalFocusManager.current
+            if (expanded) {
+                DisposableEffect(focusManager) {
+                    val previous = ControllerFocusEngine.deferNavigationToCompose
+                    ControllerFocusEngine.deferNavigationToCompose = true
+                    ComposePopupFocus.push(focusManager)
+                    onDispose {
+                        ComposePopupFocus.pop(focusManager)
+                        ControllerFocusEngine.deferNavigationToCompose = previous
+                    }
+                }
+                PlatformBackHandler(enabled = true, onBack = onCancel)
+                RegisterControllerHandler(key = "browse_menu", onBack = { onCancel(); true })
+            }
             Column(Modifier
                 .onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (event.key) {
                         Key.DirectionDown -> { focusManager.moveFocus(FocusDirection.Next); true }
                         Key.DirectionUp -> { focusManager.moveFocus(FocusDirection.Previous); true }
-                        Key.Escape -> { onDismiss(); true }
+                        Key.Escape -> { onCancel(); true }
                         else -> false
                     }
                 }
             ) {
                 LaunchedEffect(expanded) {
-                    if (expanded) firstItem.requestFocus()
+                    if (expanded) {
+                        withFrameNanos { }
+                        firstItem.requestFocus()
+                    }
                 }
                 BrowseMenuItem(Icons.Rounded.Apps, providersLabel, Modifier.focusRequester(firstItem)) {
                     onDismiss()
@@ -214,8 +235,7 @@ private fun BrowseMenuItem(
         interactionSource = interaction,
         modifier = modifier.padding(horizontal = 6.dp)
             .clip(DesktopNavPillShape)
-            .background(Color.White.copy(alpha = if (focused || hovered) 0.14f else 0f))
-            .border(1.dp, if (focused) Color.White else Color.Transparent, DesktopNavPillShape),
+            .background(Color.White.copy(alpha = if (focused || hovered) 0.14f else 0f)),
         colors = MenuDefaults.itemColors(textColor = Color.White),
     )
 }
