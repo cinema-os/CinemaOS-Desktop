@@ -208,6 +208,17 @@ internal fun LazyListScope.layoutSettingsContent(
                             isTablet = isTablet,
                             onClick = { showNavBarStyleSheet = true },
                         )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        // Quick switch for the "Expanded" style: menu labels always shown, never collapsing.
+                        SettingsSwitchRow(
+                            title = "Keep navigation bar expanded",
+                            description = "Always show the menu labels instead of collapsing them over the home carousel or while scrolling.",
+                            checked = selectedNavBarStyle == NavBarStyle.EXPANDED,
+                            isTablet = isTablet,
+                            onCheckedChange = { on ->
+                                ThemeSettingsRepository.setNavBarStyle(if (on) NavBarStyle.EXPANDED else NavBarStyle.ADAPTIVE)
+                            },
+                        )
                     } else if (navBarStyleAvailable) {
                         if (liquidGlassNativeTabBarSupported) SettingsGroupDivider(isTablet = isTablet)
                         SettingsNavigationRow(
