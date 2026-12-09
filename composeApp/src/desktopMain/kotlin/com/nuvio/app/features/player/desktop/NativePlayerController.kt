@@ -411,7 +411,10 @@ internal class NativePlayerController(
                 val stripped = pending.sourceUrl.replaceFirst(Regex("^file:/{1,3}", RegexOption.IGNORE_CASE), "")
                 runCatching { java.net.URLDecoder.decode(stripped, "UTF-8") }.getOrDefault(stripped)
             }
-        } else if (DesktopHlsProxy.looksLikeHls(pending.sourceUrl)) {
+        } else if (
+            DesktopHlsProxy.looksLikeHls(pending.sourceUrl) &&
+            DesktopHlsProxy.needsProxy(pending.sourceUrl, pending.headerLines.toHeaderMap())
+        ) {
             // Anime CDNs hide TS segments behind fake image headers; the local proxy strips them.
             DesktopHlsProxy.wrap(pending.sourceUrl, pending.headerLines.toHeaderMap())
         } else {

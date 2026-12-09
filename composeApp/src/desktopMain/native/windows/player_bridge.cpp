@@ -1883,6 +1883,9 @@ private:
                 setMpvOptionStringLocked("cscale", "spline36");
             }
             setMpvOptionStringLocked("demuxer-max-bytes", "150MiB");
+            // Start sooner: probe streams for at most 1 s and resume from a stall after 1 s of buffer.
+            setMpvOptionStringLocked("demuxer-lavf-analyzeduration", "1");
+            setMpvOptionStringLocked("cache-pause-wait", "1");
             setMpvOptionStringLocked("demuxer-max-back-bytes", "50MiB");
             setMpvOptionStringLocked("demuxer-seekable-cache", "yes");
             setMpvOptionStringLocked(

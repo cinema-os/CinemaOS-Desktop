@@ -84,6 +84,15 @@ object ProvidersRepository {
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
     private var logoCache: Map<Int, String>? = null
+    /** Every other service TMDB lists for the region (the website's full providers page). */
+    private var regionProviders: List<StreamingProvider> = emptyList()
+
+    /** Curated services first, then every other TMDB service in the region. */
+    suspend fun allProviders(): List<StreamingProvider> {
+        val curated = providersWithLogos()
+        val known = curated.mapTo(HashSet()) { it.id }
+        return curated + regionProviders.filter { it.id !in known }
+    }
 
     /** The provider list with TMDB logos filled in (cached for the session). */
     suspend fun providersWithLogos(): List<StreamingProvider> {
@@ -114,6 +123,12 @@ object ProvidersRepository {
                 (movie.await()?.results.orEmpty() + tv.await()?.results.orEmpty()).forEach { entry ->
                     val path = entry.logoPath?.takeIf { it.isNotBlank() } ?: return@forEach
                     if (entry.providerId !in result) result[entry.providerId] = path
+                }
+                val seen = HashSet<Int>()
+                regionProviders = (movie.await()?.results.orEmpty() + tv.await()?.results.orEmpty()).mapNotNull { entry ->
+                    val name = entry.providerName?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    if (!seen.add(entry.providerId)) return@mapNotNull null
+                    StreamingProvider(entry.providerId, name, entry.logoPath)
                 }
                 result
             }

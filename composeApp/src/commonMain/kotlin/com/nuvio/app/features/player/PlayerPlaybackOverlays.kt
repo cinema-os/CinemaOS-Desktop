@@ -88,9 +88,10 @@ internal fun BoxScope.PlayerPlaybackOverlays(
         exit = fadeOut(),
     ) {
         OpeningOverlay(
-            artwork = backdropArtwork,
-            logo = logo,
-            title = title,
+            // Desktop: spinner on black only; the logo screen already ran while scraping.
+            artwork = if (com.nuvio.app.isDesktop) null else backdropArtwork,
+            logo = if (com.nuvio.app.isDesktop) null else logo,
+            title = if (com.nuvio.app.isDesktop) null else title,
             onBack = onBackWithProgress,
             horizontalSafePadding = horizontalSafePadding,
             modifier = Modifier.fillMaxSize(),

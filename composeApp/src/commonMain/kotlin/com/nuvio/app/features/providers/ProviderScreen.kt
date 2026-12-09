@@ -435,6 +435,8 @@ internal fun DesktopProviderScreen(
 
     var ambientHeroItem by remember { mutableStateOf<MetaPreview?>(null) }
     val brandColor = providerBrandFor(providerId).color
+    // Texts here sit on dark artwork, not a Surface, so give them a light default colour.
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val pageHeight = maxHeight
         com.nuvio.app.core.ui.HeroAmbientBackdrop(ambientHeroItem ?: heroItems.firstOrNull())
@@ -447,7 +449,12 @@ internal fun DesktopProviderScreen(
                 ),
             ),
         )
+        val listState = rememberLazyListState()
+        // The carousel is inserted above the header once titles load; the list would keep the header
+        // in view and open scrolled down. Jump back to the top when the carousel appears.
+        LaunchedEffect(providerId, heroItems.isNotEmpty()) { listState.scrollToItem(0) }
         LazyColumn(
+            state = listState,
             contentPadding = PaddingValues(top = if (heroItems.isEmpty()) topInset + 70.dp else 0.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
@@ -547,6 +554,7 @@ internal fun DesktopProviderScreen(
             }
         }
         NuvioBackButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = topInset + 14.dp))
+    }
     }
 }
 

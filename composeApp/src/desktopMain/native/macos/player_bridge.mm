@@ -1787,6 +1787,9 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     setMpvOptionString(_mpv, "hdr-compute-peak", "no");
     setMpvOptionString(_mpv, "dither-depth", "auto");
     setMpvOptionString(_mpv, "demuxer-max-bytes", "150MiB");
+    // Start sooner: probe streams for at most 1 s and resume from a stall after 1 s of buffer.
+    setMpvOptionString(_mpv, "demuxer-lavf-analyzeduration", "1");
+    setMpvOptionString(_mpv, "cache-pause-wait", "1");
     setMpvOptionString(
         _mpv,
         "stream-lavf-o",

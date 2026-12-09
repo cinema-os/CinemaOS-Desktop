@@ -74,7 +74,7 @@ internal fun ProvidersDirectory(
     var providers by remember { mutableStateOf(ProvidersRepository.cachedProvidersWithLogos()) }
     var search by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(Unit) {
-        providers = ProvidersRepository.providersWithLogos()
+        providers = ProvidersRepository.allProviders()
     }
     val query = search.trim()
     val filtered = remember(providers, query) {
@@ -83,6 +83,8 @@ internal fun ProvidersDirectory(
 
     val cubesState = com.nuvio.app.core.ui.rememberCubesState()
     val branded = remember(providers) { providers.filter { hasProviderBrand(it.id) } }
+    // Texts here sit on dark artwork, not a Surface, so give them a light default colour.
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) {
     BoxWithConstraints(modifier.fillMaxSize().cubesPointer(cubesState)) {
         com.nuvio.app.core.ui.CubesBackground(cubesState)
         // Square icon tiles are ~132dp wide; a branded card spans two of them.
@@ -95,14 +97,13 @@ internal fun ProvidersDirectory(
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text(
-                        "Every service. One place.",
-                        style = MaterialTheme.typography.displayMedium,
-                        fontWeight = FontWeight.Black,
-                    )
+                    Column {
+                        Text("Every service.", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Black, color = Color.White)
+                        Text("One place.", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Black, color = Color.White.copy(alpha = 0.4f))
+                    }
                     Text(
                         "Browse what’s popular on ${providers.size} streaming services.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = Color.White.copy(alpha = 0.55f),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     OutlinedTextField(
@@ -143,6 +144,7 @@ internal fun ProvidersDirectory(
             }
         }
         NuvioBackButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = topInset + 14.dp))
+    }
     }
 }
 

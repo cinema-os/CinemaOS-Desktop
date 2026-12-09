@@ -58,6 +58,34 @@ internal object DesktopHlsProxy {
             (lower.contains(".m3u8") || lower.contains("/playlist") || lower.contains("master.txt"))
     }
 
+    /**
+     * True only when the stream's first segment is disguised as an image. Normal HLS goes straight
+     * to mpv (the proxy buffers whole segments, which slows start-up). Costs two small requests.
+     */
+    fun needsProxy(url: String, headers: Map<String, String>): Boolean = runCatching {
+        var playlistUrl = url
+        var text = String(fetch(playlistUrl, headers)?.takeIf { it.first in 200..299 }?.second ?: return false)
+        if (text.contains("#EXT-X-STREAM-INF")) {
+            val variant = text.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return false
+            playlistUrl = URI(playlistUrl).resolve(variant).toString()
+            text = String(fetch(playlistUrl, headers)?.takeIf { it.first in 200..299 }?.second ?: return false)
+        }
+        if (text.lines().any { it.startsWith("#EXT-X-KEY") && !it.contains("METHOD=NONE") } || text.contains("#EXT-X-MAP")) {
+            return false
+        }
+        val segment = text.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return false
+        val head = fetch(URI(playlistUrl).resolve(segment).toString(), headers + ("Range" to "bytes=0-15"))?.second ?: return false
+        isImageHeader(head).also { log.i { "HLS first segment disguised=$it" } }
+    }.getOrDefault(false)
+
+    private fun isImageHeader(b: ByteArray): Boolean =
+        b.size >= 4 && (
+            (b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte() && b[2] == 'N'.code.toByte()) ||
+                (b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte()) ||
+                (b[0] == 'G'.code.toByte() && b[1] == 'I'.code.toByte() && b[2] == 'F'.code.toByte()) ||
+                (b[0] == 'B'.code.toByte() && b[1] == 'M'.code.toByte())
+            )
+
     /** Returns a loopback URL that serves [url] through the proxy with [headers]. */
     fun wrap(url: String, headers: Map<String, String>): String {
         val id = counter.incrementAndGet().toString(36)
@@ -140,7 +168,7 @@ internal object DesktopHlsProxy {
         else "http://127.0.0.1:${port()}/$kind/$session/${enc(url)}" + if (kind == "m") ".m3u8" else ".ts"
 
     private fun stripFakeHeader(bytes: ByteArray): ByteArray {
-        if (bytes.size < 564 || bytes[0] == 0x47.toByte()) return bytes
+        if (bytes.size < 564 || !isImageHeader(bytes)) return bytes
         val limit = minOf(bytes.size - 377, 64 * 1024)
         for (i in 0 until limit) {
             if (bytes[i] == 0x47.toByte() && bytes[i + 188] == 0x47.toByte() && bytes[i + 376] == 0x47.toByte()) {
