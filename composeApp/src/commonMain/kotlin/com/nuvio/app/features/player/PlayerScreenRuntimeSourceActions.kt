@@ -763,6 +763,7 @@ internal fun PlayerScreenRuntime.saveDirectStreamForReuse(
         addonName = stream.addonName,
         addonId = stream.addonId,
         requestHeaders = sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request),
+        subtitles = stream.externalSubtitles,
         responseHeaders = sanitizePlaybackResponseHeaders(stream.behaviorHints.proxyHeaders?.response),
         filename = stream.behaviorHints.filename,
         videoHash = stream.behaviorHints.videoHash,

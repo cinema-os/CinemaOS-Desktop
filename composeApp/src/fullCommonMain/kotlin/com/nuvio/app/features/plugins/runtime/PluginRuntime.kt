@@ -212,11 +212,19 @@ internal object PluginRuntime {
                     ?.toMap()
                     ?.takeIf { it.isNotEmpty() }
 
-                val subtitles = (item["subtitles"] as? JsonArray)?.mapNotNull { subElement ->
+                // Scrapers send {url, language, name} or (anime) {url|file, lang, label}, in subtitles or tracks.
+                fun JsonObject.text(vararg keys: String) = keys.firstNotNullOfOrNull { key ->
+                    (this[key] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
+                }
+                val subtitleArray = listOf("subtitles", "tracks", "captions")
+                    .flatMap { key -> (item[key] as? JsonArray).orEmpty() }
+                val subtitles = JsonArray(subtitleArray).mapNotNull { subElement ->
                     val subObj = subElement as? JsonObject ?: return@mapNotNull null
-                    val subUrl = subObj["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-                    val subLang = subObj["language"]?.jsonPrimitive?.contentOrNull ?: "Unknown"
-                    val subName = subObj["name"]?.jsonPrimitive?.contentOrNull
+                    val kind = subObj.text("kind")?.lowercase()
+                    if (kind != null && kind !in setOf("captions", "subtitles", "subtitle")) return@mapNotNull null
+                    val subUrl = subObj.text("url", "file", "src") ?: return@mapNotNull null
+                    val subName = subObj.text("name", "label")
+                    val subLang = subObj.text("language", "lang", "srclang") ?: subName ?: "Unknown"
                     val subHeaders = (subObj["headers"] as? JsonObject)
                         ?.mapNotNull { (key, value) ->
                             value.jsonPrimitive.contentOrNull?.let { key to it }
@@ -229,7 +237,7 @@ internal object PluginRuntime {
                         name = subName,
                         headers = subHeaders
                     )
-                }?.takeIf { it.isNotEmpty() }
+                }.distinctBy { it.url }.takeIf { it.isNotEmpty() }
 
                 PluginRuntimeResult(
                     title = item.stringOrNull("title") ?: item.stringOrNull("name") ?: runBlocking { getString(Res.string.generic_unknown) },

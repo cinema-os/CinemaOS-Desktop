@@ -24,6 +24,8 @@ data class CachedStreamLink(
     val addonLogo: String? = null,
     val streamDescription: String? = null,
     val clearKeys: String? = null,
+    /** Subtitles the source supplied (anime scrapers), so a replayed link keeps them. */
+    val subtitles: List<StreamSubtitle> = emptyList(),
     /** A built-in Usenet release's NZB, kept without its indexer's API key; [url] is then blank. */
     val nzbUrl: String? = null,
     /** The kept release's name, which its binge group and outcome are found by. */
@@ -74,6 +76,7 @@ object StreamLinkCacheRepository {
         addonLogo: String? = null,
         streamDescription: String? = null,
         clearKeys: String? = null,
+        subtitles: List<StreamSubtitle> = emptyList(),
         nzbUrl: String? = null,
         releaseTitle: String? = null,
         publishedAt: Long? = null,
@@ -98,6 +101,7 @@ object StreamLinkCacheRepository {
             streamType = streamType,
             contentLanguage = contentLanguage,
             addonLogo = addonLogo,
+            subtitles = subtitles,
             streamDescription = streamDescription,
             clearKeys = clearKeys,
             nzbUrl = nzbUrl,
