@@ -2680,7 +2680,8 @@ const renderOpeningOverlay = suppress => {
 
   openingTitle.textContent = titleText;
   openingTitle.hidden = Boolean(logoUrl || !titleText);
-  openingSpinner.hidden = Boolean(logoUrl || titleText);
+  // No spinner between the scraping screen and the logo: an empty dark frame reads as one smooth step.
+  openingSpinner.hidden = true;
   openingLoadingIndicator.setActive(showOpening && !openingSpinner.hidden);
 
   openingMessage.textContent = messageText;
