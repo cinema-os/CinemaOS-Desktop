@@ -17,7 +17,7 @@ class MovyScraper(private val http: CinemaHttp) : CinemaScraper {
     override val id = "cinemaos-movy"
     override val name = "CinemaOS · Movy"
     override val description = "Movy (movy.sx) HLS / MP4 streams"
-    override val budgetMs = 19_000L
+    override val budgetMs = 30_000L
 
     private data class Src(val url: String, val quality: String, val type: String, val shard: String)
     private data class ShardResult(val shard: String, val data: JSONObject)
@@ -46,11 +46,11 @@ class MovyScraper(private val http: CinemaHttp) : CinemaScraper {
         val shardHeaders = mapOf("User-Agent" to UA, "Accept" to "application/json, text/plain, */*") + SITE_HEADERS
         val results = parallelUntil<String, ShardResult>(
             items = SHARDS,
-            timeoutMs = 8_000,
+            timeoutMs = 12_000,
             enough = { got -> got.count { sourceCount(it.data) > 0 } >= 2 }
         ) { shard ->
             val t0 = System.currentTimeMillis()
-            val res = http.fetch("$API/$shard/sources?$params", shardHeaders, timeoutMs = 8_000)
+            val res = http.fetch("$API/$shard/sources?$params", shardHeaders, timeoutMs = 12_000)
             if (res == null) { Log.d(TAG, "shard $shard: no response (${System.currentTimeMillis() - t0} ms)"); return@parallelUntil null }
             if (!res.ok) { Log.d(TAG, "shard $shard: HTTP ${res.code} ${res.text.take(80)}"); return@parallelUntil null }
             val plain = runCatching { decrypt(res.text, seed, tmdbNum.toInt()) }
@@ -130,7 +130,7 @@ class MovyScraper(private val http: CinemaHttp) : CinemaScraper {
     private suspend fun getSeed(tmdbId: Long): String? {
         val headers = mapOf("User-Agent" to UA) + SITE_HEADERS
         repeat(2) {
-            val res = http.fetch("$API/seed?mediaId=$tmdbId", headers, timeoutMs = 5_000, maxBytes = 64 * 1024)
+            val res = http.fetch("$API/seed?mediaId=$tmdbId", headers, timeoutMs = 12_000, maxBytes = 64 * 1024)
             Log.d(TAG, "seed fetch: ${res?.code} ${res?.text?.take(60)}")
             if (res == null) return null
             if (res.code == 429 && it == 0) { kotlinx.coroutines.delay(1_200); return@repeat }

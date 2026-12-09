@@ -293,12 +293,14 @@ private fun CoroutineScope.launchStreamSearchTasks(
         // reported as soon as it arrives so the best source can start while the rest still loads.
         launch {
             val nativeId = tmdbId.await() ?: contentId
+            if (!nativeId.all(Char::isDigit)) log.w { "No TMDB id for $contentId; built-in sources need one" }
             val anime = if (nativeId.all(Char::isDigit)) {
                 async { runCatchingUnlessCancelled { NativeCinemaSources.isAnimeTmdb(nativeId) }.getOrDefault(false) }
             } else {
                 null
             }
-            for (target in targets.nativeProviders) {
+            // Desktop: every built-in source runs at the same time, so one slow site (Movy) cannot hold up the rest.
+            for (target in targets.nativeProviders) launch {
                 val results = runCatchingUnlessCancelled {
                     withTimeoutOrNull(target.provider.budgetMs) {
                         NativeCinemaSources.fetch(
@@ -313,6 +315,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
                     log.w(error) { "Native source failed: ${target.addonName}" }
                     null
                 }.orEmpty()
+                log.i { "Native source ${target.addonName}: ${results.size} links" }
                 // Anime titles belong to the anime plugins.
                 val dropped = results.isNotEmpty() && anime?.await() == true
                 onCompletion(

@@ -28,6 +28,7 @@ interface CinemaScraper {
 
 /** Scraper debug logging is disabled; kept as a no-op so the ported scrapers stay identical to the TV app. */
 internal object Log {
-    @Suppress("UNUSED_PARAMETER")
-    fun d(tag: String, msg: String) = Unit
+    /** Desktop: scraper steps go to the app log (stdout) so failing sources can be diagnosed. */
+    private val logger = co.touchlab.kermit.Logger.withTag("Scraper")
+    fun d(tag: String, msg: String) = logger.i { "[$tag] $msg" }
 }
