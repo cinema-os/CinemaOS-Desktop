@@ -250,14 +250,14 @@ object ProvidersRepository {
     private fun String?.tmdbImage(size: String): String? =
         this?.takeIf { it.isNotBlank() }?.let { "$TMDB_IMAGE_BASE/$size$it" }
 
-    private val logoCache = mutableMapOf<String, String?>()
+    private val titleLogoCache = mutableMapOf<String, String?>()
 
     /** English (or language-free) TMDB title logo for a "tmdb:<id>" item, cached. */
     suspend fun titleLogo(id: String, isTv: Boolean): String? {
         val tmdbId = id.substringAfter("tmdb:").takeWhile(Char::isDigit).ifEmpty { return null }
         val key = "${if (isTv) "tv" else "movie"}/$tmdbId"
-        logoCache[key]?.let { return it }
-        if (logoCache.containsKey(key)) return null
+        titleLogoCache[key]?.let { return it }
+        if (titleLogoCache.containsKey(key)) return null
         val path = runCatching {
             val text = fetchTmdbText(
                 "$key/images",
@@ -270,6 +270,6 @@ object ProvidersRepository {
                 ?.sortedByDescending { (it["iso_639_1"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "en" }
                 ?.firstNotNullOfOrNull { (it["file_path"] as? kotlinx.serialization.json.JsonPrimitive)?.content }
         }.getOrNull()
-        return path?.let { "https://image.tmdb.org/t/p/w500$it" }.also { logoCache[key] = it }
+        return path?.let { "https://image.tmdb.org/t/p/w500$it" }.also { titleLogoCache[key] = it }
     }
 }
