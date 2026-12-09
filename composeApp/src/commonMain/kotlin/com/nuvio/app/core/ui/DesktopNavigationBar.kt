@@ -1,5 +1,16 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -10,6 +21,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,6 +73,7 @@ internal fun DesktopNavigationBar(
     profileSwitcherOpen: Boolean = false,
     windowWidth: Dp? = null,
     glowEnabled: Boolean = true,
+    solid: Boolean = false,
     focusIds: List<String> = emptyList(),
 ) {
     if (items.isEmpty()) return
@@ -110,7 +123,7 @@ internal fun DesktopNavigationBar(
                 })
             },
         ) {
-            Box(modifier = Modifier.matchParentSize().desktopNavigationGlass(hazeState))
+            Box(modifier = Modifier.matchParentSize().desktopNavigationGlass(hazeState, solid))
         }
     }
 }
@@ -120,7 +133,7 @@ internal fun DesktopBrowseMenu(
     expanded: Boolean,
     onOpen: () -> Unit,
     onDismiss: () -> Unit,
-    hazeState: HazeState,
+    solid: Boolean,
     providersLabel: String,
     calendarLabel: String,
     onProvidersClick: () -> Unit,
@@ -132,47 +145,86 @@ internal fun DesktopBrowseMenu(
         if (hovered) onOpen()
     }
     Box(Modifier.fillMaxWidth().height(28.dp).hoverable(hoverSource)) {
-        val menuShape = RoundedCornerShape(18.dp)
+        val menuShape = RoundedCornerShape(24.dp)
+        val firstItem = remember { FocusRequester() }
+        val colors = MaterialTheme.colorScheme
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = onDismiss,
             offset = DpOffset(0.dp, 10.dp),
             properties = PopupProperties(focusable = true, dismissOnBackPress = true),
-            // A popup can't blur what's behind it, so it uses a near-opaque dark glass instead.
-            modifier = Modifier
-                .widthIn(min = 220.dp)
-                .border(1.dp, Color.White.copy(alpha = 0.12f), menuShape)
+            modifier = Modifier.widthIn(min = 220.dp)
+                .desktopNavigationBorder(colors.onSurface, menuShape)
                 .padding(vertical = 2.dp),
             shape = menuShape,
-            containerColor = Color(0xF2141416),
+            containerColor = if (solid) DesktopNavSolidColor else colors.surface.copy(alpha = 0.94f),
             tonalElevation = 0.dp,
             shadowElevation = 18.dp,
         ) {
-            BrowseMenuItem(Icons.Rounded.Apps, providersLabel) { onDismiss(); onProvidersClick() }
-            BrowseMenuItem(Icons.Rounded.CalendarMonth, calendarLabel) { onDismiss(); onCalendarClick() }
+            val focusManager = LocalFocusManager.current
+            Column(Modifier
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        Key.DirectionDown -> { focusManager.moveFocus(FocusDirection.Next); true }
+                        Key.DirectionUp -> { focusManager.moveFocus(FocusDirection.Previous); true }
+                        Key.Escape -> { onDismiss(); true }
+                        else -> false
+                    }
+                }
+            ) {
+                LaunchedEffect(expanded) {
+                    if (expanded) firstItem.requestFocus()
+                }
+                BrowseMenuItem(Icons.Rounded.Apps, providersLabel, Modifier.focusRequester(firstItem)) {
+                    onDismiss()
+                    onProvidersClick()
+                }
+                BrowseMenuItem(Icons.Rounded.CalendarMonth, calendarLabel) {
+                    onDismiss()
+                    onCalendarClick()
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun BrowseMenuItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+private fun BrowseMenuItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val focused by interaction.collectIsFocusedAsState()
     DropdownMenuItem(
         text = { Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
         leadingIcon = { Icon(icon, null, Modifier.size(20.dp), tint = Color.White.copy(alpha = 0.8f)) },
         onClick = onClick,
-        modifier = Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(12.dp)),
+        interactionSource = interaction,
+        modifier = modifier.padding(horizontal = 6.dp)
+            .clip(DesktopNavPillShape)
+            .background(Color.White.copy(alpha = if (focused || hovered) 0.14f else 0f))
+            .border(1.dp, if (focused) Color.White else Color.Transparent, DesktopNavPillShape),
         colors = MenuDefaults.itemColors(textColor = Color.White),
     )
 }
 
+private val DesktopNavSolidColor = Color(0xFF141416)
+
+private fun Modifier.desktopNavigationBorder(color: Color, shape: Shape): Modifier =
+    border(1.dp, Brush.verticalGradient(listOf(color.copy(alpha = 0.38f), color.copy(alpha = 0.08f))), shape)
+
 @Composable
-private fun Modifier.desktopNavigationGlass(hazeState: HazeState?): Modifier {
+private fun Modifier.desktopNavigationGlass(hazeState: HazeState?, solid: Boolean): Modifier {
     val colors = MaterialTheme.colorScheme
     val surface = colors.surface
     return shadow(14.dp, DesktopNavPillShape, clip = false, ambientColor = colors.scrim, spotColor = colors.scrim)
         .clip(DesktopNavPillShape)
         .then(
-            if (hazeState != null) {
+            if (!solid && hazeState != null) {
                 Modifier.hazeEffect(state = hazeState) {
                     blurEnabled = true
                     blurRadius = 32.dp
@@ -184,12 +236,8 @@ private fun Modifier.desktopNavigationGlass(hazeState: HazeState?): Modifier {
                 Modifier
             },
         )
-        .background(surface.copy(alpha = if (hazeState != null) 0.12f else 0.94f))
-        .border(
-            1.dp,
-            Brush.verticalGradient(listOf(colors.onSurface.copy(alpha = 0.38f), colors.onSurface.copy(alpha = 0.08f))),
-            DesktopNavPillShape,
-        )
+        .background(if (solid) DesktopNavSolidColor else surface.copy(alpha = if (hazeState != null) 0.12f else 0.94f))
+        .desktopNavigationBorder(colors.onSurface, DesktopNavPillShape)
 }
 
 internal fun desktopNavigationLabelFraction(

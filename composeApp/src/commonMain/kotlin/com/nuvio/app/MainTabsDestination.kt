@@ -165,6 +165,7 @@ internal fun MainTabsDestination(
         } else {
             0.dp
         }
+        val solidNavigationBar by ThemeSettingsRepository.solidNavigationBar.collectAsStateWithLifecycle()
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
         var isTopProfileSwitcherOpen by remember { mutableStateOf(false) }
         var browseOpen by remember(rootRouteActive, useDesktopTopBar) { mutableStateOf(false) }
@@ -219,7 +220,7 @@ internal fun MainTabsDestination(
                                     expanded = browseOpen,
                                     onOpen = { browseOpen = true },
                                     onDismiss = { browseOpen = false },
-                                    hazeState = navBarHazeState,
+                                    solid = solidNavigationBar,
                                     providersLabel = providersLabel,
                                     calendarLabel = calendarLabel,
                                     onProvidersClick = { tabActions.onProvidersClick?.invoke() },
@@ -295,7 +296,7 @@ internal fun MainTabsDestination(
         ) { innerPadding ->
             Box(modifier = Modifier.fillMaxSize()) {
                 val requiresNavBarHaze = if (useDesktopTopBar) {
-                    true
+                    !solidNavigationBar
                 } else if (isTabletLayout) {
                     useFloatingTopBar
                 } else {
@@ -337,7 +338,8 @@ internal fun MainTabsDestination(
                     )
                     if (providerPageOpen) {
                         val activeProvider = provider
-                        val providerModifier = Modifier.padding(innerPadding).hazeSource(state = navBarHazeState)
+                        val providerModifier = Modifier.padding(innerPadding)
+                            .then(if (requiresNavBarHaze) Modifier.hazeSource(state = navBarHazeState) else Modifier)
                         val providerTopInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp
                         CompositionLocalProvider(LocalScreenActive provides rootRouteActive) {
                             if (activeProvider != null) {
@@ -424,7 +426,8 @@ internal fun MainTabsDestination(
                         isHeroEnabled = homeCatalogSettingsUiState.heroEnabled && !providerPageOpen,
                         profileSwitcherOpen = isTopProfileSwitcherOpen || browseOpen,
                         windowWidth = screenWidth,
-                        glowEnabled = navBarGlowEnabled,
+                        glowEnabled = navBarGlowEnabled && !solidNavigationBar,
+                        solid = solidNavigationBar,
                         focusIds = listOf("top_nav_home", "top_nav_anime", "top_nav_search", "top_nav_library", "top_nav_browse", "top_nav_settings"),
                     )
                 }

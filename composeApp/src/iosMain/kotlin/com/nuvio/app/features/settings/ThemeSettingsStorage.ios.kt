@@ -59,6 +59,9 @@ actual object ThemeSettingsStorage {
         NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(amoledEnabledKey))
     }
 
+    actual fun loadSolidNavigationBar(): Boolean? = null
+    actual fun saveSolidNavigationBar(enabled: Boolean) = Unit
+
     actual fun loadNavBarGlowEnabled(): Boolean? {
         val defaults = NSUserDefaults.standardUserDefaults
         val key = ProfileScopedKey.of(navBarGlowEnabledKey)

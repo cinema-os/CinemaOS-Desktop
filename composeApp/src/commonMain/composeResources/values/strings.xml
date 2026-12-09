@@ -740,6 +740,7 @@
     <string name="settings_appearance_nav_bar_style_sheet_title">Navigation Bar Style</string>
     <string name="settings_appearance_sidebar_style_sheet_title">Sidebar Style</string>
     <string name="settings_appearance_top_bar_style_sheet_title">Top Bar Style</string>
+    <string name="settings_solid_navigation_bar">Solid navigation bar (faster on low-end PCs)</string>
     <string name="settings_nav_bar_glow">Glass glow</string>
     <string name="settings_nav_bar_glow_description">Adds soft light around the floating bar.</string>
     <string name="settings_nav_bar_glow_on">Glow on</string>

@@ -75,6 +75,9 @@ actual object ThemeSettingsStorage {
             ?.apply()
     }
 
+    actual fun loadSolidNavigationBar(): Boolean? = null
+    actual fun saveSolidNavigationBar(enabled: Boolean) = Unit
+
     actual fun loadNavBarGlowEnabled(): Boolean? =
         preferences?.let { prefs ->
             val key = ProfileScopedKey.of(navBarGlowEnabledKey)

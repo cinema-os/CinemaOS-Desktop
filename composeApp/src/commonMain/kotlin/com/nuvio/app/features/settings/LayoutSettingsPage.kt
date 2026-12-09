@@ -43,6 +43,7 @@ import nuvio.composeapp.generated.resources.settings_appearance_sidebar_style_sh
 import nuvio.composeapp.generated.resources.settings_appearance_top_bar_style
 import nuvio.composeapp.generated.resources.settings_appearance_top_bar_style_sheet_title
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.settings_solid_navigation_bar
 import nuvio.composeapp.generated.resources.collections_header
 import nuvio.composeapp.generated.resources.compose_settings_page_continue_watching
 import nuvio.composeapp.generated.resources.compose_settings_page_homescreen
@@ -209,6 +210,7 @@ internal fun LazyListScope.layoutSettingsContent(
                             onClick = { showNavBarStyleSheet = true },
                         )
                         SettingsGroupDivider(isTablet = isTablet)
+                        val solidNavigationBar by ThemeSettingsRepository.solidNavigationBar.collectAsStateWithLifecycle()
                         // Quick switch for the "Expanded" style: menu labels always shown, never collapsing.
                         SettingsSwitchRow(
                             title = "Keep navigation bar expanded",
@@ -218,6 +220,13 @@ internal fun LazyListScope.layoutSettingsContent(
                             onCheckedChange = { on ->
                                 ThemeSettingsRepository.setNavBarStyle(if (on) NavBarStyle.EXPANDED else NavBarStyle.ADAPTIVE)
                             },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsSwitchRow(
+                            title = stringResource(Res.string.settings_solid_navigation_bar),
+                            checked = solidNavigationBar,
+                            isTablet = isTablet,
+                            onCheckedChange = ThemeSettingsRepository::setSolidNavigationBar,
                         )
                     } else if (navBarStyleAvailable) {
                         if (liquidGlassNativeTabBarSupported) SettingsGroupDivider(isTablet = isTablet)

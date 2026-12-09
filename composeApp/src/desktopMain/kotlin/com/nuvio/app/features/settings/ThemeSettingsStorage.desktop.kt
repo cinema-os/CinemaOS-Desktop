@@ -28,6 +28,7 @@ internal actual object ThemeSettingsStorage {
     private const val desktopNavigationLayoutKey = "desktop_navigation_layout"
     private const val selectedAppLanguageKey = "selected_app_language"
     private const val navBarStyleKey = "nav_bar_style"
+    private const val solidNavigationBarKey = "solid_navigation_bar"
     private const val navBarGlowEnabledKey = "nav_bar_glow_enabled"
     private const val hiddenNavigationPagesKey = "hidden_navigation_pages"
     private val profileScopedSyncKeys = listOf(
@@ -38,6 +39,7 @@ internal actual object ThemeSettingsStorage {
         desktopNavigationLayoutKey,
         navBarStyleKey,
         navBarGlowEnabledKey,
+        solidNavigationBarKey,
         hiddenNavigationPagesKey,
     )
     private val deviceLocale = Locale.getDefault()
@@ -104,6 +106,13 @@ internal actual object ThemeSettingsStorage {
         store.putString(ProfileScopedKey.of(navBarStyleKey), styleKey)
     }
 
+    actual fun loadSolidNavigationBar(): Boolean? =
+        store.getBoolean(ProfileScopedKey.of(solidNavigationBarKey))
+
+    actual fun saveSolidNavigationBar(enabled: Boolean) {
+        store.putBoolean(ProfileScopedKey.of(solidNavigationBarKey), enabled)
+    }
+
     actual fun loadNavBarGlowEnabled(): Boolean? =
         store.getBoolean(ProfileScopedKey.of(navBarGlowEnabledKey))
 
@@ -118,6 +127,7 @@ internal actual object ThemeSettingsStorage {
         loadLiquidGlassNativeTabBarEnabled()?.let { put(liquidGlassNativeTabBarEnabledKey, encodeSyncBoolean(it)) }
         loadDesktopNavigationLayout()?.let { put(desktopNavigationLayoutKey, encodeSyncString(it)) }
         loadNavBarStyle()?.let { put(navBarStyleKey, encodeSyncString(it)) }
+        loadSolidNavigationBar()?.let { put(solidNavigationBarKey, encodeSyncBoolean(it)) }
         loadNavBarGlowEnabled()?.let { put(navBarGlowEnabledKey, encodeSyncBoolean(it)) }
     }
 
@@ -129,6 +139,7 @@ internal actual object ThemeSettingsStorage {
         payload.decodeSyncBoolean(liquidGlassNativeTabBarEnabledKey)?.let(::saveLiquidGlassNativeTabBarEnabled)
         payload.decodeSyncString(desktopNavigationLayoutKey)?.let(::saveDesktopNavigationLayout)
         payload.decodeSyncString(navBarStyleKey)?.let(::saveNavBarStyle)
+        payload.decodeSyncBoolean(solidNavigationBarKey)?.let(::saveSolidNavigationBar)
         payload.decodeSyncBoolean(navBarGlowEnabledKey)?.let(::saveNavBarGlowEnabled)
         applySelectedAppLanguage(loadSelectedAppLanguage() ?: AppLanguage.ENGLISH.code)
     }

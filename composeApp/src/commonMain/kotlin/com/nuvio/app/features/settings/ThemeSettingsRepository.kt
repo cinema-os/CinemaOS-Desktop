@@ -44,6 +44,9 @@ object ThemeSettingsRepository {
     private val _navBarStyle = MutableStateFlow(NavBarStyle.ADAPTIVE)
     val navBarStyle: StateFlow<NavBarStyle> = _navBarStyle.asStateFlow()
 
+    private val _solidNavigationBar = MutableStateFlow(false)
+    val solidNavigationBar: StateFlow<Boolean> = _solidNavigationBar.asStateFlow()
+
     private val _navBarGlowEnabled = MutableStateFlow(true)
     val navBarGlowEnabled: StateFlow<Boolean> = _navBarGlowEnabled.asStateFlow()
 
@@ -75,6 +78,7 @@ object ThemeSettingsRepository {
         NativeTabBridge.publishAccentColor(ThemeColors.CinemaOs.nativeAccentHex)
         NativeTabBridge.publishLiquidGlassEnabled(false)
         _selectedAppLanguage.value = AppLanguage.DEVICE
+        _solidNavigationBar.value = false
         _navBarGlowEnabled.value = true
         _hiddenNavigationPages.value = emptySet()
         _navBarStyle.value = NavBarStyle.ADAPTIVE
@@ -101,6 +105,7 @@ object ThemeSettingsRepository {
         ThemeSettingsStorage.applySelectedAppLanguage(appLanguage.code)
         _selectedAppLanguage.value = appLanguage
         _hiddenNavigationPages.value = parseHiddenNavigationPages(ThemeSettingsStorage.loadHiddenNavigationPages())
+        _solidNavigationBar.value = ThemeSettingsStorage.loadSolidNavigationBar() ?: false
         _navBarGlowEnabled.value = ThemeSettingsStorage.loadNavBarGlowEnabled() ?: true
         _navBarStyle.value = NavBarStyle.fromKey(ThemeSettingsStorage.loadNavBarStyle())
     }
@@ -161,6 +166,13 @@ object ThemeSettingsRepository {
         if (_navBarStyle.value == style) return
         _navBarStyle.value = style
         ThemeSettingsStorage.saveNavBarStyle(style.key)
+    }
+
+    fun setSolidNavigationBar(enabled: Boolean) {
+        ensureLoaded()
+        if (_solidNavigationBar.value == enabled) return
+        _solidNavigationBar.value = enabled
+        ThemeSettingsStorage.saveSolidNavigationBar(enabled)
     }
 
     fun setNavBarGlowEnabled(enabled: Boolean) {
