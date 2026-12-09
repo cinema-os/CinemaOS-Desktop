@@ -1772,7 +1772,9 @@ internal fun MainAppContent(
                     )
                 }
                 entry<PlayerRoute>(
-                    metadata = if (isIos) {
+                    // Desktop: crossfade from the source-search screen straight into the player's
+                    // matching backdrop screen (the default transition flashed the grey app background).
+                    metadata = if (isIos || isDesktop) {
                         NavDisplay.transitionSpec {
                             fadeIn(animationSpec = tween(220)) togetherWith
                                 fadeOut(animationSpec = tween(220))

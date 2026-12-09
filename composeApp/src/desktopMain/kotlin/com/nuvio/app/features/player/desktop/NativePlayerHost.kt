@@ -23,6 +23,17 @@ internal class NativePlayerHost : Canvas() {
     private var controlsVisible = true
     private var cursorVisible = true
 
+    /**
+     * Dimmed backdrop painted until the native video and controls cover this canvas, so the
+     * handover from the source-search screen never flashes black.
+     */
+    @Volatile
+    var placeholder: BufferedImage? = null
+        set(value) {
+            field = value
+            repaint()
+        }
+
     private companion object {
         val hiddenCursor: Cursor by lazy {
             val image = BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB)
@@ -100,6 +111,20 @@ internal class NativePlayerHost : Canvas() {
     override fun paint(graphics: Graphics) {
         graphics.color = Color.BLACK
         graphics.fillRect(0, 0, width, height)
+        placeholder?.let { image ->
+            if (width > 1 && height > 1 && image.width > 0 && image.height > 0) {
+                val scale = maxOf(width.toDouble() / image.width, height.toDouble() / image.height)
+                val w = (image.width * scale).toInt()
+                val h = (image.height * scale).toInt()
+                (graphics as? java.awt.Graphics2D)?.setRenderingHint(
+                    java.awt.RenderingHints.KEY_INTERPOLATION,
+                    java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR,
+                )
+                graphics.drawImage(image, (width - w) / 2, (height - h) / 2, w, h, null)
+                graphics.color = Color(0, 0, 0, 150)
+                graphics.fillRect(0, 0, width, height)
+            }
+        }
         notifyFirstPaints()
     }
 

@@ -2709,17 +2709,14 @@ const renderOpeningOverlay = suppress => {
   openingBackButton.setAttribute("aria-label", state.closeLabel || "Close player");
   syncFullscreenButtons();
 
-  // Desktop: the scraping screen already showed the logo; while the stream starts the player
-  // shows only a spinner on black (no backdrop, no second logo screen).
-  openingOverlay.classList.remove("has-artwork");
-  if (openingArtwork) openingArtwork.hidden = true;
-  openingLogoSlot.hidden = true;
+  // Same backdrop + logo shimmer as the source-search screen, so the handover has no visible jump.
+  openingLogoSlot.hidden = !logoUrl;
   openingLogoFillClip.style.width = `${(progress || 0) * 100}%`;
 
   openingTitle.textContent = titleText;
-  openingTitle.hidden = true;
+  openingTitle.hidden = Boolean(logoUrl || !titleText);
   // No spinner between the scraping screen and the logo: an empty dark frame reads as one smooth step.
-  openingSpinner.hidden = false;
+  openingSpinner.hidden = Boolean(logoUrl);
   openingLoadingIndicator.setActive(showOpening && !openingSpinner.hidden);
 
   openingMessage.textContent = messageText;

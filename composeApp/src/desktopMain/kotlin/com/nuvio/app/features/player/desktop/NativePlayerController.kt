@@ -627,9 +627,30 @@ internal class NativePlayerController(
         return { window.removeWindowFocusListener(listener) }
     }
 
+    @Volatile
+    private var placeholderUrl: String? = null
+
+    /** Loads the opening backdrop for the host canvas (shown before the native views draw). */
+    private fun syncHostPlaceholder(state: PlayerControlsState) {
+        val url = state.openingArtwork?.takeIf { state.showOpeningOverlay && it.startsWith("http") } ?: return
+        if (url == placeholderUrl) return
+        placeholderUrl = url
+        Thread({
+            val image = runCatching {
+                val connection = java.net.URI(url).toURL().openConnection().apply {
+                    connectTimeout = 4000
+                    readTimeout = 6000
+                }
+                connection.getInputStream().use { javax.imageio.ImageIO.read(it) }
+            }.getOrNull()
+            if (image != null && placeholderUrl == url) SwingUtilities.invokeLater { host.placeholder = image }
+        }, "player-placeholder").apply { isDaemon = true }.start()
+    }
+
     @Synchronized
     fun updateControls(state: PlayerControlsState) {
         host.setControlsVisible(state.controlsVisible)
+        syncHostPlaceholder(state)
         val currentHandle = handle
         val current = currentHandle.takeIf { it != 0L } ?: run {
             controlsState = state
