@@ -635,6 +635,8 @@ fun NuvioPosterCard(
     onLongClick: (() -> Unit)? = null,
     hoverInteractionSource: MutableInteractionSource? = null,
     onPlay: (() -> Unit)? = null,
+    focusId: String? = null,
+    artwork: (@Composable () -> Unit)? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val tokens = MaterialTheme.nuvio
@@ -675,6 +677,7 @@ fun NuvioPosterCard(
                     zoomImageUrl = imageUrl,
                     zoomCornerRadius = posterCardStyle.cornerRadiusDp.dp,
                     hoverScaleEnabled = false,
+                    focusId = focusId,
                 )
                 .clip(cardShape)
                 .background(tokens.colors.surface)
@@ -684,7 +687,9 @@ fun NuvioPosterCard(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            if (imageUrl != null) {
+            if (artwork != null) {
+                Box(Modifier.matchParentSize()) { artwork() }
+            } else if (imageUrl != null) {
                 val platformContext = coil3.compose.LocalPlatformContext.current
                 val hasFallback = !fallbackImageUrl.isNullOrBlank() && fallbackImageUrl != imageUrl
                 val imageModel = remember(imageUrl, fallbackImageUrl, platformContext) {

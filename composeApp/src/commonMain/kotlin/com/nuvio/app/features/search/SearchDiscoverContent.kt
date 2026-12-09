@@ -23,6 +23,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.nuvio.app.controller.LocalControllerGroupKey
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -133,15 +135,17 @@ internal fun LazyListScope.discoverContent(
         else -> {
             items(count = (state.items.size + columns - 1) / columns) { rowIndex ->
                 val firstIndex = rowIndex * columns
-                DiscoverPosterRow(
-                    items = state.items.subList(firstIndex, minOf(firstIndex + columns, state.items.size)),
-                    columns = columns,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    watchedKeys = watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    onPosterClick = onPosterClick,
-                    onPosterLongClick = onPosterLongClick,
-                )
+                CompositionLocalProvider(LocalControllerGroupKey provides "discover_result_row_$rowIndex") {
+                    DiscoverPosterRow(
+                        items = state.items.subList(firstIndex, minOf(firstIndex + columns, state.items.size)),
+                        columns = columns,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        watchedKeys = watchedKeys,
+                        fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                        onPosterClick = onPosterClick,
+                        onPosterLongClick = onPosterLongClick,
+                    )
+                }
             }
             if (state.isLoading) {
                 item {

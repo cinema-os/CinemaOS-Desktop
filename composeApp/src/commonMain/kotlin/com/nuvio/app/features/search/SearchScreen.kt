@@ -1,5 +1,7 @@
 package com.nuvio.app.features.search
 
+import com.nuvio.app.core.ui.landscapePosterWidth
+import com.nuvio.app.core.ui.desktopCatalogShelfPosterBaseWidthDp
 import com.nuvio.app.controller.RegisterControllerHandler
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -303,12 +305,15 @@ fun SearchScreen(
         val posterCardStyle = rememberPosterCardStyleUiState()
         val discoverColumns = remember(maxWidth, posterCardStyle.widthDp, posterCardStyle.catalogLandscapeModeEnabled) {
             if (isDesktop) {
-                posterGridColumnCountForCatalogWidth(
-                    screenWidth = maxWidth,
-                    basePosterWidthDp = if (posterCardStyle.catalogLandscapeModeEnabled) {
-                        (posterCardStyle.widthDp * 1.78f).toInt()
-                    } else posterCardStyle.widthDp,
-                )
+                if (posterCardStyle.catalogLandscapeModeEnabled) {
+                    val card = landscapePosterWidth(desktopCatalogShelfPosterBaseWidthDp(posterCardStyle.widthDp))
+                    ((maxWidth.value - 20f) / (card.value + 12f)).toInt().coerceAtLeast(1)
+                } else {
+                    posterGridColumnCountForCatalogWidth(
+                        screenWidth = maxWidth,
+                        basePosterWidthDp = posterCardStyle.widthDp,
+                    )
+                }
             } else {
                 posterGridColumnCountForWidth(maxWidth)
             }

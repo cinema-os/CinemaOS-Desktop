@@ -1,5 +1,6 @@
 package com.nuvio.app.features.home.components
 
+import com.nuvio.app.features.home.stableKey
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -23,6 +24,7 @@ fun HomePosterCard(
     onLongClick: (() -> Unit)? = null,
     showLandscapeOverlay: Boolean = true,
     onPlay: (() -> Unit)? = null,
+    artwork: (@Composable () -> Unit)? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val isLandscapeMode = useLandscapeBackdropMode || posterCardStyle.catalogLandscapeModeEnabled
@@ -45,19 +47,13 @@ fun HomePosterCard(
         }
     }
 
-    val sharedHoverSource = if (isDesktop && posterCardStyle.hoverPreviewEnabled) {
+    val sharedHoverSource = if (isDesktop && artwork == null && posterCardStyle.hoverPreviewEnabled) {
         remember { MutableInteractionSource() }
     } else {
         null
     }
 
-    HomePosterHoverPreview(
-        item = item,
-        isWatched = isWatched,
-        onClick = onClick,
-        onLongClick = onLongClick,
-        anchorInteractionSource = sharedHoverSource,
-    ) { hoverModifier ->
+    val card: @Composable (Modifier) -> Unit = { hoverModifier ->
         NuvioPosterCard(
             title = item.name,
             imageUrl = imageUrl,
@@ -74,7 +70,21 @@ fun HomePosterCard(
             onLongClick = onLongClick,
             hoverInteractionSource = sharedHoverSource,
             onPlay = onPlay,
+            focusId = "home_card_${item.stableKey()}",
+            artwork = artwork,
         )
+    }
+    if (artwork == null) {
+        HomePosterHoverPreview(
+            item = item,
+            isWatched = isWatched,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            anchorInteractionSource = sharedHoverSource,
+            content = card,
+        )
+    } else {
+        card(Modifier)
     }
 }
 
