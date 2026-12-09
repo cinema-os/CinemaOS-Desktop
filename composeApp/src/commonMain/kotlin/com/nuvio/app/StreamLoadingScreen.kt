@@ -41,10 +41,9 @@ internal fun StreamLoadingScreen(
         else -> stringResource(Res.string.streams_finding_source)
     }
     OpeningOverlay(
-        // Desktop: plain spinner on black, no backdrop or logo shimmer.
-        artwork = if (isDesktop) null else launch.background ?: launch.poster,
-        logo = if (isDesktop) null else launch.logo,
-        title = if (isDesktop) null else launch.title,
+        artwork = launch.background ?: launch.poster,
+        logo = launch.logo,
+        title = launch.title,
         onBack = onBack,
         horizontalSafePadding = 0.dp,
         message = message,

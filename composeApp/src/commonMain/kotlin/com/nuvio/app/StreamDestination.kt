@@ -764,7 +764,9 @@ internal fun StreamDestination(
     }
 
     if (!hasResolvedVideoId) {
-        if (showLoadingScreen) {
+        // Desktop: anime (and anything still resolving its episode id) gets the same backdrop +
+        // logo screen as movies instead of a bare spinner, so there is no extra screen in between.
+        if (showLoadingScreen || isDesktop) {
             StreamLoadingScreen(
                 launch = launch,
                 state = StreamsUiState(),

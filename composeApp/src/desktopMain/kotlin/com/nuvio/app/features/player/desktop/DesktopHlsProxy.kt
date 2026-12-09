@@ -74,8 +74,9 @@ internal object DesktopHlsProxy {
             return false
         }
         val segment = text.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return false
-        val head = fetch(URI(playlistUrl).resolve(segment).toString(), headers + ("Range" to "bytes=0-15"))?.second ?: return false
-        isImageHeader(head).also { log.i { "HLS first segment disguised=$it" } }
+        // Read enough of the first segment to find where the real MPEG-TS starts.
+        val head = fetch(URI(playlistUrl).resolve(segment).toString(), headers + ("Range" to "bytes=0-65535"))?.second ?: return false
+        isDisguisedTs(head).also { log.i { "HLS first segment disguised=$it" } }
     }.getOrDefault(false)
 
     private val trimmedMasters = ConcurrentHashMap<String, String>()
@@ -126,6 +127,20 @@ internal object DesktopHlsProxy {
         log.i { "HLS: ${best.height}p of ${variants.size} variants, groups=${wantedGroups.size}" }
         "http://127.0.0.1:${port()}/x/$id/master.m3u8"
     }.getOrNull()
+
+    /** True when the bytes are MPEG-TS with junk (a fake image or anything else) in front of it. */
+    private fun isDisguisedTs(b: ByteArray): Boolean = !startsWithTs(b) && tsStartOffset(b) > 0
+
+    private fun startsWithTs(b: ByteArray): Boolean =
+        b.size > 376 && b[0] == 0x47.toByte() && b[188] == 0x47.toByte() && b[376] == 0x47.toByte()
+
+    private fun tsStartOffset(b: ByteArray): Int {
+        val limit = minOf(b.size - 377, 64 * 1024)
+        for (i in 1 until limit.coerceAtLeast(1)) {
+            if (b[i] == 0x47.toByte() && b[i + 188] == 0x47.toByte() && b[i + 376] == 0x47.toByte()) return i
+        }
+        return -1
+    }
 
     private fun isImageHeader(b: ByteArray): Boolean =
         b.size >= 4 && (
@@ -221,7 +236,7 @@ internal object DesktopHlsProxy {
         else "http://127.0.0.1:${port()}/$kind/$session/${enc(url)}" + if (kind == "m") ".m3u8" else ".ts"
 
     private fun stripFakeHeader(bytes: ByteArray): ByteArray {
-        if (bytes.size < 564 || !isImageHeader(bytes)) return bytes
+        if (bytes.size < 564 || startsWithTs(bytes)) return bytes
         val limit = minOf(bytes.size - 377, 64 * 1024)
         for (i in 0 until limit) {
             if (bytes[i] == 0x47.toByte() && bytes[i + 188] == 0x47.toByte() && bytes[i + 376] == 0x47.toByte()) {
