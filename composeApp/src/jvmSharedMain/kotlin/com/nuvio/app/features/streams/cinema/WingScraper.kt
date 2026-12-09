@@ -10,7 +10,7 @@ class WingScraper(private val http: CinemaHttp) : CinemaScraper {
     override val id = "cinemaos-wing"
     override val name = "CinemaOS · Wing"
     override val description = "Wing direct download links (MKV/MP4, up to 4K)"
-    override val budgetMs = 22_000L
+    override val budgetMs = 28_000L
 
     private class Cand(
         val url: String,
@@ -25,7 +25,7 @@ class WingScraper(private val http: CinemaHttp) : CinemaScraper {
     override suspend fun getStreams(req: CinemaScrapeRequest): List<PluginRuntimeResult> {
         if (!Regex("^\\d+$").matches(req.tmdbId)) return emptyList()
         val path = if (req.isMovie) "movie/${req.tmdbId}" else "tv/${req.tmdbId}/${req.season}/${req.episode}"
-        val data = http.json("$API/$path", mapOf("Accept" to "application/json"), timeoutMs = 8_000) ?: return emptyList()
+        val data = http.json("$API/$path", mapOf("Accept" to "application/json"), timeoutMs = 14_000) ?: return emptyList()
         val links = data.optJSONArray("links") ?: return emptyList()
         val seen = HashSet<String>()
         val out = ArrayList<Cand>()
