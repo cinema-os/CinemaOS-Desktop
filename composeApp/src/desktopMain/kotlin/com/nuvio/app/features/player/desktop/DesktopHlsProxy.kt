@@ -1,0 +1,163 @@
+package com.nuvio.app.features.player.desktop
+
+import co.touchlab.kermit.Logger
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
+import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * Local HLS proxy for links whose segments are MPEG-TS disguised as images (anime CDNs put a fake
+ * PNG/JPEG/GIF header in front of each .ts). ffmpeg probes such a segment as a picture and plays a
+ * one-second green frame; ExoPlayer on the phone resyncs on the TS sync byte instead. This proxy
+ * rewrites the playlists so every segment comes through here and drops the bytes before the
+ * first TS packet. Encrypted (EXT-X-KEY) and fMP4 (EXT-X-MAP) segments pass through unchanged.
+ */
+internal object DesktopHlsProxy {
+    private val log = Logger.withTag("HlsProxy")
+    private val client: HttpClient = HttpClient.newBuilder()
+        .followRedirects(HttpClient.Redirect.NORMAL)
+        .connectTimeout(Duration.ofSeconds(12))
+        .build()
+    private val sessions = ConcurrentHashMap<String, Map<String, String>>()
+    private val counter = AtomicLong()
+    private val pool = Executors.newCachedThreadPool { r -> Thread(r, "hls-proxy").apply { isDaemon = true } }
+
+    @Volatile private var server: ServerSocket? = null
+
+    private fun port(): Int {
+        server?.let { if (!it.isClosed) return it.localPort }
+        synchronized(this) {
+            server?.let { if (!it.isClosed) return it.localPort }
+            val socket = ServerSocket(0, 64, InetAddress.getLoopbackAddress())
+            server = socket
+            pool.execute {
+                while (!socket.isClosed) {
+                    val client = runCatching { socket.accept() }.getOrNull() ?: break
+                    pool.execute { runCatching { handle(client) }.onFailure { log.w { "request failed: ${it.message}" } } }
+                }
+            }
+            return socket.localPort
+        }
+    }
+
+    fun looksLikeHls(url: String): Boolean {
+        val lower = url.lowercase()
+        return (lower.startsWith("http://") || lower.startsWith("https://")) &&
+            (lower.contains(".m3u8") || lower.contains("/playlist") || lower.contains("master.txt"))
+    }
+
+    /** Returns a loopback URL that serves [url] through the proxy with [headers]. */
+    fun wrap(url: String, headers: Map<String, String>): String {
+        val id = counter.incrementAndGet().toString(36)
+        sessions[id] = headers
+        if (sessions.size > 64) sessions.keys.take(sessions.size - 64).forEach { sessions.remove(it) }
+        return "http://127.0.0.1:${port()}/m/$id/${enc(url)}.m3u8"
+    }
+
+    private fun enc(url: String) = Base64.getUrlEncoder().withoutPadding().encodeToString(url.toByteArray())
+    private fun dec(token: String) = String(Base64.getUrlDecoder().decode(token.substringBefore('.')))
+
+    private fun handle(socket: Socket) = socket.use { s ->
+        s.soTimeout = 60_000
+        val reader = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.ISO_8859_1))
+        val requestLine = reader.readLine() ?: return
+        while (true) { val line = reader.readLine() ?: break; if (line.isEmpty()) break }
+        val path = requestLine.split(' ').getOrNull(1) ?: return
+        val parts = path.trimStart('/').split('/')
+        val out = s.getOutputStream()
+        if (parts.size < 3) return respond(out, 404, "text/plain", ByteArray(0))
+        val kind = parts[0]
+        val headers = sessions[parts[1]] ?: emptyMap()
+        val target = runCatching { dec(parts[2]) }.getOrNull() ?: return respond(out, 400, "text/plain", ByteArray(0))
+        val upstream = fetch(target, headers) ?: return respond(out, 502, "text/plain", ByteArray(0))
+        val (status, body, finalUrl) = upstream
+        if (status !in 200..299) return respond(out, status, "application/octet-stream", body)
+        when (kind) {
+            "m" -> respond(out, 200, "application/vnd.apple.mpegurl", rewritePlaylist(String(body), finalUrl, parts[1]).toByteArray())
+            "s" -> respond(out, 200, "video/mp2t", stripFakeHeader(body))
+            else -> respond(out, 200, "application/octet-stream", body)
+        }
+    }
+
+    private fun fetch(url: String, headers: Map<String, String>): Triple<Int, ByteArray, String>? = runCatching {
+        val builder = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(40)).GET()
+        headers.forEach { (k, v) ->
+            if (!k.equals("host", true) && !k.equals("connection", true) && !k.equals("content-length", true)) {
+                runCatching { builder.header(k, v) }
+            }
+        }
+        val response = client.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray())
+        Triple(response.statusCode(), response.body(), response.uri().toString())
+    }.onFailure { log.w { "upstream failed: ${it.message}" } }.getOrNull()
+
+    private fun rewritePlaylist(text: String, baseUrl: String, session: String): String {
+        val base = URI(baseUrl)
+        val encrypted = text.lines().any { it.startsWith("#EXT-X-KEY") && !it.contains("METHOD=NONE") }
+        val fmp4 = text.contains("#EXT-X-MAP")
+        val isMaster = text.contains("#EXT-X-STREAM-INF")
+        val segmentKind = if (encrypted || fmp4) "r" else "s"
+        val uriAttr = Regex("URI=\"([^\"]+)\"")
+        var nextIsVariant = false
+        return text.lines().joinToString("\n") { raw ->
+            val line = raw.trim()
+            when {
+                line.isEmpty() -> raw
+                line.startsWith("#") -> {
+                    nextIsVariant = line.startsWith("#EXT-X-STREAM-INF")
+                    if (line.startsWith("#EXT-X-MEDIA") || line.startsWith("#EXT-X-I-FRAME-STREAM-INF")) {
+                        uriAttr.replace(raw) { m -> "URI=\"${local("m", session, base.resolve(m.groupValues[1]).toString())}\"" }
+                    } else if (line.startsWith("#EXT-X-KEY") || line.startsWith("#EXT-X-MAP")) {
+                        uriAttr.replace(raw) { m -> "URI=\"${local("r", session, resolve(base, m.groupValues[1]))}\"" }
+                    } else raw
+                }
+                else -> {
+                    val absolute = resolve(base, line)
+                    val kind = if (isMaster || nextIsVariant || absolute.lowercase().contains(".m3u8")) "m" else segmentKind
+                    nextIsVariant = false
+                    local(kind, session, absolute)
+                }
+            }
+        }
+    }
+
+    private fun resolve(base: URI, ref: String): String =
+        if (ref.startsWith("data:")) ref else runCatching { base.resolve(ref.replace(" ", "%20")).toString() }.getOrDefault(ref)
+
+    private fun local(kind: String, session: String, url: String): String =
+        if (url.startsWith("data:")) url
+        else "http://127.0.0.1:${port()}/$kind/$session/${enc(url)}" + if (kind == "m") ".m3u8" else ".ts"
+
+    private fun stripFakeHeader(bytes: ByteArray): ByteArray {
+        if (bytes.size < 564 || bytes[0] == 0x47.toByte()) return bytes
+        val limit = minOf(bytes.size - 377, 64 * 1024)
+        for (i in 0 until limit) {
+            if (bytes[i] == 0x47.toByte() && bytes[i + 188] == 0x47.toByte() && bytes[i + 376] == 0x47.toByte()) {
+                return bytes.copyOfRange(i, bytes.size)
+            }
+        }
+        return bytes
+    }
+
+    private fun respond(out: OutputStream, status: Int, type: String, body: ByteArray) {
+        val head = "HTTP/1.1 $status OK\r\nContent-Type: $type\r\nContent-Length: ${body.size}\r\n" +
+            "Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
+        out.write(head.toByteArray(Charsets.ISO_8859_1))
+        out.write(body)
+        out.flush()
+    }
+
+    @Suppress("unused") private fun decodeQuery(v: String) = URLDecoder.decode(v, "UTF-8")
+    @Suppress("unused") private fun encodeQuery(v: String) = URLEncoder.encode(v, "UTF-8")
+}
