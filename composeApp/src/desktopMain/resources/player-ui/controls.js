@@ -1006,6 +1006,39 @@ const resetPauseMetadataTimer = () => {
   pauseMetadataEligibilityKey = "";
 };
 
+// "Now playing" card (as on the TV and phone apps): slides in at the top right once playback
+// starts, stays 3 s, slides out. Shown once per title/episode, not again after a source switch.
+let nowPlayingShownKey = "";
+let nowPlayingTimer = 0;
+const syncNowPlayingCard = showOpening => {
+  const card = document.getElementById("nowPlayingCard");
+  if (!card) return;
+  const key = `${state.title || ""}|${state.episodeText || ""}`;
+  if (!state.title || showOpening || state.isLoading || !state.isPlaying || key === nowPlayingShownKey) return;
+  nowPlayingShownKey = key;
+  const logo = document.getElementById("nowPlayingLogo");
+  const title = document.getElementById("nowPlayingTitle");
+  const logoUrl = state.pauseOverlayLogo || "";
+  title.textContent = state.title;
+  title.hidden = Boolean(logoUrl);
+  logo.hidden = !logoUrl;
+  if (logoUrl) {
+    logo.onerror = () => { logo.hidden = true; title.hidden = false; };
+    logo.src = logoUrl;
+  }
+  const episode = [state.pauseOverlayEpisodeInfo || state.episodeText, state.pauseOverlayEpisodeTitle]
+    .filter(Boolean).join("  •  ");
+  const episodeEl = document.getElementById("nowPlayingEpisode");
+  episodeEl.textContent = episode;
+  episodeEl.hidden = !episode;
+  const meta = document.getElementById("nowPlayingMeta");
+  meta.textContent = state.providerName || "";
+  meta.hidden = !state.providerName;
+  card.classList.add("visible");
+  clearTimeout(nowPlayingTimer);
+  nowPlayingTimer = setTimeout(() => card.classList.remove("visible"), 3000);
+};
+
 const syncPauseMetadataTimer = showOpening => {
   const durationMs = Math.max(0, Number(state.durationMs) || 0);
   const eligible = Boolean(!state.isPlaying && !state.isLoading && durationMs > 0 && !showOpening);
@@ -1027,6 +1060,7 @@ const syncPauseMetadataTimer = showOpening => {
 
 const renderPauseMetadataOverlay = showOpening => {
   syncPauseMetadataTimer(showOpening);
+  syncNowPlayingCard(showOpening);
 
   const logoUrl = setImageSource(pauseLogo, state.pauseOverlayLogo);
   const titleText = String(state.title || "").trim();
