@@ -345,6 +345,7 @@ let state = {
   openingTitle: "",
   openingMessage: "",
   openingProgress: null,
+  openingSpinnerOnly: true,
   skipPromptVisible: false,
   skipPromptLabel: "Skip",
   skipPromptStartMs: 0,
@@ -2747,17 +2748,18 @@ const trackListSignature = tracks =>
 let openingHideTimer = 0;
 
 const renderOpeningOverlay = suppress => {
-  const progress = normalizedOpeningProgress();
-  const artworkUrl = setImageSource(openingArtwork, state.openingArtwork);
-  const logoUrl = setImageSource(openingLogoBase, state.openingLogo);
-  setImageSource(openingLogoFill, state.openingLogo);
+  const spinnerOnly = state.openingSpinnerOnly;
+  const progress = spinnerOnly ? null : normalizedOpeningProgress();
+  const artworkUrl = setImageSource(openingArtwork, spinnerOnly ? null : state.openingArtwork);
+  const logoUrl = setImageSource(openingLogoBase, spinnerOnly ? null : state.openingLogo);
+  setImageSource(openingLogoFill, spinnerOnly ? null : state.openingLogo);
 
   const hasProgress = progress !== null;
   const openingBootstrap = !hasReceivedPlayerControls;
   const wantsOpening = Boolean(openingBootstrap || state.showOpeningOverlay);
   const showOpening = Boolean(!suppress && wantsOpening && state.isLoading);
-  const titleText = String(state.openingTitle || state.title || "").trim();
-  const messageText = String(state.openingMessage || "").trim();
+  const titleText = spinnerOnly ? "" : String(state.openingTitle || state.title || "").trim();
+  const messageText = spinnerOnly ? "" : String(state.openingMessage || "").trim();
   const showHorizontalProgress = hasProgress && !logoUrl;
 
   window.clearTimeout(openingHideTimer);
@@ -2772,6 +2774,7 @@ const renderOpeningOverlay = suppress => {
   root.classList.toggle("opening-active", showOpening);
   openingOverlay.classList.toggle("visible", showOpening);
   openingOverlay.classList.toggle("has-artwork", Boolean(artworkUrl));
+  openingOverlay.classList.toggle("spinner-only", spinnerOnly);
   openingOverlay.classList.toggle("has-progress", hasProgress);
   openingOverlay.setAttribute("aria-hidden", showOpening ? "false" : "true");
   openingBackButton.setAttribute("aria-label", state.closeLabel || "Close player");

@@ -271,6 +271,7 @@ data class PlayerControlsState(
     val parentalWarnings: List<ParentalWarning> = emptyList(),
     val showParentalGuide: Boolean = false,
     val showOpeningOverlay: Boolean = false,
+    val openingSpinnerOnly: Boolean = true,
     val openingArtwork: String? = null,
     val openingLogo: String? = null,
     val openingTitle: String = "",

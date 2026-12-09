@@ -67,7 +67,15 @@ internal fun OpeningOverlay(
     message: String? = null,
     progress: Float? = null,
     showLoadingIndicator: Boolean = true,
+    spinnerOnly: Boolean = false,
 ) {
+    if (spinnerOnly) {
+        Box(modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            NuvioLoadingIndicator(size = 54.dp)
+        }
+        return
+    }
+
     val contentAlpha by animateFloatAsState(
         targetValue = 1f,
         animationSpec = tween(durationMillis = 700, delayMillis = 400, easing = LinearEasing),

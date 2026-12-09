@@ -2750,4 +2750,7 @@
     <string name="settings_notifications_test_title">Test notification</string>
     <string name="player_now_playing">NOW PLAYING</string>
     <string name="settings_playback_now_playing">Show Now Playing at playback start</string>
+    <string name="settings_playback_loading_screen">Loading screen</string>
+    <string name="settings_playback_loading_spinner">Spinner only</string>
+    <string name="settings_playback_loading_artwork">Artwork (backdrop + logo)</string>
 </resources>

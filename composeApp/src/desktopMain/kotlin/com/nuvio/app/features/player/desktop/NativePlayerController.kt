@@ -641,7 +641,13 @@ internal class NativePlayerController(
 
     /** Loads the opening backdrop for the host canvas (shown before the native views draw). */
     private fun syncHostPlaceholder(state: PlayerControlsState) {
-        val url = state.openingArtwork?.takeIf { state.showOpeningOverlay && it.startsWith("http") } ?: return
+        host.setPlaceholderSpinner(state.showOpeningOverlay && state.openingSpinnerOnly && handle == 0L)
+        if (state.openingSpinnerOnly || !state.showOpeningOverlay) {
+            placeholderUrl = null
+            if (host.placeholder != null) host.placeholder = null
+            return
+        }
+        val url = state.openingArtwork?.takeIf { it.startsWith("http") } ?: return
         if (url == placeholderUrl) return
         placeholderUrl = url
         Thread({
@@ -652,7 +658,9 @@ internal class NativePlayerController(
                 }
                 connection.getInputStream().use { javax.imageio.ImageIO.read(it) }
             }.getOrNull()
-            if (image != null && placeholderUrl == url) SwingUtilities.invokeLater { host.placeholder = image }
+            if (image != null) SwingUtilities.invokeLater {
+                if (placeholderUrl == url) host.placeholder = image
+            }
         }, "player-placeholder").apply { isDaemon = true }.start()
     }
 
@@ -1975,6 +1983,8 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRea
         appendJsonArrayField("parentalWarnings", parentalWarnings) { appendParentalWarningJson(it) }
         append(',')
         appendJsonField("showParentalGuide", showParentalGuide)
+        append(',')
+        appendJsonField("openingSpinnerOnly", openingSpinnerOnly)
         append(',')
         appendJsonField("showOpeningOverlay", showOpeningOverlay)
         append(',')

@@ -6,4 +6,5 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class DesktopPlaybackPreferences(
     val showNowPlaying: Boolean = true,
+    val loadingArtwork: Boolean = false,
 )

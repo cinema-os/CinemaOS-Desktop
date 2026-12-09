@@ -27,6 +27,7 @@ internal fun PlaybackInterfaceSettings(
     isTablet: Boolean,
     settings: PlayerSettingsUiState,
 ) {
+    var showLoadingScreenDialog by remember { mutableStateOf(false) }
     var showHoldToSpeedValueDialog by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
         SettingsSection(
@@ -44,13 +45,24 @@ internal fun PlaybackInterfaceSettings(
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                 }
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.settings_playback_show_loading_overlay),
-                    description = stringResource(Res.string.settings_playback_show_loading_overlay_description),
-                    checked = settings.showLoadingOverlay,
-                    isTablet = isTablet,
-                    onCheckedChange = PlayerSettingsRepository::setShowLoadingOverlay,
-                )
+                if (isDesktop) {
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.settings_playback_loading_screen),
+                        description = stringResource(if (settings.desktopPlayback.loadingArtwork) {
+                            Res.string.settings_playback_loading_artwork
+                        } else Res.string.settings_playback_loading_spinner),
+                        isTablet = isTablet,
+                        onClick = { showLoadingScreenDialog = true },
+                    )
+                } else {
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_playback_show_loading_overlay),
+                        description = stringResource(Res.string.settings_playback_show_loading_overlay_description),
+                        checked = settings.showLoadingOverlay,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setShowLoadingOverlay,
+                    )
+                }
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.playback_show_loading_status),
@@ -134,6 +146,27 @@ internal fun PlaybackInterfaceSettings(
                     enabled = !settings.externalPlayerEnabled && settings.androidExoChaptersEnabled,
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setChapterTitleEnabled,
+                )
+            }
+        }
+    }
+
+    if (showLoadingScreenDialog) {
+        DialogSurface(
+            onDismissRequest = { showLoadingScreenDialog = false },
+            title = stringResource(Res.string.settings_playback_loading_screen),
+        ) {
+            listOf(
+                false to Res.string.settings_playback_loading_spinner,
+                true to Res.string.settings_playback_loading_artwork,
+            ).forEach { (artwork, label) ->
+                DialogOption(
+                    text = stringResource(label),
+                    selected = settings.desktopPlayback.loadingArtwork == artwork,
+                    onClick = {
+                        PlayerSettingsRepository.updateDesktopPlaybackPreferences { it.copy(loadingArtwork = artwork) }
+                        showLoadingScreenDialog = false
+                    },
                 )
             }
         }

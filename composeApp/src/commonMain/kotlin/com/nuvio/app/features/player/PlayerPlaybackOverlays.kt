@@ -29,6 +29,7 @@ internal fun BoxScope.PlayerPlaybackOverlays(
     horizontalSafePadding: Dp,
     onUnlock: () -> Unit,
     showOpeningOverlay: Boolean,
+    openingSpinnerOnly: Boolean = false,
     backdropArtwork: String?,
     logo: String?,
     title: String,
@@ -88,7 +89,6 @@ internal fun BoxScope.PlayerPlaybackOverlays(
         exit = fadeOut(),
     ) {
         OpeningOverlay(
-            // Desktop: spinner on black only; the logo screen already ran while scraping.
             artwork = backdropArtwork,
             logo = logo,
             title = title,
@@ -98,6 +98,7 @@ internal fun BoxScope.PlayerPlaybackOverlays(
             message = openingLoadingMessage,
             progress = p2pInitialLoadingProgress,
             showLoadingIndicator = showOpeningOverlay,
+            spinnerOnly = openingSpinnerOnly,
         )
     }
 

@@ -332,7 +332,7 @@ button:disabled {
   animation: image-shimmer 1600ms ease-in-out infinite;
 }
 
-.opening-overlay.visible:not(.image-loaded)::before {
+.opening-overlay.visible:not(.spinner-only):not(.image-loaded)::before {
   opacity: .68;
   animation: image-shimmer 3200ms ease-in-out infinite;
 }
@@ -1418,6 +1418,15 @@ button:disabled {
   opacity: 0;
   pointer-events: none;
   transition: opacity 180ms ease;
+}
+
+.opening-overlay.spinner-only {
+  background: #000;
+}
+
+.opening-overlay.spinner-only .opening-scrim,
+.opening-overlay.spinner-only .opening-actions {
+  display: none;
 }
 
 .opening-overlay[hidden] {

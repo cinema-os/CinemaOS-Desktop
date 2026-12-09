@@ -227,7 +227,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         releaseInFlight = playerReleaseSurfaceRetention.inFlight,
         desktop = isDesktop,
     )
-    val openingOverlayWanted = playerSettingsUiState.showLoadingOverlay &&
+    val openingOverlayWanted = (isDesktop || playerSettingsUiState.showLoadingOverlay) &&
         !initialLoadCompleted &&
         errorMessage == null
     val episodeText = if (seasonNumber != null && episodeNumber != null && !episodeTitle.isNullOrBlank()) {
@@ -546,6 +546,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         party = partyControls,
         badges = playerBadges,
         showOpeningOverlay = openingOverlayWanted,
+        openingSpinnerOnly = !playerSettingsUiState.desktopPlayback.loadingArtwork,
         openingArtwork = background ?: poster,
         openingLogo = logo,
         openingTitle = title,
@@ -779,7 +780,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             // One owner for playback loading, independent of visible, hidden, locked or folded controls.
             val hasPlaybackSource = activeSourceUrl.isNotBlank() || activeTorrentInfoHash != null
             val awaitingInitialPlayback = !initialLoadCompleted && hasPlaybackSource
-            if (!isInPip && errorMessage == null && hasPlaybackSource &&
+            if (!isDesktop && !isInPip && errorMessage == null && hasPlaybackSource &&
                 (playbackSnapshot.isLoading || awaitingInitialPlayback)
             ) {
                 CinemaosGradientLoader(
@@ -2108,10 +2109,11 @@ private fun BoxScope.RenderPlaybackOverlays(
             metrics = metrics,
             horizontalSafePadding = horizontalSafePadding,
             onUnlock = { unlockPlayerControls() },
-            showOpeningOverlay = playerSettingsUiState.showLoadingOverlay &&
+            showOpeningOverlay = (isDesktop || playerSettingsUiState.showLoadingOverlay) &&
                 !initialLoadCompleted &&
                 errorMessage == null &&
                 !suppressOpeningOverlay,
+            openingSpinnerOnly = isDesktop && !playerSettingsUiState.desktopPlayback.loadingArtwork,
             backdropArtwork = background ?: poster,
             logo = logo,
             title = title,
