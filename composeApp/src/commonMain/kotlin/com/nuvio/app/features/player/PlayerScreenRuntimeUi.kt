@@ -721,6 +721,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     }
                 },
                 onError = { message ->
+                    if (isDesktop) {
+                        logDesktopSourceFailure(message)
+                    }
                     if (message != null && tryRefreshExpiredLinkAfterError(message)) {
                         return@PlatformPlayerSurface
                     }
@@ -1757,9 +1760,15 @@ private fun PlayerScreenRuntime.buildPlayerControlSourceItems(): List<PlayerCont
     val showFileSizeBadges = streamBadgeState.showFileSizeBadges
     val showAddonLogo = streamBadgeState.showAddonLogo
     val badgePlacement = streamBadgeState.badgePlacement.name
-    return sourceStreamsState.groups.flatMap { group ->
+    val rows = sourceStreamsState.groups.flatMap { group ->
         group.streams.map { stream -> group.addonId to stream }
-    }.mapIndexed { index, (filterId, stream) ->
+    }
+    val currentIndex = if (isDesktop && (playbackSnapshot.isLoading || !initialLoadCompleted || playbackSnapshot.isEnded)) {
+        -1
+    } else {
+        rows.indexOfFirst { (_, stream) -> isCurrentPlayerControlStream(stream) }
+    }
+    return rows.mapIndexed { index, (filterId, stream) ->
         PlayerControlSourceItem(
             index = index,
             filterId = filterId,
@@ -1768,7 +1777,7 @@ private fun PlayerScreenRuntime.buildPlayerControlSourceItems(): List<PlayerCont
             addonName = stream.addonName,
             addonLogo = stream.addonLogo.orEmpty(),
             showAddonLogo = showAddonLogo,
-            isCurrent = isCurrentPlayerControlStream(stream),
+            isCurrent = index == currentIndex,
             isEnabled = stream.isSelectableForPlayback(canResolveDebrid),
             badges = stream.badges.map {
                 PlayerControlSourceBadgeItem(

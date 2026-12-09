@@ -1723,9 +1723,11 @@ void runEventLoop(Player *player) {
             case MPV_EVENT_START_FILE:
                 player->ended.store(false);
                 player->firstFrameShown.store(false);  // re-show loading for the new file
+                sendPlayerEvent(env, player, "mpvStartFile", 0);
                 break;
             case MPV_EVENT_PLAYBACK_RESTART:
                 player->firstFrameShown.store(true);
+                sendPlayerEvent(env, player, "mpvPlaybackRestart", 0);
                 break;
             case MPV_EVENT_SHUTDOWN:
                 player->running.store(false);

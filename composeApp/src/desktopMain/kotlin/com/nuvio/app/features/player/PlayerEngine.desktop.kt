@@ -261,6 +261,7 @@ private fun NativePlayerSurface(
         val switchedLive = attachedEngineConfig.value == engineConfig && controller.canSwitchLive &&
             controller.switchSource(
                 sourceUrl = sourceUrl,
+                sourceLabel = playerControlsState.streamTitle,
                 sourceHeaders = playbackHeaders,
                 lavfOptions = desktopLavfOptions(sourceUrl, playbackHeaders, clearKeys),
                 playWhenReady = playWhenReady,
@@ -270,6 +271,7 @@ private fun NativePlayerSurface(
         attachedEngineConfig.value = engineConfig
         if (!switchedLive) controller.attach(
             sourceUrl = sourceUrl,
+            sourceLabel = playerControlsState.streamTitle,
             sourceHeaders = playbackHeaders,
             lavfOptions = desktopLavfOptions(sourceUrl, playbackHeaders, clearKeys),
             playWhenReady = playWhenReady,

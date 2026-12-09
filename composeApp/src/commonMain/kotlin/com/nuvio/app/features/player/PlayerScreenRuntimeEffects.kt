@@ -171,12 +171,12 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         // A source that does not finish loading within the configured time counts as failed when
         // falling back to the next source. It has an effect only where that fallback applies.
         if (activeSourceUrl.isBlank()) return@LaunchedEffect
-        val startupTimeoutSeconds = playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds
+        val configuredTimeout = playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds
+        val startupTimeoutSeconds = if (isDesktop) configuredTimeout.coerceAtLeast(15) else configuredTimeout
         delay(startupTimeoutSeconds * 1_000L)
         if (!initialLoadCompleted && errorMessage == null) {
-            tryFallbackToNextSourceAfterError(
-                getString(Res.string.player_error_source_startup_timeout, startupTimeoutSeconds),
-            )
+            val message = getString(Res.string.player_error_source_startup_timeout, startupTimeoutSeconds)
+            if (isDesktop) showErrorUnlessSourceFallback(message) else tryFallbackToNextSourceAfterError(message)
         }
     }
 
@@ -601,14 +601,6 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
             isEnded = playbackSnapshot.isEnded,
         )
         if (playbackSnapshot.isEnded) {
-            // Desktop: a link that "ends" within seconds of starting (expired / blocked segments) failed;
-            // try the next source instead of treating it as finished.
-            if (isDesktop && playbackSnapshot.positionMs < 5_000L &&
-                (playbackSnapshot.durationMs <= 0L || playbackSnapshot.durationMs > 60_000L)
-            ) {
-                showErrorUnlessSourceFallback("This link stopped right after it started.")
-                return@LaunchedEffect
-            }
             flushWatchProgress(TrackingScrobbleAction.STOP)
             previousIsPlaying = false
             pendingSeekScrobbleRestart = false

@@ -1164,6 +1164,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     std::atomic<double> _cachedSpeed;
     std::atomic_bool _cachedPaused;
     std::atomic_bool _cachedLoading;
+    std::atomic_bool _firstFrameShown{false};
     std::atomic_bool _cachedEnded;
     std::mutex _subtitleStyleMutex;
     BOOL _hasAppliedSubtitleStyle;
@@ -2301,6 +2302,14 @@ static void nuvioMpvWakeup(void *ctx) {
                 }
                 break;
             }
+            case MPV_EVENT_START_FILE:
+                _firstFrameShown.store(false);
+                [self sendPlayerEvent:@"mpvStartFile" value:0];
+                break;
+            case MPV_EVENT_PLAYBACK_RESTART:
+                _firstFrameShown.store(true);
+                [self sendPlayerEvent:@"mpvPlaybackRestart" value:0];
+                break;
             case MPV_EVENT_END_FILE: {
                 const auto *end = static_cast<const mpv_event_end_file *>(event->data);
                 if (end && end->reason == MPV_END_FILE_REASON_ERROR) {
@@ -2528,7 +2537,7 @@ static void nuvioMpvWakeup(void *ctx) {
     BOOL bufferingCache = [self flagProperty:"paused-for-cache" fallback:NO];
     BOOL fileReady = duration > 0.0
         || [self int64Property:"track-list/count" fallback:0] > 0;
-    return !fileReady || (idle && !paused && !eofReached) || bufferingCache;
+    return !_firstFrameShown.load() || !fileReady || (idle && !paused && !eofReached) || bufferingCache;
 }
 
 - (BOOL)isEnded {

@@ -69,18 +69,18 @@ internal object DesktopHlsProxy {
      */
     fun needsProxy(url: String, headers: Map<String, String>): Boolean = runCatching {
         var playlistUrl = url
-        var text = String(fetch(playlistUrl, headers)?.takeIf { it.first in 200..299 }?.second ?: return false)
+        var text = String(fetch(playlistUrl, headers, timeoutSeconds = 3)?.takeIf { it.first in 200..299 }?.second ?: return false)
         if (text.contains("#EXT-X-STREAM-INF")) {
             val variant = text.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return false
             playlistUrl = URI(playlistUrl).resolve(variant).toString()
-            text = String(fetch(playlistUrl, headers)?.takeIf { it.first in 200..299 }?.second ?: return false)
+            text = String(fetch(playlistUrl, headers, timeoutSeconds = 3)?.takeIf { it.first in 200..299 }?.second ?: return false)
         }
         if (text.lines().any { it.startsWith("#EXT-X-KEY") && !it.contains("METHOD=NONE") } || text.contains("#EXT-X-MAP")) {
             return false
         }
         val segment = text.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return false
         // Read enough of the first segment to find where the real MPEG-TS starts.
-        val head = fetch(URI(playlistUrl).resolve(segment).toString(), headers + ("Range" to "bytes=0-65535"))?.second ?: return false
+        val head = fetch(URI(playlistUrl).resolve(segment).toString(), headers + ("Range" to "bytes=0-65535"), timeoutSeconds = 3)?.takeIf { it.first in 200..299 }?.second ?: return false
         isDisguisedTs(head).also { log.i { "HLS first segment disguised=$it" } }
     }.getOrDefault(false)
 
@@ -200,8 +200,8 @@ internal object DesktopHlsProxy {
         }
     }
 
-    private fun fetch(url: String, headers: Map<String, String>): Triple<Int, ByteArray, String>? = runCatching {
-        val builder = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(40)).GET()
+    private fun fetch(url: String, headers: Map<String, String>, timeoutSeconds: Long = 40): Triple<Int, ByteArray, String>? = runCatching {
+        val builder = HttpRequest.newBuilder(URI(url)).timeout(Duration.ofSeconds(timeoutSeconds)).GET()
         headers.forEach { (k, v) ->
             if (!k.equals("host", true) && !k.equals("connection", true) && !k.equals("content-length", true)) {
                 runCatching { builder.header(k, v) }
@@ -209,7 +209,7 @@ internal object DesktopHlsProxy {
         }
         val response = client.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray())
         Triple(response.statusCode(), response.body(), response.uri().toString())
-    }.onFailure { log.w { "upstream failed: ${it.message}" } }.getOrNull()
+    }.onFailure { log.w { "HLS upstream request failed: ${it::class.simpleName}" } }.getOrNull()
 
     private fun rewritePlaylist(text: String, baseUrl: String, session: String): String {
         val base = URI(baseUrl)

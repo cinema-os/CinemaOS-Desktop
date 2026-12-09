@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 private const val SOURCE_FALLBACK_POLL_COUNT = 30
 private const val SOURCE_FALLBACK_POLL_INTERVAL_MS = 500L
 
+private val SourceLogUrl = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
 private val log = Logger.withTag("PlayerSourceFallback")
 
 /**
@@ -60,8 +61,16 @@ internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: 
     controlsVisible = true
 }
 
+internal fun PlayerScreenRuntime.logDesktopSourceFailure(message: String?) {
+    log.w {
+        "source_failed provider=$activeProviderName label=$activeStreamTitle " +
+            "linkHash=${activeSourceUrl.hashCode()} reason=${message.orEmpty().replace(SourceLogUrl, "<url>")}"
+    }
+}
+
 /** Shows [message] as the playback error unless the next matching source is tried instead. */
 internal fun PlayerScreenRuntime.showErrorUnlessSourceFallback(message: String?) {
+    if (isDesktop) logDesktopSourceFailure(message)
     if (tryNextUsenetReleaseAfterError(message)) return
     if (tryFallbackToNextSourceAfterError(message)) return
     errorMessage = message
@@ -180,6 +189,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     }
                 }
                 val url = playable?.playableDirectUrl
+                if (activeSourceUrl != failedUrl || activeVideoId != videoId) return@launch
                 if (playable == null || url.isNullOrBlank() || url == failedUrl) {
                     log.d { "Fallback source from ${next.addonName} has no playable link, trying the next one" }
                     continue
@@ -191,6 +201,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
         } finally {
             PlayerStreamsRepository.stopSourcesLoading()
         }
+        if (activeSourceUrl != failedUrl || activeVideoId != videoId) return@launch
         // The last source that failed may have been saved for reuse.
         removeFailedStreamFromCache()
         errorMessage = message

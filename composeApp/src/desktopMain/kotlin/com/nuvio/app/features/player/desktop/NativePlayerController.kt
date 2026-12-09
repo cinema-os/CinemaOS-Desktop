@@ -116,6 +116,8 @@ internal class NativePlayerController(
     /** The source the running native player (and its event sink) was created for. */
     @Volatile
     private var sinkRoot: PendingSource? = null
+    @Volatile private var dispatchedSource: PendingSource? = null
+    @Volatile private var readySource: PendingSource? = null
     @Volatile
     private var fallbackUserAgentHostToRemember: String? = null
     @Volatile
@@ -147,33 +149,46 @@ internal class NativePlayerController(
     private fun eventSinkFor(source: PendingSource): NativePlayerEventSink {
         val errorLog = MpvErrorLog()
         return object : NativePlayerEventSink {
+            @Volatile private var eventSource: PendingSource? = null
+
             override fun onPlayerEvent(type: String, value: Double) {
-                val logLine = errorLog.logLine()
-                val errorMessage = if (type == "mpvEndFileError") {
-                    mpvEndFileErrorMessage(value.toInt(), logLine).also { message ->
-                        log.w { "mpv_error code=${value.toInt()} source=${source.sourceUrl.toPlaybackLogKey()} message=${message.replace('\n', ' ')}" }
+                when (type) {
+                    "mpvStartFile" -> {
+                        if (sinkRoot !== source) return
+                        eventSource = dispatchedSource
+                        errorLog.clear()
+                        return
                     }
-                } else {
-                    null
-                }
-                SwingUtilities.invokeLater {
-                    if (errorMessage != null) {
-                        // After a live source switch the same native player (and this sink) plays the new link.
-                        val current = pendingSource?.takeIf { it === source || (it.liveSwitch && sinkRoot === source) }
-                        if (!releaseRequested && current != null &&
-                            !retryWithHlsCompatibility(current) &&
-                            !retryWithOtherUserAgent(current, mpvHttpStatusCode(logLine))
-                        ) {
-                            current.onError(errorMessage)
+                    "mpvPlaybackRestart" -> {
+                        val current = eventSource
+                        if (current != null && current === pendingSource && readySource !== current) {
+                            readySource = current
+                            log.i { "first_frame label=${current.sourceLabel} link=${current.sourceUrl.toPlaybackLogKey()}" }
                         }
-                    } else {
-                        handlePlayerEvent(type, value)
+                        return
+                    }
+                    "mpvEndFileError" -> {
+                        val failed = eventSource ?: return
+                        if (failed !== pendingSource) return
+                        val logLine = errorLog.logLine()
+                        val code = value.toInt()
+                        val httpStatus = mpvHttpStatusCode(logLine)
+                        log.w { "mpv_end_file code=$code http=$httpStatus label=${failed.sourceLabel} link=${failed.sourceUrl.toPlaybackLogKey()}" }
+                        SwingUtilities.invokeLater {
+                            if (!releaseRequested && pendingSource === failed &&
+                                !retryWithHlsCompatibility(failed) && !retryWithOtherUserAgent(failed, httpStatus)
+                            ) {
+                                failed.onError(mpvEndFileErrorMessage(code, logLine))
+                            }
+                        }
+                        return
                     }
                 }
+                SwingUtilities.invokeLater { handlePlayerEvent(type, value) }
             }
 
             override fun onPlayerLog(prefix: String, level: Int, text: String) {
-                val current = pendingSource?.takeIf { it === source || (it.liveSwitch && sinkRoot === source) }
+                val current = eventSource?.takeIf { it === pendingSource && sinkRoot === source }
                 if (current != null && isDesktopHlsExtensionError(text)) {
                     hlsExtensionRejectedSource = current
                 }
@@ -185,6 +200,7 @@ internal class NativePlayerController(
 
     fun attach(
         sourceUrl: String,
+        sourceLabel: String,
         sourceHeaders: Map<String, String>,
         // libmpv `demuxer-lavf-o` value (ClearKey keys), empty for clear streams.
         lavfOptions: String = "",
@@ -206,6 +222,7 @@ internal class NativePlayerController(
         attachSource(
             PendingSource(
                 sourceUrl = sourceUrl,
+                sourceLabel = sourceLabel,
                 headerLines = sentHeaders.toHeaderLines(),
                 lavfOptions = lavfOptions,
                 requestedHeaders = requestedHeaders,
@@ -242,6 +259,23 @@ internal class NativePlayerController(
                 pending.sourceUrl
             }
 
+    private fun logSourceAttempt(source: PendingSource, url: String) {
+        fun target(value: String): String =
+            runCatching { java.net.URI(value).host }.getOrNull().orEmpty().ifBlank { "local" }
+        val headers = source.headerLines.toHeaderMap().entries.joinToString { (key, value) ->
+            val safeValue = when (key.lowercase()) {
+                "origin", "referer", "referrer" -> target(value)
+                "user-agent" -> value.replace('\n', ' ').replace('\r', ' ').take(180)
+                else -> "<redacted>"
+            }
+            "$key=$safeValue"
+        }
+        log.i {
+            "source_attempt label=${source.sourceLabel} origin=${target(source.sourceUrl)} " +
+                "final=${target(url)} ${url.toPlaybackLogKey()} proxy=${url != source.sourceUrl && target(url) == "127.0.0.1"} headers=[$headers]"
+        }
+    }
+
     private fun isDisguisingAnimeCdn(pending: PendingSource): Boolean {
         val haystack = (pending.sourceUrl + " " + pending.headerLines.joinToString(" ")).lowercase()
         return AnimeDisguiseHosts.any { it in haystack }
@@ -259,6 +293,7 @@ internal class NativePlayerController(
 
     fun switchSource(
         sourceUrl: String,
+        sourceLabel: String,
         sourceHeaders: Map<String, String>,
         lavfOptions: String,
         playWhenReady: Boolean,
@@ -271,6 +306,7 @@ internal class NativePlayerController(
         val requestedHeaders = DesktopPlaybackUserAgent.withDefaultUserAgent(sourceHeaders)
         val next = base.copy(
             sourceUrl = sourceUrl,
+            sourceLabel = sourceLabel,
             headerLines = requestedHeaders.toHeaderLines(),
             requestedHeaders = requestedHeaders,
             fallbackFromHostCache = false,
@@ -287,6 +323,11 @@ internal class NativePlayerController(
             pendingSource = next
             lastSource = next
         }
+        enqueueLiveLoad(current, next)
+        return true
+    }
+
+    private fun enqueueLiveLoad(current: Long, next: PendingSource) {
         Thread({
             val url = resolvePlaybackUrl(next)
             fun quote(v: String) = "%${v.toByteArray(Charsets.UTF_8).size}%$v"
@@ -294,12 +335,14 @@ internal class NativePlayerController(
                 if (next.headerLines.isNotEmpty()) {
                     add("http-header-fields=" + quote(next.headerLines.joinToString(",") { it.replace("\\", "\\\\").replace(",", "\\,") }))
                 }
-                if (lavfOptions.isNotEmpty()) add("demuxer-lavf-o=" + quote(lavfOptions))
+                if (next.lavfOptions.isNotEmpty()) add("demuxer-lavf-o=" + quote(next.lavfOptions))
                 if (next.initialPositionMs > 0) add("start=" + String.format(java.util.Locale.ROOT, "%.3f", next.initialPositionMs / 1000.0))
-                add("pause=" + if (playWhenReady) "no" else "yes")
+                add("pause=" + if (next.playWhenReady) "no" else "yes")
             }.joinToString(",")
             val result = synchronized(liveLoadLock) {
                 if (pendingSource !== next || handle != current || releaseRequested) return@Thread
+                logSourceAttempt(next, url)
+                dispatchedSource = next
                 runCatching {
                     NativePlayerBridge.mpvCommand(current, arrayOf("loadfile", url, "replace", "-1", options))
                 }.getOrElse { -1 }
@@ -313,7 +356,22 @@ internal class NativePlayerController(
                 log.i { "switched source in the running player" }
             }
         }, "player-switch-source").apply { isDaemon = true }.start()
-        return true
+    }
+
+    private fun retrySameSource(source: PendingSource) {
+        if (!canSwitchLive) {
+            attachSource(source.copy(liveSwitch = false))
+            return
+        }
+        val next = source.copy(liveSwitch = true)
+        val current = synchronized(lifecycleLock) {
+            if (releaseRequested) return
+            sourceStartedAtMs = System.currentTimeMillis()
+            pendingSource = next
+            lastSource = next
+            handle
+        }
+        enqueueLiveLoad(current, next)
     }
 
     private fun retryWithHlsCompatibility(source: PendingSource): Boolean {
@@ -324,7 +382,7 @@ internal class NativePlayerController(
         val position = readState(source.initialPositionMs) {
             NativePlayerBridge.positionMs(it).takeIf { it > 0 } ?: source.initialPositionMs
         }
-        attachSource(source.copy(lavfOptions = options, initialPositionMs = position))
+        retrySameSource(source.copy(lavfOptions = options, initialPositionMs = position))
         return true
     }
 
@@ -348,7 +406,7 @@ internal class NativePlayerController(
                 "${if (source.fallbackFromHostCache) "browser" else "fallback"} User-Agent after HTTP $httpStatus"
         }
         fallbackUserAgentHostToRemember = source.sourceUrl.takeIf { !source.fallbackFromHostCache }
-        attachSource(
+        retrySameSource(
             source.copy(
                 headerLines = retryHeaders.toHeaderLines(),
                 fallbackFromHostCache = false,
@@ -518,10 +576,15 @@ internal class NativePlayerController(
         val createWorker = Thread({
             try {
                 runCatching {
+                    // Off the EDT: HLS disguise checks do network requests.
+                    val url = resolvePlaybackUrl(pending)
+                    if (releaseRequested || pendingSource !== pending) return@Thread
+                    logSourceAttempt(pending, url)
+                    dispatchedSource = pending
+                    sinkRoot = pending
                     nativeCreate(
                         hostViewPtr,
-                        // Off the EDT: HLS variant pick / disguise check do network requests.
-                        resolvePlaybackUrl(pending),
+                        url,
                         pending.headerLines.toTypedArray(),
                         pending.lavfOptions,
                         pending.playWhenReady,
@@ -530,7 +593,7 @@ internal class NativePlayerController(
                         pending.decoderPriority,
                         pending.nvidiaRtxSuperResolutionEnabled,
                         pending.nvidiaRtxHdrEnabled,
-                        eventSinkFor(pending).also { sinkRoot = pending },
+                        eventSinkFor(pending),
                     ).also { if (it == 0L) error("Native player did not return a handle.") }
                 }.onSuccess { created ->
                     val accepted = synchronized(lifecycleLock) {
@@ -978,6 +1041,8 @@ internal class NativePlayerController(
     }
 
     fun snapshot(): PlayerPlaybackSnapshot = readState(PlayerPlaybackSnapshot(isLoading = true)) { current ->
+        val source = pendingSource
+        if (source != null && readySource !== source) return@readState PlayerPlaybackSnapshot(isLoading = true)
         val isLoading = NativePlayerBridge.isLoading(current)
         // Right after a source starts (new player or live switch) mpv can still report the previous
         // file's end; ignore it briefly so one dead link doesn't cascade through every source.
@@ -991,9 +1056,9 @@ internal class NativePlayerController(
             )
         if (prematureEnd) {
             SwingUtilities.invokeLater {
-                val source = pendingSource
-                if (!releaseRequested && handle == current && source != null && reportedPrematureEnd !== source) {
+                if (!releaseRequested && handle == current && source != null && source === pendingSource && reportedPrematureEnd !== source) {
                     reportedPrematureEnd = source
+                    log.w { "premature_end label=${source.sourceLabel} positionMs=$position durationMs=$duration" }
                     if (!retryWithHlsCompatibility(source)) {
                         source.onError("The stream stopped before the end of playback. Try a different source.")
                     }
@@ -1627,6 +1692,7 @@ private fun Int.toHexByte(): String {
 
 private data class PendingSource(
     val sourceUrl: String,
+    val sourceLabel: String,
     val headerLines: List<String>,
     val requestedHeaders: Map<String, String>,
     val fallbackFromHostCache: Boolean,
@@ -2466,6 +2532,6 @@ private fun String.toJsonString(): String =
     }
 
 /** Anime stream hosts known to disguise MPEG-TS segments (matched in the URL or Referer/Origin). */
-private val AnimeDisguiseHosts = listOf("megaplay", "nexabloom", "megacloud", "rapid-cloud", "vidwish", "anineko")
+private val AnimeDisguiseHosts = listOf("megaplay", "nexabloom", "shiora.top", "megacloud", "rapid-cloud", "vidwish", "anineko")
 
 private const val SOURCE_END_GRACE_MS = 4_000L

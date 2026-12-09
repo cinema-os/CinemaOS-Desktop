@@ -50,8 +50,10 @@ typedef enum mpv_event_id {
     MPV_EVENT_NONE = 0,
     MPV_EVENT_SHUTDOWN = 1,
     MPV_EVENT_LOG_MESSAGE = 2,
+    MPV_EVENT_START_FILE = 6,
     MPV_EVENT_END_FILE = 7,
     MPV_EVENT_VIDEO_RECONFIG = 17,
+    MPV_EVENT_PLAYBACK_RESTART = 21,
 } mpv_event_id;
 
 typedef enum mpv_end_file_reason {
@@ -1234,7 +1236,7 @@ public:
         bool idle = flagProperty("core-idle", true);
         bool bufferingCache = flagProperty("paused-for-cache", false);
         bool fileReady = doubleProperty("duration", 0.0) > 0.0 || int64Property("track-list/count", 0) > 0;
-        return !fileReady || (idle && !paused && !eofReached) || bufferingCache;
+        return !firstFrameShown.load() || !fileReady || (idle && !paused && !eofReached) || bufferingCache;
     }
 
     bool isEnded() {
@@ -1491,6 +1493,7 @@ private:
     mpv_handle *mpv = nullptr;
     std::thread eventThread;
     std::atomic_bool stopping = false;
+    std::atomic_bool firstFrameShown = false;
     bool rtxSuperResolution = false;
     bool rtxHdr = false;
     std::string appliedVideoFilter;
@@ -2195,7 +2198,13 @@ private:
             if (event->event_id == MPV_EVENT_VIDEO_RECONFIG) {
                 updateRtxVideoFilter();
             }
-            if (event->event_id == MPV_EVENT_END_FILE) {
+            if (event->event_id == MPV_EVENT_START_FILE) {
+                firstFrameShown.store(false);
+                sendPlayerEvent("mpvStartFile", 0);
+            } else if (event->event_id == MPV_EVENT_PLAYBACK_RESTART) {
+                firstFrameShown.store(true);
+                sendPlayerEvent("mpvPlaybackRestart", 0);
+            } else if (event->event_id == MPV_EVENT_END_FILE) {
                 const auto *end = static_cast<const mpv_event_end_file *>(event->data);
                 if (end && end->reason == MPV_END_FILE_REASON_ERROR) {
                     sendPlayerEvent("mpvEndFileError", end->error);
