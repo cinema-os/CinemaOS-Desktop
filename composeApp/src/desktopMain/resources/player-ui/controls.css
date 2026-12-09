@@ -3920,6 +3920,10 @@ svg {
 #sourceModal.player-side-modal { justify-content: center; background: rgba(0, 0, 0, .72); }
 #sourceModal.player-side-modal .player-side-panel {
   width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  overflow: hidden;
   border-radius: 0;
   padding: 28px 44px;
   background: transparent;
@@ -3929,7 +3933,7 @@ svg {
 }
 #sourceModal .source-columns { flex: 1 1 auto; min-height: 0; display: flex; gap: 8px; margin-top: 12px; }
 #sourceModal .source-provider-column {
-  flex: 0 0 164px;
+  flex: 0 0 230px;
   flex-direction: column;
   gap: 6px;
   overflow-x: hidden;
@@ -3948,6 +3952,10 @@ svg {
   background: transparent;
   color: rgba(255, 255, 255, .7);
   font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
 }
 #sourceModal .source-provider-column .filter-chip.selected,
 #sourceModal .source-provider-column .filter-chip.selected:hover:not(:disabled) {
@@ -3955,7 +3963,8 @@ svg {
   color: #fff !important;
   font-weight: 700;
 }
-#sourceModal #sourceList { flex: 1 1 auto; min-width: 0; }
+#sourceModal #sourceList { flex: 1 1 auto; min-width: 0; overflow-x: hidden; position: relative; }
+#sourceModal .source-virtual-row { box-sizing: border-box; padding-right: 8px; }
 .source-card {
   display: flex;
   align-items: center;

@@ -146,12 +146,8 @@ internal fun DesktopBrowseMenu(
     onProvidersClick: () -> Unit,
     onCalendarClick: () -> Unit,
 ) {
-    val hoverSource = remember { MutableInteractionSource() }
-    val hovered by hoverSource.collectIsHoveredAsState()
-    LaunchedEffect(hovered) {
-        if (hovered) onOpen()
-    }
-    Box(Modifier.fillMaxWidth().height(28.dp).hoverable(hoverSource)) {
+    // Opens only on click (the Browse button sets expanded); hovering does nothing.
+    Box(Modifier.fillMaxWidth().height(28.dp)) {
         val menuShape = RoundedCornerShape(24.dp)
         val firstItem = remember { FocusRequester() }
         val colors = MaterialTheme.colorScheme

@@ -2110,6 +2110,16 @@ const requestSourceVirtualRender = () => {
   sourceVirtualRenderRaf = window.requestAnimationFrame(renderSourceVirtualRows);
 };
 
+
+// Opens the Sources panel on the group of the link that is playing.
+const openSourcesPanel = () => {
+  const current = normalizeItems(state.sourceItems).find(item => item.isCurrent);
+  sourceFilterId = current ? String(current.filterId || "") : "";
+  if (sourceList) sourceList.scrollTop = 0;
+  openPlayerModal("sources");
+  send("sources", 0);
+};
+
 const renderSourceModal = (modalOpened = false) => {
   sourcePanelTitle.textContent = state.sourcesPanelTitle || "Sources";
   sourceReloadButton.textContent = state.reloadLabel || "Reload";
@@ -2139,6 +2149,9 @@ const renderSourceModal = (modalOpened = false) => {
   if (sourceFilterId) {
     items = items.filter(item => String(item.filterId || "") === sourceFilterId);
   }
+  // The link that is playing goes first.
+  const currentIndex = items.findIndex(item => item.isCurrent);
+  if (currentIndex > 0) items = [items[currentIndex], ...items.slice(0, currentIndex), ...items.slice(currentIndex + 1)];
   if (items.length === 0) {
     sourceVirtualItems = [];
     sourceVirtualSpacer = null;
@@ -3508,9 +3521,7 @@ document.querySelectorAll("[data-command]").forEach(button => {
       return;
     }
     if (command === "sources") {
-      sourceFilterId = "";
-      openPlayerModal("sources");
-      send("sources", 0);
+      openSourcesPanel();
       return;
     }
     if (command === "episodes") {
@@ -4620,9 +4631,7 @@ document.addEventListener("keydown", event => {
     if (activeModal === "sources") {
       closePlayerModal(true);
     } else {
-      sourceFilterId = "";
-      openPlayerModal("sources");
-      send("sources", 0);
+      openSourcesPanel();
     }
     return;
   }

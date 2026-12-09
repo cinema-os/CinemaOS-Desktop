@@ -304,7 +304,8 @@ internal object CinemaKit {
         }
         val out = ArrayList<DirectLink>()
         for (u in fast) if (u != null) out += DirectLink(u, "10Gbps", file)
-        out += direct
+        // PixelDrain answers 403 to players for busy files (it wants its captcha), so try it last.
+        out += direct.sortedBy { it.server == "PixelDrain" }
         return out
     }
 
