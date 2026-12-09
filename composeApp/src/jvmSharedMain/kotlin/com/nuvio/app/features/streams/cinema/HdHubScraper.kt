@@ -79,6 +79,8 @@ class HdHubScraper(private val http: CinemaHttp) : CinemaScraper {
         }
         val cands = all
             .filter { !Regex("download only", RegexOption.IGNORE_CASE).containsMatchIn(it.host + " " + it.label) }
+            // HubDrive / HubCDN / HubCloud file pages are HTML (and mostly "File not found" now), never media for mpv.
+            .filter { it.isHls || !PAGE_LINK.containsMatchIn(it.url) }
             .sortedBy { rank(it.n) }
             .take(MAX_CANDIDATES)
 
@@ -169,6 +171,10 @@ class HdHubScraper(private val http: CinemaHttp) : CinemaScraper {
     private companion object {
         const val BASE = "https://hdhub.thevolecitor.qzz.io/eyJ0b3Jib3giOiJ1bnNldCIsInF1YWxpdGllcyI6IjIxNjBwLDEwODBwLDcyMHAiLCJzb3J0IjoiZGVzYyJ9"
         const val MAX_CANDIDATES = 120
+        val PAGE_LINK = Regex(
+            "^https?://[^/]*(hubdrive|hubcdn|hblinks|greenmotors)[^/]*/|^https?://[^/]*hubcloud[^/]*/(drive|video|file)/",
+            RegexOption.IGNORE_CASE
+        )
         const val ANSWER_TIMEOUT_MS = 8_000L
         const val SKIP_MS = 5 * 60_000L
 
