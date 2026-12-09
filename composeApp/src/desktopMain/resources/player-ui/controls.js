@@ -219,6 +219,14 @@ const playerToastText = document.getElementById("playerToastText");
 let state = {
   title: "",
   episodeText: "",
+  nowPlayingKey: "",
+  nowPlayingLabel: "",
+  nowPlayingLogo: "",
+  nowPlayingEpisode: "",
+  nowPlayingYear: "",
+  nowPlayingGenres: [],
+  nowPlayingRuntime: "",
+  nowPlayingRating: "",
   streamTitle: "",
   providerName: "",
   pauseOverlayEnabled: false,
@@ -1006,37 +1014,79 @@ const resetPauseMetadataTimer = () => {
   pauseMetadataEligibilityKey = "";
 };
 
-// "Now playing" card (as on the TV and phone apps): slides in at the top right once playback
-// starts, stays 3 s, slides out. Shown once per title/episode, not again after a source switch.
+// The intro is consumed by media identity, so changing a stream does not replay it.
 let nowPlayingShownKey = "";
 let nowPlayingTimer = 0;
+
+const nowPlayingMetaText = () => {
+  const rawRuntime = String(state.nowPlayingRuntime || "").trim();
+  const minutes = /^(\d+)\s*(?:min)?$/.exec(rawRuntime);
+  const total = minutes ? Number(minutes[1]) : 0;
+  const hours = Math.floor(total / 60);
+  const runtime = minutes ? `${hours ? `${hours}h ` : ""}${total % 60}m` : rawRuntime;
+  const genres = Array.isArray(state.nowPlayingGenres) ? state.nowPlayingGenres.slice(0, 2).join(", ") : "";
+  return [String(state.nowPlayingYear || "").slice(0, 4), genres, runtime].filter(Boolean).join("  •  ");
+};
+
 const syncNowPlayingCard = showOpening => {
   const card = document.getElementById("nowPlayingCard");
   if (!card) return;
-  const key = `${state.title || ""}|${state.episodeText || ""}`;
-  if (!state.title || showOpening || state.isLoading || !state.isPlaying || key === nowPlayingShownKey) return;
-  nowPlayingShownKey = key;
+  const key = state.nowPlayingKey || `${state.title || ""}|${state.episodeText || ""}`;
+  const eligible = state.title && !showOpening && !state.isLoading && state.isPlaying;
+  const hide = () => {
+    card.classList.remove("visible");
+    card.setAttribute("aria-hidden", "true");
+    nowPlayingTimer = 0;
+  };
+
+  if (key !== nowPlayingShownKey) {
+    clearTimeout(nowPlayingTimer);
+    if (!eligible) {
+      hide();
+      return;
+    }
+    nowPlayingShownKey = key;
+    card.classList.add("visible");
+    card.setAttribute("aria-hidden", "false");
+    nowPlayingTimer = setTimeout(hide, 3000);
+  } else if (!nowPlayingTimer) {
+    return;
+  }
+
   const logo = document.getElementById("nowPlayingLogo");
   const title = document.getElementById("nowPlayingTitle");
-  const logoUrl = state.pauseOverlayLogo || "";
-  title.textContent = state.title;
-  title.hidden = Boolean(logoUrl);
-  logo.hidden = !logoUrl;
-  if (logoUrl) {
-    logo.onerror = () => { logo.hidden = true; title.hidden = false; };
-    logo.src = logoUrl;
+  const logoUrl = state.nowPlayingLogo || "";
+  if (logoUrl !== (logo.getAttribute("src") || "")) {
+    logo.onload = () => {
+      logo.hidden = false;
+      title.hidden = true;
+    };
+    logo.onerror = () => {
+      logo.hidden = true;
+      title.hidden = false;
+    };
+    logo.hidden = true;
+    title.hidden = false;
+    if (logoUrl) logo.src = logoUrl;
+    else logo.removeAttribute("src");
   }
-  const episode = [state.pauseOverlayEpisodeInfo || state.episodeText, state.pauseOverlayEpisodeTitle]
-    .filter(Boolean).join("  •  ");
+  title.textContent = state.title;
+  logo.alt = state.title;
+  document.getElementById("nowPlayingEyebrow").textContent = state.nowPlayingLabel;
+
   const episodeEl = document.getElementById("nowPlayingEpisode");
-  episodeEl.textContent = episode;
-  episodeEl.hidden = !episode;
-  const meta = document.getElementById("nowPlayingMeta");
-  meta.textContent = state.providerName || "";
-  meta.hidden = !state.providerName;
-  card.classList.add("visible");
-  clearTimeout(nowPlayingTimer);
-  nowPlayingTimer = setTimeout(() => card.classList.remove("visible"), 3000);
+  episodeEl.textContent = state.nowPlayingEpisode;
+  episodeEl.hidden = !state.nowPlayingEpisode;
+
+  const details = document.getElementById("nowPlayingDetails");
+  const metaText = nowPlayingMetaText();
+  details.textContent = metaText;
+  details.hidden = !metaText;
+  const rating = Number(state.nowPlayingRating);
+  const hasRating = Number.isFinite(rating) && rating > 0;
+  document.getElementById("nowPlayingRatingValue").textContent = hasRating ? rating.toFixed(1) : "";
+  document.getElementById("nowPlayingRating").hidden = !hasRating;
+  document.getElementById("nowPlayingMeta").hidden = !metaText && !hasRating;
 };
 
 const syncPauseMetadataTimer = showOpening => {

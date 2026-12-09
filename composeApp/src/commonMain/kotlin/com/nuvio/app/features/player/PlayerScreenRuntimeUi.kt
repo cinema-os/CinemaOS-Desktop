@@ -112,7 +112,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
 
     val introKey = "${activeVideoId ?: parentMetaId ?: title}:$activeSeasonNumber:$activeEpisodeNumber"
     // Same logo the loading screen shows.
-    val nowPlayingLogo = logo ?: metaUiState.meta?.logo
+    val nowPlayingMeta = metaUiState.meta
+    val nowPlayingLogo = logo?.takeIf { it.isNotBlank() } ?: nowPlayingMeta?.logo
+    val nowPlayingEpisode = if (isEpisode) "S$seasonNumber E$episodeNumber" +
+        (episodeTitle?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()) else ""
     val (introVisible, introComplete) = rememberPlaybackTitleIntro(
         contentKey = introKey,
         ready = !isDesktop && playbackSnapshot.isPlaying && !playbackSnapshot.isLoading && !controlsVisible &&
@@ -340,6 +343,14 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         streamInfoSections = streamInfoSections,
         title = title,
         episodeText = episodeText,
+        nowPlayingKey = introKey,
+        nowPlayingLabel = stringResource(Res.string.player_now_playing),
+        nowPlayingLogo = nowPlayingLogo,
+        nowPlayingEpisode = nowPlayingEpisode,
+        nowPlayingYear = nowPlayingMeta?.releaseInfo?.take(4),
+        nowPlayingGenres = nowPlayingMeta?.genres.orEmpty().take(2),
+        nowPlayingRuntime = nowPlayingMeta?.runtime,
+        nowPlayingRating = nowPlayingMeta?.imdbRating ?: nowPlayingMeta?.tmdbRating,
         streamTitle = activeStreamTitle,
         providerName = activeProviderName,
         pauseOverlayEnabled = playerSettingsUiState.pauseOverlayEnabled && stillWatchingCountdown == null,
@@ -757,7 +768,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         Box(modifier = videoModifier) {
             PlaybackTitleOverlay(
                 title = title,
-                episode = if (isEpisode) "S$activeSeasonNumber E$activeEpisodeNumber${activeEpisodeTitle?.let { " · $it" }.orEmpty()}" else null,
+                episode = nowPlayingEpisode.takeIf { it.isNotBlank() },
                 visible = introVisible,
                 logoUrl = nowPlayingLogo,
                 metaLine = metaUiState.meta?.let { playbackTitleMetaLine(it.releaseInfo, it.genres, it.runtime) }.orEmpty(),
