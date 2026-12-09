@@ -2185,21 +2185,134 @@ const renderEpisodeList = (modalOpened = false) => {
     return;
   }
 
-  if (!compareArrays(currentEpisodeItems, items)) {
-    episodeList.textContent = "";
-    items.forEach(item => appendEpisodeRow(episodeList, item));
+  const episodesChanged = !compareArrays(currentEpisodeItems, items);
+  if (episodesChanged || modalOpened) {
     currentEpisodeItems = items;
-
-    window.requestAnimationFrame(() => {
-      const selectedEpisode = episodeList.querySelector(".track-row.episode-row.selected");
-      if (selectedEpisode) {
-        scrollChildIntoContainer(episodeList, selectedEpisode, "y");
-      } else {
-        episodeList.scrollTop = 0;
-      }
-    });
+    const current = items.findIndex(item => item.isCurrent);
+    if (episodesChanged || modalOpened || episodeDeckFocus >= items.length) episodeDeckFocus = Math.max(0, current);
+    renderEpisodeDeck();
   }
 };
+
+// Phone-style episode deck (CinemaosEpisodesDeck): a fanned row of 16:9 cards around the
+// focused episode, plus a strip of episode numbers. Click a side card to focus it, click the
+// focused card (or press Enter) to play it; Left/Right move the focus.
+let episodeDeckFocus = 0;
+
+const renderEpisodeDeck = () => {
+  const items = currentEpisodeItems || [];
+  episodeList.textContent = "";
+  episodeList.classList.add("episode-deck-host");
+  if (items.length === 0) return;
+  const deck = document.createElement("div");
+  deck.className = "episode-deck";
+  // Sized from the window: the panel may still be hidden (0 wide) when this first runs.
+  const boxWidth = Math.max(320, window.innerWidth - 48);
+  const boxHeight = window.innerHeight;
+  const short = boxHeight < 320;
+  const width = Math.max(150, Math.min(520, boxWidth * (boxWidth < 640 ? 0.62 : 0.40), (boxHeight - (short ? 96 : 190)) * 16 / 9));
+  const spread = Math.min(width * 0.58, boxWidth * 0.24);
+  deck.style.setProperty("--card-width", `${width}px`);
+  items.forEach((item, index) => {
+    const offset = index - episodeDeckFocus;
+    const abs = Math.abs(offset);
+    if (abs > 3) return;
+    const card = document.createElement("button");
+    card.type = "button";
+    const focus = offset === 0;
+    card.className = `episode-card${focus ? " focus" : ""}${item.isCurrent ? " current" : ""}`;
+    card.style.zIndex = String(10 - abs);
+    card.style.opacity = abs >= 2.6 ? "0" : String(Math.max(0, 1 - abs * 0.22));
+    card.style.transform = `translateX(calc(-50% + ${offset * spread}px)) scale(${1 - abs * 0.12}) perspective(1400px) rotateY(${offset * -14}deg)`;
+    if (item.thumbnail) {
+      const image = document.createElement("img");
+      image.alt = "";
+      image.loading = "lazy";
+      if (state.blurUnwatchedEpisodes && !item.isWatched && !item.isCurrent) image.className = "blurred";
+      setImageSource(image, item.thumbnail);
+      card.appendChild(image);
+    }
+    const shade = document.createElement("span");
+    shade.className = "episode-card-shade";
+    card.appendChild(shade);
+    if (item.isCurrent) {
+      const playing = document.createElement("span");
+      playing.className = "episode-card-playing";
+      playing.textContent = state.playingLabel || "Playing";
+      card.appendChild(playing);
+    }
+    const copy = document.createElement("span");
+    copy.className = "episode-card-copy";
+    const meta = [item.code, item.released].filter(Boolean).join("  ·  ");
+    if (focus && meta) {
+      const metaLine = document.createElement("span");
+      metaLine.className = "episode-card-meta";
+      metaLine.textContent = meta.toUpperCase();
+      copy.appendChild(metaLine);
+    }
+    const title = document.createElement("span");
+    title.className = "episode-card-title";
+    const number = Number(item.episode) || 0;
+    title.textContent = number > 0 ? `${number}. ${item.title || "Episode"}` : (item.title || item.code || "Episode");
+    copy.appendChild(title);
+    if (focus && item.overview) {
+      const overview = document.createElement("span");
+      overview.className = "episode-card-overview";
+      overview.textContent = item.overview;
+      copy.appendChild(overview);
+    }
+    card.appendChild(copy);
+    if (item.isWatched) {
+      const watched = document.createElement("span");
+      watched.className = "episode-card-watched";
+      watched.appendChild(buildCheckIcon());
+      card.appendChild(watched);
+    }
+    card.addEventListener("click", event => {
+      event.stopPropagation();
+      if (focus) send("selectEpisode", Number(item.index) || 0);
+      else { episodeDeckFocus = index; renderEpisodeDeck(); }
+    });
+    deck.appendChild(card);
+  });
+  episodeList.appendChild(deck);
+
+  const strip = document.createElement("div");
+  strip.className = "episode-number-strip";
+  items.forEach((item, index) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `episode-number${index === episodeDeckFocus ? " active" : ""}${item.isCurrent ? " current" : ""}`;
+    chip.textContent = String(Number(item.episode) || index + 1);
+    chip.addEventListener("click", event => {
+      event.stopPropagation();
+      episodeDeckFocus = index;
+      renderEpisodeDeck();
+    });
+    strip.appendChild(chip);
+  });
+  episodeList.appendChild(strip);
+  window.requestAnimationFrame(() => {
+    const active = strip.querySelector(".episode-number.active");
+    if (active) scrollChildIntoContainer(strip, active, "x");
+  });
+};
+
+document.addEventListener("keydown", event => {
+  if (activeModal !== "episodes" || state.episodeStreamsVisible) return;
+  const items = currentEpisodeItems || [];
+  if (items.length === 0) return;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    episodeDeckFocus = Math.max(0, Math.min(items.length - 1, episodeDeckFocus + (event.key === "ArrowRight" ? 1 : -1)));
+    renderEpisodeDeck();
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  } else if (event.key === "Enter") {
+    send("selectEpisode", Number(items[episodeDeckFocus].index) || 0);
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}, true);
 
 const renderEpisodeStreams = (modalOpened = false) => {
   streamsPanelTitle.textContent = state.streamsPanelTitle || "Streams";
