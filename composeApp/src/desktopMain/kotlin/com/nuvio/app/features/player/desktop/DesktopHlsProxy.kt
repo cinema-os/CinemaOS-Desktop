@@ -78,28 +78,53 @@ internal object DesktopHlsProxy {
         isImageHeader(head).also { log.i { "HLS first segment disguised=$it" } }
     }.getOrDefault(false)
 
+    private val trimmedMasters = ConcurrentHashMap<String, String>()
+
     /**
-     * For a master playlist, returns the best variant's own playlist URL (highest bandwidth up to
-     * 1080p) so mpv doesn't open every variant before starting. Null when the stream should be
-     * left as is (not a master, separate audio renditions, or anything unexpected).
+     * For a master playlist with several qualities, serves (from the loopback) a trimmed master
+     * that keeps only the best variant (highest bandwidth up to 1080p) plus the audio and subtitle
+     * renditions it uses, all as absolute CDN URLs. mpv then opens one quality instead of probing
+     * every variant, while separate audio tracks and playlist subtitles still work. Null when the
+     * stream should be left as is.
      */
     fun preferredVariant(url: String, headers: Map<String, String>): String? = runCatching {
         val text = String(fetch(url, headers)?.takeIf { it.first in 200..299 }?.second ?: return null)
         if (!text.contains("#EXT-X-STREAM-INF")) return null
-        if (text.lines().any { it.startsWith("#EXT-X-MEDIA") && it.contains("TYPE=AUDIO") && it.contains("URI=") }) return null
+        val base = URI(url)
         val lines = text.lines().map { it.trim() }
-        data class Variant(val bandwidth: Long, val height: Int, val uri: String)
+        data class Variant(val inf: String, val uri: String, val bandwidth: Long, val height: Int)
         val variants = lines.mapIndexedNotNull { i, line ->
             if (!line.startsWith("#EXT-X-STREAM-INF")) return@mapIndexedNotNull null
             val uri = lines.drop(i + 1).firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return@mapIndexedNotNull null
-            val bw = Regex("[^-]BANDWIDTH=(\\d+)").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+            val bw = Regex("(?:^|[:,])BANDWIDTH=(\\d+)").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
             val h = Regex("RESOLUTION=\\d+x(\\d+)").find(line)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-            Variant(bw, h, uri)
+            Variant(line, uri, bw, h)
         }
         if (variants.size < 2) return null
-        val pool = variants.filter { it.height in 1..1080 }.ifEmpty { variants }
-        val best = pool.maxByOrNull { it.bandwidth } ?: return null
-        URI(url).resolve(best.uri).toString().also { log.i { "HLS: playing variant ${best.height}p directly" } }
+        val best = (variants.filter { it.height in 1..1080 }.ifEmpty { variants }).maxByOrNull { it.bandwidth } ?: return null
+        fun attr(name: String) = Regex("$name=\"([^\"]+)\"").find(best.inf)?.groupValues?.get(1)
+        val wantedGroups = listOfNotNull(attr("AUDIO"), attr("SUBTITLES"), attr("CLOSED-CAPTIONS"))
+        val uriAttr = Regex("URI=\"([^\"]+)\"")
+        val out = StringBuilder("#EXTM3U\n")
+        lines.forEach { line ->
+            when {
+                line.startsWith("#EXT-X-VERSION") || line.startsWith("#EXT-X-INDEPENDENT-SEGMENTS") ||
+                    line.startsWith("#EXT-X-SESSION-KEY") || line.startsWith("#EXT-X-START") ->
+                    out.append(uriAttr.replace(line) { m -> "URI=\"${base.resolve(m.groupValues[1])}\"" }).append('\n')
+                line.startsWith("#EXT-X-MEDIA") -> {
+                    val group = Regex("GROUP-ID=\"([^\"]+)\"").find(line)?.groupValues?.get(1)
+                    if (group != null && group in wantedGroups) {
+                        out.append(uriAttr.replace(line) { m -> "URI=\"${base.resolve(m.groupValues[1])}\"" }).append('\n')
+                    }
+                }
+            }
+        }
+        out.append(best.inf).append('\n').append(base.resolve(best.uri)).append('\n')
+        val id = "v" + counter.incrementAndGet().toString(36)
+        trimmedMasters[id] = out.toString()
+        if (trimmedMasters.size > 32) trimmedMasters.keys.take(trimmedMasters.size - 32).forEach { trimmedMasters.remove(it) }
+        log.i { "HLS: ${best.height}p of ${variants.size} variants, groups=${wantedGroups.size}" }
+        "http://127.0.0.1:${port()}/x/$id/master.m3u8"
     }.getOrNull()
 
     private fun isImageHeader(b: ByteArray): Boolean =
@@ -129,8 +154,12 @@ internal object DesktopHlsProxy {
         val path = requestLine.split(' ').getOrNull(1) ?: return
         val parts = path.trimStart('/').split('/')
         val out = s.getOutputStream()
-        if (parts.size < 3) return respond(out, 404, "text/plain", ByteArray(0))
+        if (parts.size < 2 || (parts[0] != "x" && parts.size < 3)) return respond(out, 404, "text/plain", ByteArray(0))
         val kind = parts[0]
+        if (kind == "x") {
+            val body = trimmedMasters[parts[1]] ?: return respond(out, 404, "text/plain", ByteArray(0))
+            return respond(out, 200, "application/vnd.apple.mpegurl", body.toByteArray())
+        }
         val headers = sessions[parts[1]] ?: emptyMap()
         val target = runCatching { dec(parts[2]) }.getOrNull() ?: return respond(out, 400, "text/plain", ByteArray(0))
         val upstream = fetch(target, headers) ?: return respond(out, 502, "text/plain", ByteArray(0))

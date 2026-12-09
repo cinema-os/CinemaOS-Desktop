@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Modifier
+import com.nuvio.app.core.ui.heroStretchOverscroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -450,10 +451,13 @@ internal fun DesktopProviderScreen(
             ),
         )
         val listState = rememberLazyListState()
+        val heroStretchState = com.nuvio.app.core.ui.rememberHeroStretchState(listState)
         // The carousel is inserted above the header once titles load; the list would keep the header
         // in view and open scrolled down. Jump back to the top when the carousel appears.
         LaunchedEffect(providerId, heroItems.isNotEmpty()) { listState.scrollToItem(0) }
         LazyColumn(
+            // Same scroll behaviour as Home: overscroll stretch + parallax driven by the list.
+            modifier = Modifier.fillMaxSize().heroStretchOverscroll(heroStretchState),
             state = listState,
             contentPadding = PaddingValues(
                 top = if (heroItems.isEmpty() && popularMovies != null && popularShows != null) topInset + 70.dp else 0.dp,
@@ -474,6 +478,8 @@ internal fun DesktopProviderScreen(
                         com.nuvio.app.features.home.components.HomeHeroSection(
                             items = heroItems,
                             viewportHeight = pageHeight,
+                            listState = listState,
+                            stretchPx = { heroStretchState.stretchPx },
                             onItemClick = onOpenMeta,
                             onItemPlay = onPlayMeta,
                             onActiveItemChange = { ambientHeroItem = it },

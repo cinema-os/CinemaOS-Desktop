@@ -31,6 +31,7 @@ import com.nuvio.app.features.catalog.fetchCatalogPage
 import com.nuvio.app.features.catalog.supportsPagination
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.core.ui.heroStretchOverscroll
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeHeroSection
 import com.nuvio.app.isDesktop
@@ -139,8 +140,12 @@ fun AnimeScreen(
     val viewportHeight = maxHeight
     val viewportWidth = maxWidth
     var ambientHeroItem by remember { mutableStateOf<MetaPreview?>(null) }
+    // Same scroll behaviour as Home: overscroll stretch + parallax driven by the list.
+    val heroStretchState = com.nuvio.app.core.ui.rememberHeroStretchState(listState)
     NuvioScreen(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().then(
+            if (heroItems.isNotEmpty()) Modifier.heroStretchOverscroll(heroStretchState) else Modifier,
+        ),
         horizontalPadding = 0.dp,
         topPadding = if (heroItems.isNotEmpty()) 0.dp else null,
         listState = listState,
@@ -155,6 +160,7 @@ fun AnimeScreen(
                     modifier = Modifier.nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
                     viewportHeight = viewportHeight,
                     listState = listState,
+                    stretchPx = { heroStretchState.stretchPx },
                     onItemClick = onPosterClick,
                     onItemPlay = onPosterPlay,
                     onActiveItemChange = { ambientHeroItem = it },
