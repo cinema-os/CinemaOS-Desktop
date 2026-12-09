@@ -228,14 +228,23 @@ internal class NativePlayerController(
                     val stripped = pending.sourceUrl.replaceFirst(Regex("^file:/{1,3}", RegexOption.IGNORE_CASE), "")
                     runCatching { java.net.URLDecoder.decode(stripped, "UTF-8") }.getOrDefault(stripped)
                 }
-            } else if (DesktopHlsProxy.looksLikeHls(pending.sourceUrl)) {
+            } else if (DesktopHlsProxy.looksLikeHls(pending.sourceUrl) && isDisguisingAnimeCdn(pending)) {
+                // Only the anime CDNs that hide TS segments behind fake headers go through the local
+                // proxy. Every other HLS link goes straight to mpv, exactly like upstream Nuvio.
                 val headerMap = pending.headerLines.toHeaderMap()
-                val direct = DesktopHlsProxy.preferredVariant(pending.sourceUrl, headerMap) ?: pending.sourceUrl
-                // Anime CDNs hide TS segments behind fake image headers; the local proxy strips them.
-                if (DesktopHlsProxy.needsProxy(direct, headerMap)) DesktopHlsProxy.wrap(direct, headerMap) else direct
+                if (DesktopHlsProxy.needsProxy(pending.sourceUrl, headerMap)) {
+                    DesktopHlsProxy.wrap(pending.sourceUrl, headerMap)
+                } else {
+                    pending.sourceUrl
+                }
             } else {
                 pending.sourceUrl
             }
+
+    private fun isDisguisingAnimeCdn(pending: PendingSource): Boolean {
+        val haystack = (pending.sourceUrl + " " + pending.headerLines.joinToString(" ")).lowercase()
+        return AnimeDisguiseHosts.any { it in haystack }
+    }
 
     /** True while a native player is running and can take a new link with loadfile. */
     val canSwitchLive: Boolean get() = handle != 0L && !releaseRequested && disposeInFlight?.isAlive != true
@@ -2391,3 +2400,6 @@ private fun String.toJsonString(): String =
         }
         append('"')
     }
+
+/** Anime stream hosts known to disguise MPEG-TS segments (matched in the URL or Referer/Origin). */
+private val AnimeDisguiseHosts = listOf("megaplay", "nexabloom", "megacloud", "rapid-cloud", "vidwish", "anineko")

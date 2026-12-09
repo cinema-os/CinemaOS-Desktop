@@ -8,8 +8,9 @@ internal fun desktopLavfOptions(
     clearKeys: String?,
 ): String {
     val options = clearKeys?.let(::clearKeyLavfOptions).orEmpty()
-    // Every HLS link (anime CDNs, not only MegaPlay) may disguise MPEG-TS segments as images/scripts.
-    return desktopHlsCompatibilityOptions(sourceUrl, options) ?: options
+    // Like upstream Nuvio: plain HLS gets no extra demuxer options (they slow start-up). The
+    // compatibility options are applied only after mpv reports a segment extension error.
+    return options
 }
 
 internal fun desktopHlsCompatibilityOptions(sourceUrl: String, currentOptions: String): String? {
