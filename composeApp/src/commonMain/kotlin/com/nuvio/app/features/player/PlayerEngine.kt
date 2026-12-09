@@ -128,6 +128,7 @@ data class PlayerControlsState(
     val title: String = "",
     val episodeText: String = "",
     val nowPlayingKey: String = "",
+    val nowPlayingEnabled: Boolean = true,
     val nowPlayingLabel: String = "",
     val nowPlayingLogo: String? = null,
     val nowPlayingEpisode: String = "",

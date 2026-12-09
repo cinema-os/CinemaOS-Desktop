@@ -253,6 +253,9 @@ actual object PlayerSettingsStorage {
         preferences?.edit()?.putFloat(ProfileScopedKey.of(playbackBrightnessKey), level)?.apply()
     }
 
+    actual fun loadDesktopPlaybackPreferences(): String? = null
+    actual fun saveDesktopPlaybackPreferences(value: String) = Unit
+
     actual fun loadShowLoadingOverlay(): Boolean? =
         preferences?.let { sharedPreferences ->
             val key = ProfileScopedKey.of(showLoadingOverlayKey)

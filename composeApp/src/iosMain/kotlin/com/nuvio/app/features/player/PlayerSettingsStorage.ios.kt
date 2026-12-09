@@ -262,6 +262,9 @@ actual object PlayerSettingsStorage {
         NSUserDefaults.standardUserDefaults.setInteger(value.toLong(), forKey = ProfileScopedKey.of(keyBase))
     }
 
+    actual fun loadDesktopPlaybackPreferences(): String? = null
+    actual fun saveDesktopPlaybackPreferences(value: String) = Unit
+
     actual fun loadShowLoadingOverlay(): Boolean? {
         val defaults = NSUserDefaults.standardUserDefaults
         val key = ProfileScopedKey.of(showLoadingOverlayKey)

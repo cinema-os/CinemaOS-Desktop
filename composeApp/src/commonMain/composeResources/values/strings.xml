@@ -2749,4 +2749,5 @@
     <string name="settings_notifications_section_test">TEST</string>
     <string name="settings_notifications_test_title">Test notification</string>
     <string name="player_now_playing">NOW PLAYING</string>
+    <string name="settings_playback_now_playing">Show Now Playing at playback start</string>
 </resources>

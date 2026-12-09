@@ -1683,6 +1683,8 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRea
         append(',')
         appendJsonField("vlcAvailable", DesktopVlcFallback.isAvailable)
         append(',')
+        appendJsonField("nowPlayingEnabled", nowPlayingEnabled)
+        append(',')
         appendJsonField("nowPlayingKey", nowPlayingKey)
         append(',')
         appendJsonField("nowPlayingLabel", nowPlayingLabel)

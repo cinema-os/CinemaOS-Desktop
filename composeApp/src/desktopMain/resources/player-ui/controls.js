@@ -220,6 +220,7 @@ let state = {
   title: "",
   episodeText: "",
   nowPlayingKey: "",
+  nowPlayingEnabled: true,
   nowPlayingLabel: "",
   nowPlayingLogo: "",
   nowPlayingEpisode: "",
@@ -804,7 +805,9 @@ const runParentalGuideAnimation = async (warnings, key, runId) => {
 
 const syncParentalGuide = showOpening => {
   const warnings = normalizedParentalWarnings();
-  const shouldShow = Boolean(state.showParentalGuide && warnings.length && !showOpening);
+  const introPending = state.nowPlayingEnabled && state.title &&
+    (nowPlayingMediaKey() !== nowPlayingShownKey || nowPlayingWarningTimer !== 0);
+  const shouldShow = Boolean(state.showParentalGuide && warnings.length && !showOpening && !introPending);
   if (!shouldShow) {
     parentalGuideRunId += 1;
     parentalGuideStartedKey = "";
@@ -1017,6 +1020,8 @@ const resetPauseMetadataTimer = () => {
 // The intro is consumed by media identity, so changing a stream does not replay it.
 let nowPlayingShownKey = "";
 let nowPlayingTimer = 0;
+let nowPlayingWarningTimer = 0;
+const nowPlayingMediaKey = () => state.nowPlayingKey || `${state.title || ""}|${state.episodeText || ""}`;
 
 const nowPlayingMetaText = () => {
   const rawRuntime = String(state.nowPlayingRuntime || "").trim();
@@ -1031,7 +1036,7 @@ const nowPlayingMetaText = () => {
 const syncNowPlayingCard = showOpening => {
   const card = document.getElementById("nowPlayingCard");
   if (!card) return;
-  const key = state.nowPlayingKey || `${state.title || ""}|${state.episodeText || ""}`;
+  const key = nowPlayingMediaKey();
   const eligible = state.title && !showOpening && !state.isLoading && state.isPlaying;
   const hide = () => {
     card.classList.remove("visible");
@@ -1039,8 +1044,18 @@ const syncNowPlayingCard = showOpening => {
     nowPlayingTimer = 0;
   };
 
+  if (!state.nowPlayingEnabled) {
+    clearTimeout(nowPlayingTimer);
+    clearTimeout(nowPlayingWarningTimer);
+    nowPlayingWarningTimer = 0;
+    nowPlayingShownKey = key;
+    hide();
+    return;
+  }
   if (key !== nowPlayingShownKey) {
     clearTimeout(nowPlayingTimer);
+    clearTimeout(nowPlayingWarningTimer);
+    nowPlayingWarningTimer = 0;
     if (!eligible) {
       hide();
       return;
@@ -1049,6 +1064,10 @@ const syncNowPlayingCard = showOpening => {
     card.classList.add("visible");
     card.setAttribute("aria-hidden", "false");
     nowPlayingTimer = setTimeout(hide, 3000);
+    nowPlayingWarningTimer = setTimeout(() => {
+      nowPlayingWarningTimer = 0;
+      renderChrome();
+    }, 3900);
   } else if (!nowPlayingTimer) {
     return;
   }
@@ -1110,7 +1129,6 @@ const syncPauseMetadataTimer = showOpening => {
 
 const renderPauseMetadataOverlay = showOpening => {
   syncPauseMetadataTimer(showOpening);
-  syncNowPlayingCard(showOpening);
 
   const logoUrl = setImageSource(pauseLogo, state.pauseOverlayLogo);
   const titleText = String(state.title || "").trim();
@@ -3053,6 +3071,7 @@ const renderChrome = () => {
   root.classList.toggle("source-visible", Boolean(!showError && !isPlaying && !state.isLoading && (state.streamTitle || state.providerName)));
   syncHiddenCursor();
   const showOpening = renderOpeningOverlay(showError);
+  syncNowPlayingCard(showOpening || showError);
   if (state.pauseOverlayEnabled || showError) renderPauseMetadataOverlay(showOpening || showError);
   syncParentalGuide(showOpening || showError);
 

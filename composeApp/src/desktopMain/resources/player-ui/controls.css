@@ -4164,18 +4164,18 @@ svg {
 .now-playing-card {
   position: absolute;
   top: 44px;
-  left: 48px;
+  right: 48px;
   z-index: 23;
   width: 46%;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 6px;
-  text-align: left;
+  text-align: right;
   pointer-events: none;
   opacity: 0;
-  transform: translateX(-25%);
-  transition: opacity 400ms ease, transform 400ms ease;
+  transform: translateX(25%);
+  transition: opacity 400ms cubic-bezier(.4, 0, .2, 1), transform 400ms cubic-bezier(.4, 0, .2, 1);
 }
 
 .now-playing-card.visible {
@@ -4196,7 +4196,7 @@ svg {
   height: 80px;
   max-width: 100%;
   object-fit: contain;
-  object-position: left center;
+  object-position: right center;
 }
 
 .now-playing-title {

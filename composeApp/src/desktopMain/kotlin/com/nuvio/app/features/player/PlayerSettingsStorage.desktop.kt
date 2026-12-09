@@ -36,6 +36,7 @@ internal actual object PlayerSettingsStorage {
     private const val backBufferDurationMsKey = "back_buffer_duration_ms"
     private const val targetBufferSizeMbKey = "target_buffer_size_mb"
     private const val autoSkipPostCreditsKey = "auto_skip_post_credits"
+    private const val desktopPlaybackPreferencesKey = "desktop_playback_preferences"
     private const val showLoadingOverlayKey = "show_loading_overlay"
     private const val showPlayerLoadingStatusKey = "show_player_loading_status"
     private const val pauseOverlayEnabledKey = "pause_overlay_enabled"
@@ -278,6 +279,9 @@ internal actual object PlayerSettingsStorage {
     actual fun saveAutoSkipMovieCredits(enabled: Boolean) = saveBoolean(autoSkipMovieCreditsKey, enabled)
     actual fun loadAutoSkipPostCredits(): Boolean? = loadBoolean(autoSkipPostCreditsKey)
     actual fun saveAutoSkipPostCredits(enabled: Boolean) = saveBoolean(autoSkipPostCreditsKey, enabled)
+    actual fun loadDesktopPlaybackPreferences(): String? = loadString(desktopPlaybackPreferencesKey)
+    actual fun saveDesktopPlaybackPreferences(value: String) = saveString(desktopPlaybackPreferencesKey, value)
+
     actual fun loadShowLoadingOverlay(): Boolean? = loadBoolean(showLoadingOverlayKey)
     actual fun saveShowLoadingOverlay(enabled: Boolean) = saveBoolean(showLoadingOverlayKey, enabled)
     actual fun loadShowPlayerLoadingStatus(): Boolean? = loadBoolean(showPlayerLoadingStatusKey)

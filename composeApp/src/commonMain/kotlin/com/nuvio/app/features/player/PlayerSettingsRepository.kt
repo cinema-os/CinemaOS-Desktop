@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import kotlinx.serialization.json.Json
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.isDesktop
 import com.nuvio.app.features.player.skip.AutoSkipSegmentType
@@ -38,6 +39,7 @@ fun snapToAllowedTimeout(value: Int): Int {
 
 data class PlayerSettingsUiState(
     val useLegacyPlayerLayout: Boolean = false,
+    val desktopPlayback: DesktopPlaybackPreferences = DesktopPlaybackPreferences(),
     val showLoadingOverlay: Boolean = true,
     val showPlayerLoadingStatus: Boolean = true,
     val pauseOverlayEnabled: Boolean = true,
@@ -159,6 +161,8 @@ object PlayerSettingsRepository {
 
     private var hasLoaded = false
     private var useLegacyPlayerLayout = false
+    private var desktopPlayback = DesktopPlaybackPreferences()
+    private val desktopPreferencesJson = Json { ignoreUnknownKeys = true }
     private var showLoadingOverlay = true
     private var showPlayerLoadingStatus = true
     private var pauseOverlayEnabled = true
@@ -267,6 +271,7 @@ object PlayerSettingsRepository {
     fun clearLocalState() {
         hasLoaded = false
         useLegacyPlayerLayout = false
+        desktopPlayback = DesktopPlaybackPreferences()
         showLoadingOverlay = true
         showPlayerLoadingStatus = true
         pauseOverlayEnabled = true
@@ -369,6 +374,9 @@ object PlayerSettingsRepository {
     private fun loadFromDisk() {
         hasLoaded = true
         useLegacyPlayerLayout = PlayerSettingsStorage.loadUseLegacyPlayerLayout() ?: false
+        desktopPlayback = PlayerSettingsStorage.loadDesktopPlaybackPreferences()?.let { payload ->
+            runCatching { desktopPreferencesJson.decodeFromString<DesktopPlaybackPreferences>(payload) }.getOrNull()
+        } ?: DesktopPlaybackPreferences()
         showLoadingOverlay = PlayerSettingsStorage.loadShowLoadingOverlay() ?: true
         showPlayerLoadingStatus = PlayerSettingsStorage.loadShowPlayerLoadingStatus() ?: true
         pauseOverlayEnabled = PlayerSettingsStorage.loadPauseOverlayEnabled() ?: true
@@ -574,6 +582,15 @@ object PlayerSettingsRepository {
         useLegacyPlayerLayout = enabled
         publish()
         PlayerSettingsStorage.saveUseLegacyPlayerLayout(enabled)
+    }
+
+    internal fun updateDesktopPlaybackPreferences(transform: (DesktopPlaybackPreferences) -> DesktopPlaybackPreferences) {
+        ensureLoaded()
+        val updated = transform(desktopPlayback)
+        if (updated == desktopPlayback) return
+        desktopPlayback = updated
+        PlayerSettingsStorage.saveDesktopPlaybackPreferences(desktopPreferencesJson.encodeToString(DesktopPlaybackPreferences.serializer(), updated))
+        publish()
     }
 
     fun setShowLoadingOverlay(enabled: Boolean) {
@@ -1486,6 +1503,7 @@ object PlayerSettingsRepository {
     private fun publish() {
         _uiState.value = PlayerSettingsUiState(
             useLegacyPlayerLayout = useLegacyPlayerLayout,
+            desktopPlayback = desktopPlayback,
             showLoadingOverlay = showLoadingOverlay,
             showPlayerLoadingStatus = showPlayerLoadingStatus,
             pauseOverlayEnabled = pauseOverlayEnabled,

@@ -344,6 +344,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         title = title,
         episodeText = episodeText,
         nowPlayingKey = introKey,
+        nowPlayingEnabled = playerSettingsUiState.desktopPlayback.showNowPlaying,
         nowPlayingLabel = stringResource(Res.string.player_now_playing),
         nowPlayingLogo = nowPlayingLogo,
         nowPlayingEpisode = nowPlayingEpisode,
