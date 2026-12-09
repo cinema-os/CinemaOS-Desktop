@@ -2560,6 +2560,6 @@ private fun String.toJsonString(): String =
     }
 
 /** Anime stream hosts known to disguise MPEG-TS segments (matched in the URL or Referer/Origin). */
-private val AnimeDisguiseHosts = listOf("megaplay", "nexabloom", "shiora.top", "megacloud", "rapid-cloud", "vidwish", "anineko")
+private val AnimeDisguiseHosts = listOf("megaplay", "nexabloom", "shiora.top", "megacloud", "rapid-cloud", "vidwish", "anineko", "imgnex", "crystaldrift", "krussdomi", "zephyrix")
 
 private const val SOURCE_END_GRACE_MS = 4_000L
