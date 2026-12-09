@@ -418,10 +418,22 @@ internal fun DesktopProviderScreen(
             isTv = popularMovies?.getOrNull().isNullOrEmpty() && !popularShows?.getOrNull().isNullOrEmpty()
         }
     }
-    val heroItems = remember(popularMovies, popularShows) {
+    val baseHeroItems = remember(popularMovies, popularShows) {
         (popularMovies?.getOrNull().orEmpty().filter { it.banner != null }.take(5) +
             popularShows?.getOrNull().orEmpty().filter { it.banner != null }.take(5))
             .distinctBy { it.stableKey() }
+    }
+    // Title logos (as on the Home carousel) instead of plain text titles.
+    var heroLogos by remember(baseHeroItems) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(baseHeroItems) {
+        heroLogos = kotlinx.coroutines.coroutineScope {
+            baseHeroItems.filter { it.logo.isNullOrBlank() }.map { item ->
+                async { item.id to ProvidersRepository.titleLogo(item.id, item.type != "movie") }
+            }.mapNotNull { it.await().let { (k, v) -> v?.let { k to it } } }.toMap()
+        }
+    }
+    val heroItems = remember(baseHeroItems, heroLogos) {
+        baseHeroItems.map { item -> heroLogos[item.id]?.let { item.copy(logo = it) } ?: item }
     }
     val selected = if (isTv) popularShows else popularMovies
     val popular = selected?.getOrNull().orEmpty()
@@ -488,35 +500,55 @@ internal fun DesktopProviderScreen(
                 }
             }
             item(key = "header") {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = desktopProviderInset),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                // Compact identity bar like the website: square icon, small label, name, tabs on the right.
+                val barShape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = desktopProviderInset)
+                        .clip(barShape)
+                        .background(Color.Black.copy(alpha = 0.40f))
+                        .background(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                0f to brandColor.copy(alpha = 0.28f),
+                                0.6f to Color.Transparent,
+                            ),
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), barShape)
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
-                        Modifier
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
-                            .background(Color.White.copy(alpha = 0.06f))
-                            .border(1.dp, Color.White.copy(alpha = 0.10f), androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f, fill = false),
                     ) {
                         ProviderBrandArt(
                             provider,
                             provider.logoUrl,
-                            Modifier.width(210.dp).height(118.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)),
+                            Modifier.size(72.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)),
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 stringResource(Res.string.providers_streaming_on).uppercase(),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = brandColor.copy(alpha = 0.95f).takeIf { brandColor.luminance() > 0.08f } ?: Color.White.copy(alpha = 0.7f),
-                                letterSpacing = 1.6.sp,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White.copy(alpha = 0.45f),
+                                letterSpacing = 1.8.sp,
                             )
-                            Text(providerName, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
+                            Text(
+                                providerName,
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                             Text(
                                 stringResource(Res.string.providers_region, region),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp,
+                                color = Color.White.copy(alpha = 0.5f),
                             )
                         }
                     }

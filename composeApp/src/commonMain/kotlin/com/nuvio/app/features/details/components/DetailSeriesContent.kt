@@ -50,6 +50,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -214,29 +216,39 @@ fun DetailSeriesContent(
                 Column(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    if (!isDesktop || seasons.size <= 1) {
-                        DetailSectionTitle(
-                            title = if (meta.type != "series" && seasonForContent <= 0) {
-                                stringResource(Res.string.details_videos)
-                            } else {
-                                seasonForContent.label()
-                            },
-                        )
-                    }
                     val allEpisodes = groupedEpisodes.getValue(seasonForContent)
                     val filterEnabled = isDesktop && (
                         isAnimeVideoId(meta.id) || meta.genres.any { it.equals("Anime", true) } ||
                             allEpisodes.size >= 30
                         )
                     var episodeQuery by rememberSaveable(meta.id, seasonForContent) { mutableStateOf("") }
-                    if (filterEnabled) {
-                        OutlinedTextField(
-                            value = episodeQuery,
-                            onValueChange = { episodeQuery = it },
-                            label = { Text(stringResource(Res.string.episode_filter_label)) },
-                            singleLine = true,
-                            modifier = Modifier.padding(horizontal = horizontalScrollPadding),
-                        )
+                    val showTitle = !isDesktop || seasons.size <= 1
+                    if (showTitle || filterEnabled) {
+                        // Season heading on the left, rounded episode filter at the far right of the same line.
+                        androidx.compose.foundation.layout.Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                                if (showTitle) {
+                                    DetailSectionTitle(
+                                        title = if (meta.type != "series" && seasonForContent <= 0) {
+                                            stringResource(Res.string.details_videos)
+                                        } else {
+                                            seasonForContent.label()
+                                        },
+                                    )
+                                }
+                            }
+                            if (filterEnabled) {
+                                EpisodeFilterPill(
+                                    value = episodeQuery,
+                                    onValueChange = { episodeQuery = it },
+                                    placeholder = stringResource(Res.string.episode_filter_label),
+                                    modifier = Modifier.padding(end = horizontalScrollPadding),
+                                )
+                            }
+                        }
                     }
                     val query = episodeQuery.trim()
                     val seasonEpisodes = if (!filterEnabled || query.isEmpty()) allEpisodes else {
@@ -1586,4 +1598,54 @@ private fun formatEpisodeRating(rating: Double): String {
     val whole = roundedTenths / 10
     val tenth = (roundedTenths % 10).absoluteValue
     return "$whole.$tenth"
+}
+
+/** Rounded, borderless search pill for filtering episodes (keyboard focusable, Esc-free plain field). */
+@androidx.compose.runtime.Composable
+private fun EpisodeFilterPill(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(50)
+    androidx.compose.foundation.text.BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        singleLine = true,
+        textStyle = androidx.compose.ui.text.TextStyle(color = androidx.compose.ui.graphics.Color.White, fontSize = 14.sp),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.White),
+        modifier = modifier
+            .width(300.dp)
+            .onFocusChanged { focused = it.isFocused },
+        decorationBox = { inner ->
+            androidx.compose.foundation.layout.Row(
+                Modifier
+                    .clip(shape)
+                    .background(androidx.compose.ui.graphics.Color.White.copy(alpha = if (focused) 0.16f else 0.08f))
+                    .border(
+                        1.dp,
+                        androidx.compose.ui.graphics.Color.White.copy(alpha = if (focused) 0.55f else 0f),
+                        shape,
+                    )
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+            ) {
+                androidx.compose.material3.Icon(
+                    androidx.compose.material.icons.Icons.Rounded.Search,
+                    contentDescription = null,
+                    tint = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier.size(18.dp),
+                )
+                androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) {
+                        Text(placeholder, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.45f), fontSize = 14.sp, maxLines = 1)
+                    }
+                    inner()
+                }
+            }
+        },
+    )
 }

@@ -11,7 +11,6 @@ import com.nuvio.app.features.streams.cinema.HdHubScraper
 import com.nuvio.app.features.streams.cinema.HindmoviezScraper
 import com.nuvio.app.features.streams.cinema.MovieBoxScraper
 import com.nuvio.app.features.streams.cinema.Movies4uScraper
-import com.nuvio.app.features.streams.cinema.MovyScraper
 import com.nuvio.app.features.streams.cinema.NetMovieScraper
 import com.nuvio.app.features.streams.cinema.VegaMoviesScraper
 import com.nuvio.app.features.streams.cinema.WingScraper
@@ -19,7 +18,7 @@ import com.nuvio.app.features.streams.cinema.WingScraper
 actual object NativeCinemaSources {
     private val http by lazy { CinemaHttp() }
 
-    /** Priority order: HdHub > Wing > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u > NetMovie > DesiFlix > Movy (last: its HLS links are slow to start). */
+    /** Priority order: HdHub > Wing > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u > NetMovie > DesiFlix. */
     private val scrapers: List<CinemaScraper> by lazy {
         listOf(
             HdHubScraper(http), WingScraper(http), MovieBoxScraper(http),
@@ -27,7 +26,6 @@ actual object NativeCinemaSources {
             HdHub4uScraper(http), Movies4uScraper(http),
             NetMovieScraper(http),
             DesiFlixScraper(http),
-            MovyScraper(http),
         )
     }
 

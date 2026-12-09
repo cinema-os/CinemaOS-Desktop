@@ -249,38 +249,27 @@ object ProvidersRepository {
 
     private fun String?.tmdbImage(size: String): String? =
         this?.takeIf { it.isNotBlank() }?.let { "$TMDB_IMAGE_BASE/$size$it" }
+
+    private val logoCache = mutableMapOf<String, String?>()
+
+    /** English (or language-free) TMDB title logo for a "tmdb:<id>" item, cached. */
+    suspend fun titleLogo(id: String, isTv: Boolean): String? {
+        val tmdbId = id.substringAfter("tmdb:").takeWhile(Char::isDigit).ifEmpty { return null }
+        val key = "${if (isTv) "tv" else "movie"}/$tmdbId"
+        logoCache[key]?.let { return it }
+        if (logoCache.containsKey(key)) return null
+        val path = runCatching {
+            val text = fetchTmdbText(
+                "$key/images",
+                com.nuvio.app.features.tmdb.TmdbSettingsRepository.effectiveApiKey(),
+                mapOf("include_image_language" to "en,null"),
+            )
+            val logos = kotlinx.serialization.json.Json.parseToJsonElement(text)
+                .let { it as? kotlinx.serialization.json.JsonObject }?.get("logos") as? kotlinx.serialization.json.JsonArray
+            logos?.mapNotNull { (it as? kotlinx.serialization.json.JsonObject) }
+                ?.sortedByDescending { (it["iso_639_1"] as? kotlinx.serialization.json.JsonPrimitive)?.content == "en" }
+                ?.firstNotNullOfOrNull { (it["file_path"] as? kotlinx.serialization.json.JsonPrimitive)?.content }
+        }.getOrNull()
+        return path?.let { "https://image.tmdb.org/t/p/w500$it" }.also { logoCache[key] = it }
+    }
 }
-
-@Serializable
-private data class TmdbWatchProviderList(
-    val results: List<TmdbWatchProviderEntry> = emptyList(),
-)
-
-@Serializable
-private data class TmdbWatchProviderEntry(
-    @SerialName("provider_id") val providerId: Int,
-    @SerialName("provider_name") val providerName: String? = null,
-    @SerialName("logo_path") val logoPath: String? = null,
-)
-
-@Serializable
-private data class TmdbProviderDiscoverPage(
-    val page: Int? = null,
-    @SerialName("total_pages") val totalPages: Int? = null,
-    val results: List<TmdbProviderDiscoverItem> = emptyList(),
-)
-
-@Serializable
-private data class TmdbProviderDiscoverItem(
-    val id: Int,
-    val title: String? = null,
-    val name: String? = null,
-    val overview: String? = null,
-    @SerialName("poster_path") val posterPath: String? = null,
-    @SerialName("backdrop_path") val backdropPath: String? = null,
-    @SerialName("release_date") val releaseDate: String? = null,
-    @SerialName("first_air_date") val firstAirDate: String? = null,
-    @SerialName("vote_average") val voteAverage: Double? = null,
-    @SerialName("vote_count") val voteCount: Int? = null,
-    val popularity: Double? = null,
-)

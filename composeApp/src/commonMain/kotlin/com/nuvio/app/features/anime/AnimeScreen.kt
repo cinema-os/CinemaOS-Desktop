@@ -166,7 +166,8 @@ fun AnimeScreen(
                     onActiveItemChange = { ambientHeroItem = it },
                 )
             }
-        } else {
+        } else if (!isLoading) {
+            // While loading only the centred spinner shows (like a details page), no "Anime" title.
             item(key = "anime_header") {
                 NuvioScreenHeader(
                     title = stringResource(Res.string.compose_nav_anime),
@@ -177,7 +178,7 @@ fun AnimeScreen(
         if (sections.isEmpty()) {
             item(key = "anime_state") {
                 Box(
-                    modifier = Modifier.fillMaxWidth().padding(top = 64.dp),
+                    modifier = if (isLoading) Modifier.fillParentMaxSize() else Modifier.fillMaxWidth().padding(top = 64.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isLoading) {
