@@ -342,7 +342,7 @@ fun SearchScreen(
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .background(MaterialTheme.colorScheme.background.copy(alpha = if (isDesktop) 0.35f else 1f))
+                            .background(MaterialTheme.colorScheme.background)
                             .nuvioConsumePointerEvents(),
                     )
                     androidx.compose.foundation.layout.Column(
