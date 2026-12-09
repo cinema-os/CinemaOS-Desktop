@@ -2753,4 +2753,16 @@
     <string name="settings_playback_loading_screen">Loading screen</string>
     <string name="settings_playback_loading_spinner">Spinner only</string>
     <string name="settings_playback_loading_artwork">Artwork (backdrop + logo)</string>
+    <string name="settings_playback_streaming_cache">Streaming &amp; cache</string>
+    <string name="settings_playback_streaming_cache_description">Set read-ahead, cache sizes and network timeouts for desktop playback.</string>
+    <string name="settings_cache_read_ahead">Read-ahead</string>
+    <string name="settings_cache_max_buffer">Maximum buffer</string>
+    <string name="settings_cache_back_buffer">Back buffer</string>
+    <string name="settings_cache_stall_wait">Wait before resuming after a stall</string>
+    <string name="settings_cache_pause_at_start">Pause at start until buffered</string>
+    <string name="settings_cache_probe_size">Stream probe size</string>
+    <string name="settings_cache_network_timeout">Network timeout</string>
+    <string name="settings_cache_seconds">%1$s s</string>
+    <string name="settings_cache_megabytes">%1$s MB</string>
+    <string name="settings_cache_reset">Reset to defaults</string>
 </resources>

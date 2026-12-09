@@ -17,6 +17,7 @@ import com.nuvio.app.features.player.ParentalWarning
 import com.nuvio.app.features.player.PlayerControlsAction
 import com.nuvio.app.features.player.PlayerControlsState
 import com.nuvio.app.features.player.PlayerChapter
+import com.nuvio.app.features.player.DesktopStreamingCacheSettings
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.MpvErrorLog
 import com.nuvio.app.features.player.PlayerEngineController
@@ -98,6 +99,7 @@ internal class NativePlayerController(
 
     private val lifecycleLock = Any()
     private val stateReadLock = Any()
+    private var appliedStreamingCache: Pair<Long, DesktopStreamingCacheSettings>? = null
     private var currentNowPlayingTitle: String = ""
     private var currentNowPlayingSubtitle: String = ""
     private var currentArtworkUrl: String = ""
@@ -609,6 +611,8 @@ internal class NativePlayerController(
                             .onFailure { error -> recordTerminalDisposeFailure(error, "superseded create", created) }
                         return@onSuccess
                     }
+                    synchronized(stateReadLock) { appliedStreamingCache = null }
+                    applyStreamingCache(PlayerSettingsRepository.uiState.value.desktopPlayback.streamingCache)
                     SwingUtilities.invokeLater {
                         val shouldConfigure = synchronized(lifecycleLock) {
                             when {
@@ -732,6 +736,30 @@ internal class NativePlayerController(
                 if (placeholderUrl == url) host.placeholder = image
             }
         }, "player-placeholder").apply { isDaemon = true }.start()
+    }
+
+    fun applyStreamingCache(settings: DesktopStreamingCacheSettings) {
+        readState(Unit) { current ->
+            val cache = settings.normalized()
+            if (appliedStreamingCache == (current to cache)) return@readState
+            val options = listOf(
+                "demuxer-readahead-secs" to cache.readAheadSeconds.toString(),
+                "demuxer-max-bytes" to "${cache.maxBufferMb}MiB",
+                "demuxer-max-back-bytes" to "${cache.backBufferMb}MiB",
+                "cache-pause-wait" to (cache.stallWaitHalfSeconds / 2.0).toString(),
+                "cache-pause-initial" to if (cache.pauseAtStart) "yes" else "no",
+                "demuxer-lavf-probesize" to (cache.probeSizeMb * 1_048_576).toString(),
+                "network-timeout" to cache.networkTimeoutSeconds.toString(),
+            )
+            options.forEach { (option, value) ->
+                val result = NativePlayerBridge.mpvCommand(current, arrayOf("set", option, value))
+                if (result < 0) {
+                    val fallback = NativePlayerBridge.mpvCommand(current, arrayOf("set", "options/$option", value))
+                    if (fallback < 0) log.w { "mpv rejected option=$option code=$fallback" }
+                }
+            }
+            appliedStreamingCache = current to cache
+        }
     }
 
     @Synchronized
@@ -1360,6 +1388,7 @@ internal class NativePlayerController(
         val pending = pendingSource ?: return
         attach(
             sourceUrl = pending.sourceUrl,
+            sourceLabel = pending.sourceLabel,
             sourceHeaders = pending.requestedHeaders,
             lavfOptions = pending.lavfOptions,
             playWhenReady = pending.playWhenReady,

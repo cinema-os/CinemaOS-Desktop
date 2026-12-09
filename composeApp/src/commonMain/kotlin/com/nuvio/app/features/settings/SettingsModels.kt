@@ -156,6 +156,11 @@ internal enum class SettingsPage(
         category = SettingsCategory.Watch,
         parentPage = Playback,
     ),
+    PlaybackStreamingCache(
+        titleRes = Res.string.settings_playback_streaming_cache,
+        category = SettingsCategory.Watch,
+        parentPage = Playback,
+    ),
     PlaybackBuffer(
         titleRes = Res.string.settings_playback_page_buffer,
         category = SettingsCategory.Watch,
@@ -335,6 +340,6 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.PlaybackAudio -> Icons.AutoMirrored.Filled.VolumeUp
         SettingsPage.PlaybackSubtitles -> Icons.Default.Subtitles
         SettingsPage.PlaybackVideo -> Icons.Default.VideoSettings
-        SettingsPage.PlaybackBuffer -> Icons.Default.NetworkCheck
+        SettingsPage.PlaybackStreamingCache, SettingsPage.PlaybackBuffer -> Icons.Default.NetworkCheck
         SettingsPage.PlaybackP2p -> Icons.Default.Hub
     }

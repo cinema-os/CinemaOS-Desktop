@@ -140,6 +140,7 @@ private fun SettingsPage.isEnabledByPolicy(): Boolean =
         SettingsPage.PlaybackP2p -> P2pSettingsRepository.isVisible
         SettingsPage.Usenet, SettingsPage.UsenetSorting, SettingsPage.UsenetDiagnostics, SettingsPage.UsenetStats ->
             UsenetRepository.isSupported
+        SettingsPage.PlaybackStreamingCache -> isDesktop
         SettingsPage.PlaybackBuffer -> !isIos && !isDesktop
         SettingsPage.Notifications -> AppFeaturePolicy.notificationsEnabled
         else -> true
@@ -725,6 +726,7 @@ private fun MobileSettingsScreen(
                 SettingsPage.PlaybackAudio,
                 SettingsPage.PlaybackSubtitles,
                 SettingsPage.PlaybackVideo,
+                SettingsPage.PlaybackStreamingCache,
                 SettingsPage.PlaybackBuffer,
                 SettingsPage.PlaybackP2p -> playbackSettingsContent(
                     isTablet = false,
@@ -1203,6 +1205,7 @@ private fun TabletSettingsScreen(
                         SettingsPage.PlaybackAudio,
                         SettingsPage.PlaybackSubtitles,
                         SettingsPage.PlaybackVideo,
+                        SettingsPage.PlaybackStreamingCache,
                         SettingsPage.PlaybackBuffer,
                         SettingsPage.PlaybackP2p -> playbackSettingsContent(
                             isTablet = true,

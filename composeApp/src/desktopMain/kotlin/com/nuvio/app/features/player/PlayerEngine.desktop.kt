@@ -296,6 +296,11 @@ private fun NativePlayerSurface(
         }
     }
 
+    val streamingCache = playerSettings.desktopPlayback.streamingCache
+    LaunchedEffect(controller, streamingCache) {
+        withContext(Dispatchers.IO) { controller.applyStreamingCache(streamingCache) }
+    }
+
     LaunchedEffect(controller, resizeMode) {
         controller.setResizeMode(resizeMode)
     }

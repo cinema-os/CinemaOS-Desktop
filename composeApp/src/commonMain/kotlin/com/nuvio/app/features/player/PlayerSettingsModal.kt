@@ -140,6 +140,6 @@ private fun PlaybackSection.icon(): ImageVector = when (this) {
     PlaybackSection.Audio -> Icons.Rounded.VolumeUp
     PlaybackSection.Subtitles -> Icons.Rounded.Subtitles
     PlaybackSection.Video -> Icons.Rounded.Tune
-    PlaybackSection.Buffer -> Icons.Rounded.NetworkCheck
+    PlaybackSection.StreamingCache, PlaybackSection.Buffer -> Icons.Rounded.NetworkCheck
     PlaybackSection.P2p -> Icons.Rounded.Hub
 }

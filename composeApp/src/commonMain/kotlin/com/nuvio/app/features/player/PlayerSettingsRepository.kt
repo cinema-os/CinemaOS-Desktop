@@ -375,7 +375,8 @@ object PlayerSettingsRepository {
         hasLoaded = true
         useLegacyPlayerLayout = PlayerSettingsStorage.loadUseLegacyPlayerLayout() ?: false
         desktopPlayback = PlayerSettingsStorage.loadDesktopPlaybackPreferences()?.let { payload ->
-            runCatching { desktopPreferencesJson.decodeFromString<DesktopPlaybackPreferences>(payload) }.getOrNull()
+            runCatching { desktopPreferencesJson.decodeFromString<DesktopPlaybackPreferences>(payload) }
+                .getOrNull()?.let { it.copy(streamingCache = it.streamingCache.normalized()) }
         } ?: DesktopPlaybackPreferences()
         showLoadingOverlay = PlayerSettingsStorage.loadShowLoadingOverlay() ?: true
         showPlayerLoadingStatus = PlayerSettingsStorage.loadShowPlayerLoadingStatus() ?: true
@@ -586,7 +587,7 @@ object PlayerSettingsRepository {
 
     internal fun updateDesktopPlaybackPreferences(transform: (DesktopPlaybackPreferences) -> DesktopPlaybackPreferences) {
         ensureLoaded()
-        val updated = transform(desktopPlayback)
+        val updated = transform(desktopPlayback).let { it.copy(streamingCache = it.streamingCache.normalized()) }
         if (updated == desktopPlayback) return
         desktopPlayback = updated
         PlayerSettingsStorage.saveDesktopPlaybackPreferences(desktopPreferencesJson.encodeToString(DesktopPlaybackPreferences.serializer(), updated))
