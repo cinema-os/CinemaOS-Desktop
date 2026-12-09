@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.CinemaHeroCarousel
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioScreen
@@ -33,6 +34,7 @@ import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeHeroSection
+import com.nuvio.app.isDesktop
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -144,13 +146,23 @@ fun AnimeScreen(
     ) {
         if (heroItems.isNotEmpty()) {
             item(key = "anime_hero", contentType = "hero") {
-                HomeHeroSection(
-                    items = heroItems,
-                    modifier = Modifier.nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
-                    viewportHeight = viewportHeight,
-                    listState = listState,
-                    onItemClick = onPosterClick,
-                )
+                if (isDesktop) {
+                    CinemaHeroCarousel(
+                        items = heroItems,
+                        onDetails = { onPosterClick?.invoke(it) },
+                        onPlay = onPosterPlay,
+                        autoAdvancePaused = listState.firstVisibleItemIndex > 0,
+                        modifier = Modifier.nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
+                    )
+                } else {
+                    HomeHeroSection(
+                        items = heroItems,
+                        modifier = Modifier.nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
+                        viewportHeight = viewportHeight,
+                        listState = listState,
+                        onItemClick = onPosterClick,
+                    )
+                }
             }
         } else {
             item(key = "anime_header") {
