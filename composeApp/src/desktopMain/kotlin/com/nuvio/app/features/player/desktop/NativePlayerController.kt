@@ -386,6 +386,8 @@ internal class NativePlayerController(
     }
 
     private fun retryWithOtherUserAgent(source: PendingSource, httpStatus: Int?): Boolean {
+        // PixelDrain's 403 is its hotlink block; another User-Agent never helps, it only wastes time.
+        if (httpStatus == 403 && source.sourceUrl.contains("pixeldrain", ignoreCase = true)) return false
         val retryHeaders = DesktopPlaybackUserAgent.retryHeaders(
             httpStatus = httpStatus,
             sentHeaders = source.headerLines.toHeaderMap(),
