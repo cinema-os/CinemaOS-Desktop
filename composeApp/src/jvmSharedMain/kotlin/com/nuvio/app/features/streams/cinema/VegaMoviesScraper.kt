@@ -6,7 +6,7 @@ import kotlinx.coroutines.coroutineScope
 import org.json.JSONObject
 
 /**
- * VegaMovies (vegamovies.latino), movies only: JSON search -> post -> nexdrive page -> G-Direct (fastdl embed, Google
+ * VegaMovies (vegamoviez.cv), movies only: JSON search -> post -> nexdrive page -> G-Direct (fastdl embed, Google
  * video url) and vcloud (HubCloud style page: FSLv2 / 10Gbps). Hindi + English dual audio. Plain GETs only.
  */
 class VegaMoviesScraper(private val http: CinemaHttp) : CinemaScraper {
@@ -22,7 +22,7 @@ class VegaMoviesScraper(private val http: CinemaHttp) : CinemaScraper {
         if (!req.isMovie || !Regex("^\\d+$").matches(req.tmdbId) || breaker.open()) return emptyList()
         val brief = http.tmdbBrief("movie", req.tmdbId)
         if (brief.title.isBlank()) return emptyList()
-        val base = CinemaKit.domain(http, "vegamovies", "https://vegamovies.latino")
+        val base = CinemaKit.domain(http, "vegamovies", "https://vegamoviez.cv")
 
         val search = http.fetch(
             "$base/search.php?q=" + CinemaKit.enc(brief.title),
@@ -73,9 +73,9 @@ class VegaMoviesScraper(private val http: CinemaHttp) : CinemaScraper {
     private suspend fun resolveNexdrive(url: String): List<DirectLink> {
         val r = http.fetch(url, CinemaKit.HTML_HEADERS, timeoutMs = 6_000, maxBytes = 1024 * 1024)
         if (r == null || !r.ok) return emptyList()
-        val fastdl = Regex("href=\"(https?://fastdl\\.[a-z]+/embed\\?download=[^\"]+)\"", RegexOption.IGNORE_CASE)
+        val fastdl = Regex("href=\"(https?://fastdl\\.[a-z]+/embed(?:\\.php)?\\?download=[^\"]+)\"", RegexOption.IGNORE_CASE)
             .find(r.text)?.groupValues?.get(1)?.replace("&amp;", "&")
-        val vcloud = Regex("href=\"(https?://vcloud\\.[a-z]+/[A-Za-z0-9_]+)\"", RegexOption.IGNORE_CASE)
+        val vcloud = Regex("href=\"(https?://vcloud\\.[a-z]+/[A-Za-z0-9_-]+)\"", RegexOption.IGNORE_CASE)
             .find(r.text)?.groupValues?.get(1)
         return coroutineScope {
             val a = async { if (fastdl != null) gDirect(fastdl) else emptyList() }
