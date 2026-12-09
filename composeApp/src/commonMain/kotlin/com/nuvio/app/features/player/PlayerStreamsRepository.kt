@@ -175,7 +175,10 @@ object PlayerStreamsRepository {
         val job = sourceJob ?: return
         job.cancel()
         sourceJob = null
-        sourceRequestKey = null
+        // Keep the request key when sources were already found. Clearing it made the next
+        // loadSources (every auto-fallback attempt and every Sources panel open) wipe the list and
+        // search again, so the panel kept cycling between spinners and results.
+        if (_sourceState.value.groups.none { it.streams.isNotEmpty() }) sourceRequestKey = null
         _sourceState.update { current ->
             current.copy(
                 isAnyLoading = false,
