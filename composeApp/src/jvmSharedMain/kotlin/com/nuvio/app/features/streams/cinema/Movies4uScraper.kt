@@ -1,12 +1,11 @@
 package com.nuvio.app.features.streams.cinema
 
 import com.nuvio.app.features.plugins.PluginRuntimeResult
-import org.json.JSONArray
+import org.json.JSONObject
 
 /**
- * Movies4u (movies4u.garden), movies only: public WordPress REST search -> post -> m4ulinks list -> HubCloud pages ->
- * direct MKV links (10Gbps / PixelDrain). Hindi (ORG) + English. Plain GETs only; the site's own HTML search is not
- * used because it needs a browser session.
+ * Movies4u (movies4u.garden), movies only: /lookup.php search -> post -> m4ulinks list -> HubCloud pages ->
+ * direct MKV links (10Gbps / PixelDrain). Hindi (ORG) + English. Plain GETs only.
  */
 class Movies4uScraper(private val http: CinemaHttp) : CinemaScraper {
     override val id = "cinemaos-movies4u"
@@ -21,23 +20,25 @@ class Movies4uScraper(private val http: CinemaHttp) : CinemaScraper {
         if (!req.isMovie || !Regex("^\\d+$").matches(req.tmdbId) || breaker.open()) return emptyList()
         val brief = http.tmdbBrief("movie", req.tmdbId)
         if (brief.title.isBlank()) return emptyList()
-        val base = CinemaKit.domain(http, "movies4u", "https://new9.movies4u.garden")
+        val base = CinemaKit.domain(http, "movies4u", "https://new10.movies4u.garden")
 
+        // The WordPress REST search now answers the same post for every query; the site's own search page calls
+        // /lookup.php, which returns {"hits":[{"post_title","permalink"}]} (permalink is a path).
         val search = http.fetch(
-            "$base/wp-json/wp/v2/search?subtype=post&per_page=10&search=" + CinemaKit.enc(brief.title),
+            "$base/lookup.php?q=" + CinemaKit.enc(brief.title) + "&page=1&per_page=30",
             CinemaKit.HTML_HEADERS + ("Accept" to "application/json"), timeoutMs = 7_000, maxBytes = 1024 * 1024
         )
         breaker.report(search != null && search.ok)
         if (search == null || !search.ok) return emptyList()
-        val arr = runCatching { JSONArray(search.text) }.getOrNull() ?: return emptyList()
+        val arr = runCatching { JSONObject(search.text).optJSONArray("hits") }.getOrNull() ?: return emptyList()
 
         var postUrl: String? = null
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
-            val t = o.str("title") ?: continue
-            val u = o.str("url") ?: continue
+            val t = o.str("post_title") ?: continue
+            val u = o.str("permalink") ?: continue
             if (CinemaKit.postMatches(t, brief.title, brief.year, true)) {
-                postUrl = u
+                postUrl = if (u.startsWith("http")) u else base + u
                 break
             }
         }
