@@ -455,9 +455,19 @@ internal fun DesktopProviderScreen(
         LaunchedEffect(providerId, heroItems.isNotEmpty()) { listState.scrollToItem(0) }
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(top = if (heroItems.isEmpty()) topInset + 70.dp else 0.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(
+                top = if (heroItems.isEmpty() && popularMovies != null && popularShows != null) topInset + 70.dp else 0.dp,
+                bottom = 36.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
+            val heroLoading = popularMovies == null || popularShows == null
+            if (heroItems.isEmpty() && heroLoading) {
+                // Same key and height as the carousel, so the header doesn't jump when it arrives.
+                item(key = "hero") {
+                    com.nuvio.app.features.home.components.HomeSkeletonHero(viewportHeight = pageHeight)
+                }
+            }
             if (heroItems.isNotEmpty()) {
                 item(key = "hero") {
                     run {

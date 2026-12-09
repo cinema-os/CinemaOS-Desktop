@@ -2964,7 +2964,9 @@ const renderChrome = () => {
     : (state.showRemainingTimeLabel || "Show remaining time");
   root.classList.toggle("pip-mode", Boolean(state.isInPip));
   if (!state.isInPip && isPipLocked) setPipLocked(false);
-  root.classList.toggle("chrome-hidden", Boolean(showError || !state.controlsVisible));
+  // Controls stay up while the stream is still starting (opening spinner), so Sources is reachable.
+  const startingUp = Boolean(state.showOpeningOverlay && state.isLoading);
+  root.classList.toggle("chrome-hidden", Boolean(showError || (!state.controlsVisible && !startingUp)));
   root.classList.toggle("modal-open", Boolean(activeModal));
   root.classList.toggle("info-open", activeModal === "streamInfo");
   root.classList.toggle("source-visible", Boolean(!showError && !isPlaying && !state.isLoading && (state.streamTitle || state.providerName)));
