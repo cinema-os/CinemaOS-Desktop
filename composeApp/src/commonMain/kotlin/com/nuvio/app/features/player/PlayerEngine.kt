@@ -380,6 +380,9 @@ data class PlayerControlSourceItem(
     val formattedSize: String = "",
     val badgePlacement: String = "BOTTOM",
     val languages: List<String> = emptyList(),
+    /** Resolution pill (4K, 1080p ...) and format facts (DV, HDR10, HEVC, ATMOS ...) for the phone-style card. */
+    val quality: String = "",
+    val chips: List<String> = emptyList(),
 )
 
 data class PlayerControlEpisodeItem(

@@ -173,7 +173,6 @@ const sourcePanelTitle = document.getElementById("sourcePanelTitle");
 const sourceReloadButton = document.getElementById("sourceReloadButton");
 const sourceCloseButton = document.getElementById("sourceCloseButton");
 const sourceContextLabel = document.getElementById("sourceContextLabel");
-const sourceLanguageList = document.getElementById("sourceLanguageList");
 const sourceFilterList = document.getElementById("sourceFilterList");
 const sourceList = document.getElementById("sourceList");
 const episodesModal = document.getElementById("episodesModal");
@@ -417,7 +416,6 @@ let activeModal = "";
 let pressedButton = null;
 let focusedActionCommand = "";
 let sourceFilterId = "";
-let sourceLanguage = "";
 let sourceVirtualKey = "";
 let sourceVirtualItems = [];
 let sourceVirtualHeights = [];
@@ -1072,7 +1070,6 @@ const modalByName = {
   audio: audioModal,
   subtitles: subtitleModal,
   speed: speedModal,
-  videoSettings: document.getElementById("videoSettingsModal"),
   sources: sourceModal,
   episodes: episodesModal,
   chapters: chaptersModal,
@@ -1747,8 +1744,6 @@ filterRows.forEach(filterRow => {
   filterRow.addEventListener("pointercancel", clearDrag);
 });
 
-const sourceLanguages = item => Array.isArray(item.languages) ? item.languages.filter(language => typeof language === "string") : [];
-
 const normalizeItems = items =>
   Array.isArray(items) ? items.filter(item => item && typeof item === "object") : [];
 
@@ -1866,10 +1861,31 @@ const sourceIndexForOffset = offset => {
   return result;
 };
 
+const buildSourceChip = token => {
+  const raw = String(token || "");
+  const split = raw.indexOf(":");
+  const kind = split > 0 ? raw.slice(0, split) : "plain";
+  const text = split > 0 ? raw.slice(split + 1) : raw;
+  const chip = document.createElement("span");
+  if (kind === "logo") {
+    chip.className = `source-chip logo logo-${text}`;
+    const img = document.createElement("img");
+    img.alt = text.toUpperCase();
+    img.src = `logos/${text}.svg`;
+    chip.appendChild(img);
+  } else {
+    chip.className = `source-chip ${kind === "accent" ? "accent" : "plain"}`;
+    chip.textContent = text;
+  }
+  return chip;
+};
+
+// Phone-style source card (PlayerSourceCard): name + playing tag, subtitle lines,
+// format chips with brand logos, and a trailing column with the quality pill over the size.
 const buildSourceRow = (item, onSelect) => {
   const row = document.createElement("button");
   row.type = "button";
-  row.className = `track-row stream-row source-row${item.isCurrent ? " selected" : ""}${item.isEnabled === false ? " disabled" : ""}`;
+  row.className = `track-row stream-row source-row source-card${item.isCurrent ? " selected" : ""}${item.isEnabled === false ? " disabled" : ""}`;
   row.disabled = item.isEnabled === false;
   row.addEventListener("click", event => {
     event.stopPropagation();
@@ -1877,7 +1893,7 @@ const buildSourceRow = (item, onSelect) => {
   });
 
   const copy = document.createElement("span");
-  copy.className = "track-copy";
+  copy.className = "track-copy source-card-copy";
 
   const top = document.createElement("span");
   top.className = "track-row-top";
@@ -1891,90 +1907,59 @@ const buildSourceRow = (item, onSelect) => {
     chip.textContent = state.playingLabel || "Playing";
     top.appendChild(chip);
   }
+  copy.appendChild(top);
 
-  let subtitle = null;
-  if (item.subtitle) {
-    subtitle = document.createElement("span");
+  const lines = String(item.subtitle || "").split("\n").map(line => line.trim()).filter(Boolean);
+  if (lines.length > 0) {
+    const subtitle = document.createElement("span");
     subtitle.className = "stream-subtitle";
-    subtitle.textContent = item.subtitle;
+    subtitle.textContent = lines[0];
+    copy.appendChild(subtitle);
+  }
+  if (lines.length > 1) {
+    const extra = document.createElement("span");
+    extra.className = "stream-subtitle secondary";
+    extra.textContent = lines.slice(1).join(" ");
+    copy.appendChild(extra);
   }
 
-  const isTopPlacement = (item.badgePlacement || "").toUpperCase() === "TOP";
+  const chips = Array.isArray(item.chips) ? item.chips : [];
   const badges = Array.isArray(item.badges) ? item.badges.filter(b => b && b.imageURL) : [];
-  const hasSize = Boolean(item.formattedSize);
-  let badgeRow = null;
-  if (badges.length > 0 || hasSize) {
-    badgeRow = document.createElement("span");
-    badgeRow.className = `stream-badge-row${isTopPlacement ? " badge-placement-top" : ""}`;
-
+  if (chips.length > 0 || badges.length > 0) {
+    const chipRow = document.createElement("span");
+    chipRow.className = "source-chip-row";
+    chips.forEach(token => chipRow.appendChild(buildSourceChip(token)));
     badges.forEach(badge => {
       const container = document.createElement("span");
-      container.className = "stream-badge-chip-container";
-      
-      const tagStyle = (badge.tagStyle || "").trim().toLowerCase();
-      const isFilled = tagStyle === "filled";
-      
-      if (badge.tagColor && isFilled) {
-        const bg = formatCssColor(badge.tagColor);
-        if (bg) container.style.backgroundColor = bg;
-      }
-      
-      if (badge.borderColor) {
-        const borderCol = formatCssColor(badge.borderColor);
-        if (borderCol) container.style.border = `1px solid ${borderCol}`;
-      }
-
+      container.className = "source-chip plain addon-badge";
       const img = document.createElement("img");
-      img.className = "stream-badge-chip-img";
       img.alt = badge.name || "";
       img.loading = "lazy";
       setImageSource(img, badge.imageURL);
       container.appendChild(img);
-      badgeRow.appendChild(container);
+      chipRow.appendChild(container);
     });
-
-    if (hasSize) {
-      const sizeBadge = document.createElement("span");
-      sizeBadge.className = "stream-size-badge";
-      sizeBadge.textContent = item.formattedSize;
-      badgeRow.appendChild(sizeBadge);
-    }
+    copy.appendChild(chipRow);
   }
-
-  if (isTopPlacement) {
-    if (badgeRow) copy.appendChild(badgeRow);
-    copy.appendChild(top);
-    if (subtitle) copy.appendChild(subtitle);
-  } else {
-    copy.appendChild(top);
-    if (subtitle) copy.appendChild(subtitle);
-    if (badgeRow) copy.appendChild(badgeRow);
-  }
-
   row.appendChild(copy);
 
-  if (item.showAddonLogo && (item.addonLogo || item.addonName)) {
-    const addonCol = document.createElement("span");
-    addonCol.className = "stream-addon-col";
-
-    if (item.addonLogo) {
-      const logoImg = document.createElement("img");
-      logoImg.className = "stream-addon-logo";
-      logoImg.alt = item.addonName || "";
-      setImageSource(logoImg, item.addonLogo);
-      addonCol.appendChild(logoImg);
+  if (item.quality || item.formattedSize) {
+    const trailing = document.createElement("span");
+    trailing.className = "source-trailing";
+    if (item.quality) {
+      const pill = document.createElement("span");
+      pill.className = "source-quality";
+      pill.textContent = item.quality;
+      trailing.appendChild(pill);
     }
-
-    if (item.addonName) {
-      const addonLabel = document.createElement("span");
-      addonLabel.className = "stream-addon-label";
-      addonLabel.textContent = item.addonName;
-      addonCol.appendChild(addonLabel);
+    if (item.formattedSize) {
+      const size = document.createElement("span");
+      size.className = "source-size";
+      size.textContent = item.formattedSize;
+      trailing.appendChild(size);
     }
-
-    row.appendChild(addonCol);
+    row.appendChild(trailing);
   }
-
   return row;
 };
 
@@ -2039,24 +2024,7 @@ const renderSourceModal = (modalOpened = false) => {
   sourceContextLabel.textContent = state.episodeText || state.title || "";
   sourceContextLabel.hidden = !sourceContextLabel.textContent;
 
-  const allItems = normalizeItems(state.sourceItems);
-  const languages = [...new Set(allItems.flatMap(sourceLanguages))];
-  if (!languages.includes(sourceLanguage)) sourceLanguage = "";
-  sourceLanguageList.hidden = languages.length < 2;
-  if (languages.length >= 2) {
-    renderFilterRow(sourceLanguageList, [
-      { id: "", label: "All languages" },
-      ...languages.map(language => ({ id: language, label: language })),
-    ], sourceLanguage, language => {
-      sourceLanguage = language;
-      sourceList.scrollTop = 0;
-      renderSourceModal(true);
-    });
-  }
-  const filters = normalizeItems(state.sourceFilters).map(filter => {
-    const count = allItems.filter(item => !filter.id || item.filterId === filter.id).length;
-    return count > 0 ? { ...filter, label: `${filter.label} · ${count}` } : filter;
-  });
+  const filters = normalizeItems(state.sourceFilters);
   if (sourceFilterId && !filters.some(filter => String(filter.id || "") === sourceFilterId)) {
     sourceFilterId = "";
   }
@@ -2074,7 +2042,7 @@ const renderSourceModal = (modalOpened = false) => {
 
   sourceList.textContent = "";
   sourceList.classList.remove("virtualized");
-  let items = sourceLanguage ? allItems.filter(item => sourceLanguages(item).includes(sourceLanguage)) : allItems;
+  let items = normalizeItems(state.sourceItems);
   if (sourceFilterId) {
     items = items.filter(item => String(item.filterId || "") === sourceFilterId);
   }
@@ -2893,7 +2861,7 @@ const renderChrome = () => {
   setText(providerName, state.providerName);
   renderPlayerBadges();
   setTextContent(resizeLabel, state.resizeModeLabel || "Fit");
-  setTextContent(speedLabel, `Playback speed · ${state.playbackSpeedLabel || "1x"}`);
+  setTextContent(speedLabel, state.playbackSpeedLabel || "1x");
   setTextContent(subtitlesLabel, state.subtitlesLabel || "Subs");
   setTextContent(audioLabel, state.audioLabel || "Audio");
   setTextContent(sourcesLabel, state.sourcesLabel || "Sources");
@@ -2920,12 +2888,7 @@ const renderChrome = () => {
 
   setVisible(submitIntroButton, Boolean(state.showSubmitIntro));
   setVisible(videoSettingsButton, Boolean(state.showVideoSettings));
-  setTextContent(document.getElementById("videoSettingsPanelTitle"), state.videoSettingsLabel || "Video settings");
-  setVisible(toggle, !state.isLoading);
   setVisible(sourcesButton, Boolean(state.showSources));
-  const errorSources = document.getElementById("playbackErrorSources");
-  setVisible(errorSources, Boolean(state.showSources));
-  setTextContent(errorSources, state.sourcesLabel || "Sources");
   setVisible(episodesButton, Boolean(state.showEpisodes));
   const hasChapters = Array.isArray(state.chapters) && state.chapters.length > 0;
   setVisible(chaptersButton, hasChapters);
@@ -3334,17 +3297,12 @@ document.querySelectorAll("[data-command]").forEach(button => {
       openPlayerModal("subtitles");
       return;
     }
-    if (command === "videoSettings") {
-      openPlayerModal("videoSettings");
-      return;
-    }
     if (command === "speed") {
       openPlayerModal("speed");
       return;
     }
     if (command === "sources") {
       sourceFilterId = "";
-      sourceLanguage = "";
       openPlayerModal("sources");
       send("sources", 0);
       return;

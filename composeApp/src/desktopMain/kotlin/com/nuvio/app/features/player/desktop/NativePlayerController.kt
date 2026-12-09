@@ -2129,6 +2129,10 @@ private fun StringBuilder.appendSourceItemJson(item: PlayerControlSourceItem) {
     append(',')
     appendJsonArrayField("languages", item.languages) { append(it.toJsonString()) }
     append(',')
+    appendJsonField("quality", item.quality)
+    append(',')
+    appendJsonArrayField("chips", item.chips) { append(it.toJsonString()) }
+    append(',')
     appendJsonArrayField("badges", item.badges) { badge ->
         append('{')
         appendJsonField("name", badge.name)

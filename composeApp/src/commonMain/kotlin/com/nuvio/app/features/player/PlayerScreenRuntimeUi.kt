@@ -58,6 +58,7 @@ import com.nuvio.app.features.autosync.AutoSyncState
 import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
 import com.nuvio.app.isDesktop
 import com.nuvio.app.features.streams.SourceLanguage
+import com.nuvio.app.features.streams.StreamAudioKind
 import com.nuvio.app.features.player.skip.internalSkipAction
 import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.streams.streamAddonInstanceId
@@ -1762,6 +1763,8 @@ private fun PlayerScreenRuntime.buildPlayerControlSourceItems(): List<PlayerCont
             },
             formattedSize = if (showFileSizeBadges) formatStreamVideoSize(stream.behaviorHints.videoSize) else "",
             badgePlacement = badgePlacement,
+            quality = stream.parsedInfo().qualityLabel.orEmpty(),
+            chips = stream.parsedInfo().formatChips(),
             languages = if (isDesktop) SourceLanguage.of(stream).codes.map(SourceLanguage::labelOf) else emptyList(),
         )
     }
@@ -1798,6 +1801,8 @@ private fun PlayerScreenRuntime.buildPlayerControlEpisodeStreamItems(): List<Pla
             },
             formattedSize = if (showFileSizeBadges) formatStreamVideoSize(stream.behaviorHints.videoSize) else "",
             badgePlacement = badgePlacement,
+            quality = stream.parsedInfo().qualityLabel.orEmpty(),
+            chips = stream.parsedInfo().formatChips(),
             languages = if (isDesktop) SourceLanguage.of(stream).codes.map(SourceLanguage::labelOf) else emptyList(),
         )
     }
@@ -2465,3 +2470,40 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         )
     }
 }
+
+/**
+ * Format facts for the phone-style source card, in the phone's order (StreamInfoChipRow).
+ * Each entry is "kind:text": logo (a brand logo file), accent, or plain.
+ */
+internal fun ParsedStreamInfo.formatChips(): List<String> = buildList {
+    if (imax) add("logo:imax")
+    if (dolbyVision) add("logo:dv")
+    if (hdr10Plus) add("logo:hdr10p")
+    if (hdr10) add("logo:hdr10")
+    if (hdr) add("accent:HDR")
+    if (atmos) add("logo:atmos")
+    audioFormats.forEach { audio ->
+        when (audio) {
+            "TrueHD" -> add("logo:truehd")
+            "DD+", "DD" -> add("logo:ddp")
+            "DTS", "DTS-HD", "DTS:X" -> add("logo:dts")
+            else -> add("plain:$audio")
+        }
+    }
+    channels?.let { add("plain:\uD83D\uDD0A $it") }
+    codec?.let { add("plain:$it") }
+    if (tenBit) add("plain:10-BIT")
+    sourceTypes.forEach { add("plain:$it") }
+    if (languages.isNotEmpty()) {
+        languages.take(4).forEach { add("plain:${it.flag} ${it.name}") }
+        if (languages.size > 4) add("plain:+${languages.size - 4}")
+    } else if (multiAudio) {
+        add("plain:MULTI AUDIO")
+    }
+    when (audioKind) {
+        StreamAudioKind.DUB -> add("accent:DUB")
+        StreamAudioKind.SUB -> add("accent:SUB")
+        StreamAudioKind.ORIGINAL -> add("plain:ORIGINAL AUDIO")
+        else -> Unit
+    }
+}.distinct()
