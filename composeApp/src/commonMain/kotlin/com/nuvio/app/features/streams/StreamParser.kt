@@ -72,16 +72,25 @@ object StreamParser {
         }
     }
 
+    // Stremio uses subtitles[{url, lang}]; anime addons often send tracks[{file, label, kind}].
     private fun JsonObject.subtitles(): List<StreamSubtitle> =
-        (this["subtitles"] as? JsonArray)?.mapNotNull { element ->
-            val subtitle = element as? JsonObject ?: return@mapNotNull null
-            val url = subtitle.subtitleText("url") ?: return@mapNotNull null
-            StreamSubtitle(
-                url = url,
-                language = subtitle.subtitleText("lang") ?: subtitle.subtitleText("language") ?: "und",
-                name = subtitle.subtitleText("label") ?: subtitle.subtitleText("name"),
-            )
-        }.orEmpty()
+        listOf("subtitles", "tracks", "captions").flatMap { key ->
+            (this[key] as? JsonArray)?.mapNotNull { element ->
+                val subtitle = element as? JsonObject ?: return@mapNotNull null
+                val kind = subtitle.subtitleText("kind")?.lowercase()
+                if (kind != null && kind !in setOf("captions", "subtitles", "subtitle")) return@mapNotNull null
+                val url = subtitle.subtitleText("url") ?: subtitle.subtitleText("file")
+                    ?: subtitle.subtitleText("src") ?: return@mapNotNull null
+                if (url.endsWith(".jpg") || url.contains("thumbnails", ignoreCase = true)) return@mapNotNull null
+                val label = subtitle.subtitleText("label") ?: subtitle.subtitleText("name")
+                StreamSubtitle(
+                    url = url,
+                    language = subtitle.subtitleText("lang") ?: subtitle.subtitleText("language")
+                        ?: subtitle.subtitleText("srclang") ?: label ?: "und",
+                    name = label,
+                )
+            }.orEmpty()
+        }.distinctBy { it.url }
 
     private fun JsonObject.subtitleText(name: String): String? =
         (this[name] as? JsonPrimitive)?.takeIf { it.isString }
