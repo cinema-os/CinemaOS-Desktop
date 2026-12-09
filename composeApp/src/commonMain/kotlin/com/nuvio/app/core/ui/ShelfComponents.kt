@@ -708,7 +708,7 @@ fun NuvioPosterCard(
                     desktopImageScaling = NuvioDesktopImageScaling.Card,
                     desktopAnimation = posterCardStyle.animatedArtworkMode.toDesktopAnimation(),
                 )
-            } else {
+            } else if (!posterCardStyle.hideLabelsEnabled) {
                 Text(
                     text = title,
                     modifier = Modifier.padding(horizontal = NuvioTokens.Space.s14),

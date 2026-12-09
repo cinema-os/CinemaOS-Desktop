@@ -631,7 +631,12 @@ private fun ProviderPosterRow(
         key = { it.stableKey() },
         state = state,
     ) { item ->
-        HomePosterCard(item = item, onClick = { onOpenMeta(item) })
+        HomePosterCard(
+            item = item,
+            showLandscapeOverlay = false,
+            onClick = { onOpenMeta(item) },
+            onPlay = { onPlayMeta(item) },
+        )
     }
 }
 

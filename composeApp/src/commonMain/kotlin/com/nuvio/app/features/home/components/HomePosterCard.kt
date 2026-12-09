@@ -30,12 +30,13 @@ fun HomePosterCard(
     val imageUrl = if (isLandscapeMode) {
         effectiveLandscapePoster ?: item.banner ?: item.poster
     } else item.poster
-    val fallbackImageUrl = if (isLandscapeMode && !effectiveLandscapePoster.isNullOrBlank()) {
-        // Landscape custom poster -> fall back to original backdrop, then portrait
-        item.banner ?: item.rawPosterUrl
+    val fallbackImageUrl = if (isLandscapeMode) {
+        sequenceOf(item.banner, item.rawPosterUrl, item.poster).firstOrNull { !it.isNullOrBlank() && it != imageUrl }
     } else {
         item.rawPosterUrl
     }
+    val showLandscapeLabel = isLandscapeMode && showLandscapeOverlay &&
+        !posterCardStyle.hideLabelsEnabled && effectiveLandscapePoster.isNullOrBlank()
     val detailLine = if (isLandscapeMode || posterCardStyle.hideLabelsEnabled) {
         null
     } else {
@@ -66,8 +67,8 @@ fun HomePosterCard(
             shape = if (isLandscapeMode) NuvioPosterShape.Landscape else item.posterShape.toNuvioPosterShape(),
             detailLine = detailLine,
             showTitleBelow = !posterCardStyle.hideLabelsEnabled,
-            bottomLeftLogoUrl = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank()) item.logo else null,
-            bottomLeftText = if (isLandscapeMode && showLandscapeOverlay && effectiveLandscapePoster.isNullOrBlank() && item.logo.isNullOrBlank() && !posterCardStyle.hideLabelsEnabled) item.name else null,
+            bottomLeftLogoUrl = if (showLandscapeLabel) item.logo else null,
+            bottomLeftText = if (showLandscapeLabel && item.logo.isNullOrBlank()) item.name else null,
             isWatched = isWatched,
             onClick = onClick,
             onLongClick = onLongClick,
