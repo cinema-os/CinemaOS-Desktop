@@ -78,6 +78,30 @@ internal object DesktopHlsProxy {
         isImageHeader(head).also { log.i { "HLS first segment disguised=$it" } }
     }.getOrDefault(false)
 
+    /**
+     * For a master playlist, returns the best variant's own playlist URL (highest bandwidth up to
+     * 1080p) so mpv doesn't open every variant before starting. Null when the stream should be
+     * left as is (not a master, separate audio renditions, or anything unexpected).
+     */
+    fun preferredVariant(url: String, headers: Map<String, String>): String? = runCatching {
+        val text = String(fetch(url, headers)?.takeIf { it.first in 200..299 }?.second ?: return null)
+        if (!text.contains("#EXT-X-STREAM-INF")) return null
+        if (text.lines().any { it.startsWith("#EXT-X-MEDIA") && it.contains("TYPE=AUDIO") && it.contains("URI=") }) return null
+        val lines = text.lines().map { it.trim() }
+        data class Variant(val bandwidth: Long, val height: Int, val uri: String)
+        val variants = lines.mapIndexedNotNull { i, line ->
+            if (!line.startsWith("#EXT-X-STREAM-INF")) return@mapIndexedNotNull null
+            val uri = lines.drop(i + 1).firstOrNull { it.isNotEmpty() && !it.startsWith("#") } ?: return@mapIndexedNotNull null
+            val bw = Regex("[^-]BANDWIDTH=(\\d+)").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+            val h = Regex("RESOLUTION=\\d+x(\\d+)").find(line)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            Variant(bw, h, uri)
+        }
+        if (variants.size < 2) return null
+        val pool = variants.filter { it.height in 1..1080 }.ifEmpty { variants }
+        val best = pool.maxByOrNull { it.bandwidth } ?: return null
+        URI(url).resolve(best.uri).toString().also { log.i { "HLS: playing variant ${best.height}p directly" } }
+    }.getOrNull()
+
     private fun isImageHeader(b: ByteArray): Boolean =
         b.size >= 4 && (
             (b[0] == 0x89.toByte() && b[1] == 'P'.code.toByte() && b[2] == 'N'.code.toByte()) ||

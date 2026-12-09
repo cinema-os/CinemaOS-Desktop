@@ -220,9 +220,12 @@ private fun NativePlayerSurface(
         )
     }
 
-    DisposableEffect(controller, sourceAvailable, sourceUrl, playbackHeaders, clearKeys) {
+    // The native player lives as long as there is a source; a new link is loaded into it
+    // (see the attach effect below) so the window and controls never go black in between.
+    DisposableEffect(controller, sourceAvailable) {
         onDispose { controller.dispose() }
     }
+    val attachedEngineConfig = remember(controller) { mutableStateOf<Triple<Int, Boolean, Boolean>?>(null) }
 
     // The controls overlay owns the player shortcuts. After alt-tab, desktop
     // window focus can return to the AWT/Compose host instead of the embedded
@@ -254,7 +257,18 @@ private fun NativePlayerSurface(
             return@LaunchedEffect
         }
         delay(16L)
-        controller.attach(
+        val engineConfig = Triple(decoderPriority, nvidiaRtxSuperResolutionEnabled, nvidiaRtxHdrEnabled)
+        val switchedLive = attachedEngineConfig.value == engineConfig && controller.canSwitchLive &&
+            controller.switchSource(
+                sourceUrl = sourceUrl,
+                sourceHeaders = playbackHeaders,
+                lavfOptions = desktopLavfOptions(sourceUrl, playbackHeaders, clearKeys),
+                playWhenReady = playWhenReady,
+                initialPositionMs = initialPositionMs,
+                onError = { message -> latestOnError.value(message) },
+            )
+        attachedEngineConfig.value = engineConfig
+        if (!switchedLive) controller.attach(
             sourceUrl = sourceUrl,
             sourceHeaders = playbackHeaders,
             lavfOptions = desktopLavfOptions(sourceUrl, playbackHeaders, clearKeys),

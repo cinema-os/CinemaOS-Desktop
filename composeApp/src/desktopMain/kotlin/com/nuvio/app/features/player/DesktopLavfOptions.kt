@@ -25,6 +25,9 @@ internal fun desktopHlsCompatibilityOptions(sourceUrl: String, currentOptions: S
     return listOfNotNull(
         currentOptions.takeIf(String::isNotEmpty),
         HlsExtensionCheckDisabled,
+        // Keep one connection per host and fetch segments in parallel (big start-up win on CDNs).
+        "http_persistent=1",
+        "http_multiple=1",
         "allowed_extensions=%${extensions.length}%$extensions",
         "format_whitelist=%${formats.length}%$formats",
         "protocol_whitelist=%${protocols.length}%$protocols",

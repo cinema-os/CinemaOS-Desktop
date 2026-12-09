@@ -145,6 +145,7 @@ static jstring javaStringFromNSString(JNIEnv *env, NSString *value) {
 - (void)beginWindowDrag;
 - (void)reparentSurfaceToHostView:(NSView *)hostView;
 - (void)setPaused:(BOOL)paused;
+- (int)runCommand:(NSArray<NSString *> *)args;
 - (BOOL)isPaused;
 - (void)seekToMilliseconds:(long long)positionMs;
 - (void)seekByMilliseconds:(long long)offsetMs;
@@ -2193,6 +2194,17 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     _javaVm = nullptr;
 }
 
+- (int)runCommand:(NSArray<NSString *> *)args {
+    if (!_mpv || args.count == 0) return -1;
+    std::vector<std::string> storage;
+    storage.reserve(args.count);
+    for (NSString *arg in args) storage.emplace_back(arg.UTF8String ?: "");
+    std::vector<const char *> cargs;
+    for (const std::string &arg : storage) cargs.push_back(arg.c_str());
+    cargs.push_back(NULL);
+    return mpv_command(_mpv, cargs.data());
+}
+
 - (void)setPaused:(BOOL)paused {
     if (!_mpv) return;
     int flag = paused ? 1 : 0;
@@ -3956,4 +3968,30 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSubtitleAppeara
                                    shadowOffset:(double)shadowOffset
                                      shadowBlur:(double)shadowBlur];
     });
+}
+
+// Runs an mpv command (e.g. loadfile) on the existing player, so a new source plays without
+// tearing down the window, the video surface or the controls.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_mpvCommand(
+    JNIEnv *env,
+    jobject /* bridge */,
+    jlong handle,
+    jobjectArray args
+) {
+    if (handle == 0 || args == nullptr) return -1;
+    MpvWebPlayer *player = (__bridge MpvWebPlayer *)(void *)(intptr_t)handle;
+    jsize count = env->GetArrayLength(args);
+    NSMutableArray<NSString *> *list = [NSMutableArray arrayWithCapacity:count];
+    for (jsize i = 0; i < count; i++) {
+        jstring item = (jstring)env->GetObjectArrayElement(args, i);
+        const char *chars = item ? env->GetStringUTFChars(item, nullptr) : nullptr;
+        [list addObject:chars ? [NSString stringWithUTF8String:chars] : @""];
+        if (chars) env->ReleaseStringUTFChars(item, chars);
+        if (item) env->DeleteLocalRef(item);
+    }
+    runOnMainAsync(^{
+        [player runCommand:list];
+    });
+    return 0;
 }

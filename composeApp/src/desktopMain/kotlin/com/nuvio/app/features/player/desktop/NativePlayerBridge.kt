@@ -83,6 +83,8 @@ internal object NativePlayerBridge {
     fun reparentSurface(handle: Long, hostViewPtr: Long): Boolean =
         runCatching { reparentSurfaceNative(handle, hostViewPtr) }.isSuccess
     external fun setPaused(handle: Long, paused: Boolean)
+    /** Runs an mpv command on the running player (macOS and Windows). */
+    external fun mpvCommand(handle: Long, args: Array<String>): Int
     external fun seekTo(handle: Long, positionMs: Long)
     external fun seekBy(handle: Long, offsetMs: Long)
     external fun setSpeed(handle: Long, speed: Float)

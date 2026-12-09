@@ -1417,6 +1417,8 @@ public:
         syncSubtitleTrackOverrideLocked(false);
     }
 
+    void runCommand(const std::vector<std::string> &args) { command(args); }
+
 private:
     bool syncSubtitleTrackOverrideLocked(bool force) {
         std::string subCodec = lowerCopy(trim(stringProperty("current-tracks/sub/codec", "")));
@@ -3236,4 +3238,23 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_setSubtitleAppeara
         shadowOffset,
         shadowBlur
     );
+}
+
+// Runs an mpv command (e.g. loadfile) on the existing player, so a new source plays without
+// tearing down the window, the video surface or the controls.
+extern "C" JNIEXPORT jint JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_mpvCommand(JNIEnv *env, jobject, jlong handle, jobjectArray args) {
+    auto player = playerFromHandle(handle);
+    if (!player || args == nullptr) return -1;
+    std::vector<std::string> list;
+    jsize count = env->GetArrayLength(args);
+    for (jsize i = 0; i < count; i++) {
+        jstring item = (jstring)env->GetObjectArrayElement(args, i);
+        const char *chars = item ? env->GetStringUTFChars(item, nullptr) : nullptr;
+        list.emplace_back(chars ? chars : "");
+        if (chars) env->ReleaseStringUTFChars(item, chars);
+        if (item) env->DeleteLocalRef(item);
+    }
+    player->runCommand(list);
+    return 0;
 }
