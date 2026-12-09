@@ -14,6 +14,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.border
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,7 +48,7 @@ import nuvio.composeapp.generated.resources.compose_settings_page_root
 import org.jetbrains.compose.resources.stringResource
 
 private val DesktopSettingsRailWidth = 220.dp
-private val DesktopSettingsRailShape = RoundedCornerShape(12.dp)
+private val DesktopSettingsRailShape = RoundedCornerShape(50) // TV settings rail: full pill
 
 internal val desktopSettingsRailPages = listOf(
     SettingsPage.Root, // The Account entry opens the existing account, profile, and watch-party group.
@@ -95,7 +98,16 @@ internal fun DesktopSettingsRail(
                     modifier = Modifier.fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .clip(DesktopSettingsRailShape)
-                        .background(if (focused || isSelected) colors.onSurface.copy(alpha = 0.10f) else Color.Transparent)
+                        .background(if (focused || isSelected) colors.onSurface.copy(alpha = 0.08f) else Color.Transparent)
+                        .border(
+                            width = if (focused) 2.dp else 1.dp,
+                            color = when {
+                                focused -> colors.onSurface.copy(alpha = 0.85f)
+                                isSelected -> colors.onSurface.copy(alpha = 0.22f)
+                                else -> Color.Transparent
+                            },
+                            shape = DesktopSettingsRailShape,
+                        )
                         .focusRequester(requesters[index])
                         .focusProperties {
                             up = requesters.getOrNull(index - 1) ?: FocusRequester.Cancel
@@ -113,21 +125,24 @@ internal fun DesktopSettingsRail(
                             }
                         }
                         .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(page) })
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                        .padding(horizontal = 18.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        Modifier.size(width = 3.dp, height = 16.dp)
-                            .clip(DesktopSettingsRailShape)
-                            .background(if (isSelected) colors.secondary else Color.Transparent),
-                    )
                     Icon(item.icon, null, Modifier.size(18.dp), tint = textColor)
                     Text(
                         text = stringResource(item.titleRes),
+                        modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium,
                         color = textColor,
                         fontWeight = if (focused || isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                    )
+                    Icon(
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        null,
+                        Modifier.size(18.dp),
+                        tint = colors.onSurfaceVariant.copy(alpha = 0.6f),
                     )
                 }
             }
