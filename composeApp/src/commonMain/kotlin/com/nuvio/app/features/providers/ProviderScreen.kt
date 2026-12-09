@@ -16,18 +16,23 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,14 +44,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.Chip
+import com.nuvio.app.core.ui.CinemaHeroCarousel
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
+import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.nuvioSafeBottomPadding
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.withDuplicateSafeLazyKeys
@@ -54,10 +63,16 @@ import com.nuvio.app.features.catalog.CatalogPosterTile
 import com.nuvio.app.features.catalog.catalogGridColumnsForWidth
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
+import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watching.application.WatchingState
+import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
@@ -367,5 +382,232 @@ internal fun ProviderTabs(
                 )
             }
         }
+    }
+}
+
+private val desktopProviderInset = 36.dp
+
+@Composable
+internal fun DesktopProviderScreen(
+    providerId: Int,
+    providerName: String,
+    logoPath: String?,
+    onBack: () -> Unit,
+    onOpenMeta: (MetaPreview) -> Unit,
+    onPlayMeta: (MetaPreview) -> Unit,
+    modifier: Modifier = Modifier,
+    topInset: Dp = 0.dp,
+) {
+    val provider = remember(providerId, providerName, logoPath) { StreamingProvider(providerId, providerName, logoPath) }
+    val region = remember { deviceWatchRegion() }
+    var isTv by rememberSaveable(providerId) { mutableStateOf(false) }
+    var selectedTabManually by rememberSaveable(providerId) { mutableStateOf(false) }
+    var popularMovies by remember(providerId, region) { mutableStateOf<Result<List<MetaPreview>>?>(null) }
+    var popularShows by remember(providerId, region) { mutableStateOf<Result<List<MetaPreview>>?>(null) }
+    var retry by remember(providerId, region) { mutableIntStateOf(0) }
+    LaunchedEffect(providerId, region, retry) {
+        coroutineScope {
+            val movieRequest = async { loadPopularTitles(providerId, false, region) }
+            val showRequest = async { loadPopularTitles(providerId, true, region) }
+            popularMovies = movieRequest.await()
+            popularShows = showRequest.await()
+        }
+        if (!selectedTabManually) {
+            isTv = popularMovies?.getOrNull().isNullOrEmpty() && !popularShows?.getOrNull().isNullOrEmpty()
+        }
+    }
+    val heroItems = remember(popularMovies, popularShows) {
+        (popularMovies?.getOrNull().orEmpty().filter { it.banner != null }.take(5) +
+            popularShows?.getOrNull().orEmpty().filter { it.banner != null }.take(5))
+            .distinctBy { it.stableKey() }
+    }
+    val selected = if (isTv) popularShows else popularMovies
+    val popular = selected?.getOrNull().orEmpty()
+    val year = remember { CurrentDateProvider.todayIsoDate().take(4).toIntOrNull() }
+    val recent = remember(popular, year) {
+        if (year == null) emptyList()
+        else popular.filter { (it.releaseInfo?.toIntOrNull() ?: 0) >= year - 1 }
+    }
+    val gems = remember(popular) {
+        popular.filter { it.tmdbRating?.toDoubleOrNull()?.let { rating -> rating >= 6.0 && rating < 7.5 } == true }
+    }
+
+    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Box(
+            Modifier.fillMaxWidth().height(420.dp).background(
+                Brush.verticalGradient(listOf(providerBrandFor(providerId).color.copy(alpha = 0.28f), Color.Transparent)),
+            ),
+        )
+        LazyColumn(
+            contentPadding = PaddingValues(top = if (heroItems.isEmpty()) topInset + 70.dp else 0.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            if (heroItems.isNotEmpty()) {
+                item(key = "hero") {
+                    CinemaHeroCarousel(items = heroItems, onPlay = onPlayMeta, onDetails = onOpenMeta)
+                }
+            }
+            item(key = "header") {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = desktopProviderInset),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ProviderBrandArt(provider, provider.logoUrl, Modifier.width(210.dp).height(118.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(Res.string.providers_streaming_on), style = MaterialTheme.typography.labelLarge)
+                            Text(providerName, style = MaterialTheme.typography.displaySmall)
+                            Text(
+                                stringResource(Res.string.providers_region, region),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    ProviderTabs(isTv = isTv, onTabChange = {
+                        selectedTabManually = true
+                        isTv = it
+                    })
+                }
+            }
+            item(key = "top-ten-$isTv") {
+                when {
+                    selected == null -> Box(
+                        Modifier.fillMaxWidth().height(110.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { NuvioLoadingIndicator(modifier = Modifier.size(28.dp)) }
+                    selected.isFailure -> Box(Modifier.padding(horizontal = desktopProviderInset)) {
+                        HomeEmptyStateCard(
+                            title = stringResource(Res.string.providers_load_failed, provider.name),
+                            message = stringResource(Res.string.providers_sort_popular),
+                            actionLabel = stringResource(Res.string.action_retry),
+                            onActionClick = {
+                                if (isTv) popularShows = null else popularMovies = null
+                                retry++
+                            },
+                        )
+                    }
+                    popular.isEmpty() -> Text(
+                        stringResource(Res.string.providers_empty_title),
+                        modifier = Modifier.padding(horizontal = desktopProviderInset),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    else -> ProviderPosterRow("Top 10 on $providerName", popular.take(10), onOpenMeta, onPlayMeta)
+                }
+            }
+            listOf(ProviderSort.Newest, ProviderSort.TopRated).forEach { sort ->
+                item(key = "${sort.name}-$isTv") {
+                    key(providerId, isTv, sort) {
+                        ProviderCarousel(provider, sort, isTv, region, onOpenMeta, onPlayMeta)
+                    }
+                }
+            }
+            if (year != null && recent.size >= 4) {
+                item(key = "recent-$isTv") {
+                    ProviderPosterRow("$year releases", recent, onOpenMeta, onPlayMeta)
+                }
+            }
+            if (gems.size >= 5) {
+                item(key = "gems-$isTv") {
+                    ProviderPosterRow("Hidden gems", gems, onOpenMeta, onPlayMeta)
+                }
+            }
+        }
+        NuvioBackButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = topInset + 14.dp))
+    }
+}
+
+private suspend fun loadPopularTitles(providerId: Int, isTv: Boolean, region: String): Result<List<MetaPreview>> =
+    try {
+        Result.success(ProvidersRepository.discover(providerId, isTv, ProviderSort.Popular, 1, region).items)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
+@Composable
+private fun ProviderPosterRow(
+    title: String,
+    entries: List<MetaPreview>,
+    onOpenMeta: (MetaPreview) -> Unit,
+    onPlayMeta: (MetaPreview) -> Unit,
+    state: LazyListState = rememberLazyListState(),
+) {
+    NuvioShelfSection(
+        title = title,
+        entries = entries,
+        headerHorizontalPadding = desktopProviderInset,
+        rowContentPadding = PaddingValues(horizontal = desktopProviderInset),
+        key = { it.stableKey() },
+        state = state,
+    ) { item ->
+        HomePosterCard(item = item, onClick = { onOpenMeta(item) }, onPlay = { onPlayMeta(item) })
+    }
+}
+
+@Composable
+private fun ProviderCarousel(
+    provider: StreamingProvider,
+    sort: ProviderSort,
+    isTv: Boolean,
+    region: String,
+    onOpenMeta: (MetaPreview) -> Unit,
+    onPlayMeta: (MetaPreview) -> Unit,
+) {
+    val rowState = rememberLazyListState()
+    var entries by remember { mutableStateOf(emptyList<MetaPreview>()) }
+    var nextPage by remember { mutableIntStateOf(1) }
+    var retry by remember { mutableIntStateOf(0) }
+    var failed by remember { mutableStateOf(false) }
+    var loading by remember { mutableStateOf(true) }
+    LaunchedEffect(retry) {
+        failed = false
+        while (true) {
+            loading = true
+            val page = try {
+                ProvidersRepository.discover(provider.id, isTv, sort, nextPage, region)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                failed = true
+                loading = false
+                return@LaunchedEffect
+            }
+            entries = (entries + page.items).distinctBy { it.stableKey() }
+            nextPage++
+            loading = false
+            if (!page.hasMore || page.items.isEmpty()) break
+            snapshotFlow {
+                val lastVisible = rowState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                lastVisible >= 0 && lastVisible >= entries.lastIndex - 3
+            }.first { it }
+        }
+    }
+
+    val title = when (sort) {
+        ProviderSort.Popular -> stringResource(Res.string.providers_sort_popular)
+        ProviderSort.TopRated -> "Best of ${provider.name}"
+        ProviderSort.Newest -> "New on ${provider.name}"
+    }
+    if (entries.isNotEmpty()) {
+        ProviderPosterRow(title, entries, onOpenMeta, onPlayMeta, state = rowState)
+    }
+    when {
+        failed -> Box(Modifier.padding(horizontal = desktopProviderInset)) {
+            HomeEmptyStateCard(
+                title = stringResource(Res.string.providers_load_failed, provider.name),
+                message = title,
+                actionLabel = stringResource(Res.string.action_retry),
+                onActionClick = { retry++ },
+            )
+        }
+        entries.isEmpty() && loading -> Box(Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) {
+            NuvioLoadingIndicator(modifier = Modifier.size(28.dp))
+        }
+        entries.isEmpty() -> Text(
+            stringResource(Res.string.providers_empty_title),
+            modifier = Modifier.padding(horizontal = desktopProviderInset),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

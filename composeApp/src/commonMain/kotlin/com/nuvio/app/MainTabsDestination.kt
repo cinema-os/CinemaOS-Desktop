@@ -25,9 +25,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,9 +39,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.LocalScreenActive
 import com.nuvio.app.core.ui.LocalNuvioBottomNavigationOverlayPadding
 import com.nuvio.app.core.ui.LocalNuvioNavBarScrollState
 import com.nuvio.app.core.ui.NuvioNavBarScrollState
@@ -52,6 +57,11 @@ import com.nuvio.app.core.ui.rememberNuvioNavBarScrollState
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.profiles.NuvioProfile
 import com.nuvio.app.features.profiles.ProfileSwitcherTab
+import com.nuvio.app.features.providers.DesktopProviderScreen
+import com.nuvio.app.features.providers.ProvidersDirectory
+import com.nuvio.app.features.providers.StreamingProvider
+import com.nuvio.app.features.providers.StreamingProviderSaver
+import com.nuvio.app.features.providers.rememberProviderTitleAction
 import com.nuvio.app.features.settings.DesktopNavigationLayout
 import com.nuvio.app.features.settings.NavBarStyle
 import com.nuvio.app.features.settings.ThemeSettingsRepository
@@ -88,12 +98,35 @@ internal fun MainTabsDestination(
     onProfileSelected: (NuvioProfile) -> Unit,
     onAddProfileRequested: () -> Unit,
 ) {
-    PlatformBackHandler(enabled = rootRouteActive && !isDesktop, onBack = onBack)
-
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val screenWidth = maxWidth
         val isTabletLayout = useTabletFloatingTabBar || screenWidth >= 768.dp
-        val tabActions = remember(actions, isTabletLayout) { actions(isTabletLayout) }
+        val baseActions = remember(actions, isTabletLayout) { actions(isTabletLayout) }
+        var showProviders by rememberSaveable(state.profileId) { mutableStateOf(false) }
+        var provider by rememberSaveable(state.profileId, stateSaver = StreamingProviderSaver) {
+            mutableStateOf<StreamingProvider?>(null)
+        }
+        val providerPageState = rememberSaveableStateHolder()
+        val providerPageOpen = isDesktop && (showProviders || provider != null)
+        val backFromProviders = {
+            if (provider != null) provider = null else showProviders = false
+        }
+        val selectTab: (AppScreenTab) -> Unit = { tab ->
+            showProviders = false
+            provider = null
+            onTabSelected(tab)
+        }
+        val tabActions = remember(baseActions, state.profileId) {
+            if (isDesktop) {
+                baseActions.copy(
+                    onProvidersClick = {
+                        showProviders = true
+                        provider = null
+                    },
+                    onProviderClick = { provider = it },
+                )
+            } else baseActions
+        }
         val hiddenPages by ThemeSettingsRepository.hiddenNavigationPages.collectAsStateWithLifecycle()
         val useNativeBottomTabs = hiddenPages.isEmpty() && if (useNativeNavigation) {
             useNativeTabBar
@@ -103,6 +136,7 @@ internal fun MainTabsDestination(
         val useDesktopSidebar = isDesktop &&
             isTabletLayout &&
             !useNativeBottomTabs &&
+            !providerPageOpen &&
             desktopNavigationLayout == DesktopNavigationLayout.Sidebar
         val useDesktopTopBar = isDesktop && !useNativeBottomTabs && !useDesktopSidebar
         val useFloatingTopBar = !isDesktop && isTabletLayout && !useNativeBottomTabs
@@ -116,7 +150,7 @@ internal fun MainTabsDestination(
         } else {
             null
         }
-        val tabsRouteActiveState = rememberUpdatedState(rootRouteActive)
+        val tabsRouteActiveState = rememberUpdatedState(rootRouteActive && !providerPageOpen)
         val navBarScrollState = rememberNuvioNavBarScrollState()
         LaunchedEffect(selectedTab) {
             navBarScrollState.switchToTab(selectedTab)
@@ -134,6 +168,10 @@ internal fun MainTabsDestination(
         val navBarGlowEnabled by ThemeSettingsRepository.navBarGlowEnabled.collectAsStateWithLifecycle()
         var isTopProfileSwitcherOpen by remember { mutableStateOf(false) }
         var browseOpen by remember(rootRouteActive, useDesktopTopBar) { mutableStateOf(false) }
+        PlatformBackHandler(
+            enabled = rootRouteActive && (!isDesktop || (providerPageOpen && !browseOpen && !isTopProfileSwitcherOpen)),
+            onBack = if (isDesktop) backFromProviders else onBack,
+        )
         val needsFloatingNavigationItems = useDesktopTopBar ||
             (isTabletLayout && !useNativeBottomTabs && !isDesktop) ||
             (!isDesktop && !isTabletLayout && !useNativeBottomTabs && navBarStyleSetting != NavBarStyle.CLASSIC)
@@ -142,26 +180,26 @@ internal fun MainTabsDestination(
                 addAll(
                     listOf(
                         FloatingNavigationItem(
-                            selected = selectedTab == AppScreenTab.Home,
-                            onClick = { onTabSelected(AppScreenTab.Home) },
+                            selected = !providerPageOpen && selectedTab == AppScreenTab.Home,
+                            onClick = { selectTab(AppScreenTab.Home) },
                             icon = Icons.Filled.Home,
                             label = stringResource(Res.string.compose_nav_home),
                         ),
                         FloatingNavigationItem(
-                            selected = selectedTab == AppScreenTab.Anime,
-                            onClick = { onTabSelected(AppScreenTab.Anime) },
+                            selected = !providerPageOpen && selectedTab == AppScreenTab.Anime,
+                            onClick = { selectTab(AppScreenTab.Anime) },
                             drawable = Res.drawable.sidebar_anime,
                             label = stringResource(Res.string.compose_nav_anime),
                         ),
                         FloatingNavigationItem(
-                            selected = selectedTab == AppScreenTab.Search,
-                            onClick = { onTabSelected(AppScreenTab.Search) },
+                            selected = !providerPageOpen && selectedTab == AppScreenTab.Search,
+                            onClick = { selectTab(AppScreenTab.Search) },
                             drawable = Res.drawable.sidebar_search,
                             label = stringResource(Res.string.compose_nav_search),
                         ),
                         FloatingNavigationItem(
-                            selected = selectedTab == AppScreenTab.Library,
-                            onClick = { onTabSelected(AppScreenTab.Library) },
+                            selected = !providerPageOpen && selectedTab == AppScreenTab.Library,
+                            onClick = { selectTab(AppScreenTab.Library) },
                             drawable = Res.drawable.sidebar_library,
                             label = stringResource(Res.string.compose_nav_library),
                         ),
@@ -173,7 +211,7 @@ internal fun MainTabsDestination(
                     add(
                         FloatingNavigationItem(
                             label = stringResource(Res.string.nav_browse),
-                            selected = browseOpen,
+                            selected = browseOpen || providerPageOpen,
                             onClick = { browseOpen = !browseOpen },
                             icon = Icons.Rounded.GridView,
                             content = {
@@ -192,12 +230,12 @@ internal fun MainTabsDestination(
                     )
                 }
                 add(FloatingNavigationItem(
-                    selected = selectedTab == AppScreenTab.Settings,
-                    onClick = { onTabSelected(AppScreenTab.Settings) },
+                    selected = !providerPageOpen && selectedTab == AppScreenTab.Settings,
+                    onClick = { selectTab(AppScreenTab.Settings) },
                     label = stringResource(if (isDesktop) Res.string.compose_nav_settings else Res.string.compose_nav_profile),
                     content = { onClick ->
                         ProfileSwitcherTab(
-                            selected = selectedTab == AppScreenTab.Settings,
+                            selected = !providerPageOpen && selectedTab == AppScreenTab.Settings,
                             onClick = onClick,
                             onProfileSelected = onProfileSelected,
                             onAddProfileRequested = onAddProfileRequested,
@@ -287,11 +325,46 @@ internal fun MainTabsDestination(
                         actions = tabActions,
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (requiresNavBarHaze) Modifier.hazeSource(state = navBarHazeState) else Modifier)
+                            .then(if (providerPageOpen) Modifier.layout { measurable, constraints ->
+                                val tabContent = measurable.measure(constraints)
+                                // Keep the tab state but remove its content from drawing, input and focus.
+                                layout(tabContent.width, tabContent.height) {}
+                            } else Modifier)
+                            .then(if (requiresNavBarHaze && !providerPageOpen) Modifier.hazeSource(state = navBarHazeState) else Modifier)
                             .then(if (shouldAttachNestedScroll) Modifier.nestedScroll(navBarScrollState.nestedScrollConnection) else Modifier)
                             .padding(innerPadding)
                             .padding(start = contentStartPadding),
                     )
+                    if (providerPageOpen) {
+                        val activeProvider = provider
+                        val providerModifier = Modifier.padding(innerPadding).hazeSource(state = navBarHazeState)
+                        val providerTopInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 56.dp
+                        CompositionLocalProvider(LocalScreenActive provides rootRouteActive) {
+                            if (activeProvider != null) {
+                                key(activeProvider.id) {
+                                    DesktopProviderScreen(
+                                        providerId = activeProvider.id,
+                                        providerName = activeProvider.name,
+                                        logoPath = activeProvider.logoPath,
+                                        onBack = backFromProviders,
+                                        onOpenMeta = rememberProviderTitleAction(baseActions.onPosterClick),
+                                        onPlayMeta = rememberProviderTitleAction(baseActions.onAnimePosterPlay),
+                                        modifier = providerModifier,
+                                        topInset = providerTopInset,
+                                    )
+                                }
+                            } else {
+                                providerPageState.SaveableStateProvider(state.profileId ?: "guest") {
+                                    ProvidersDirectory(
+                                        onBack = backFromProviders,
+                                        onProviderClick = { provider = it },
+                                        modifier = providerModifier,
+                                        topInset = providerTopInset,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 if (useDesktopSidebar) {
@@ -348,7 +421,7 @@ internal fun MainTabsDestination(
                         scrollState = navBarScrollState,
                         hazeState = navBarHazeState,
                         navBarStyle = navBarStyleSetting,
-                        isHeroEnabled = homeCatalogSettingsUiState.heroEnabled,
+                        isHeroEnabled = homeCatalogSettingsUiState.heroEnabled && !providerPageOpen,
                         profileSwitcherOpen = isTopProfileSwitcherOpen || browseOpen,
                         windowWidth = screenWidth,
                         glowEnabled = navBarGlowEnabled,
