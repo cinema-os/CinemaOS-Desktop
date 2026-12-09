@@ -21,6 +21,10 @@ internal expect object ThemeSettingsStorage {
     fun saveNavBarStyle(styleKey: String)
     fun loadSolidNavigationBar(): Boolean?
     fun saveSolidNavigationBar(enabled: Boolean)
+    fun loadCalendarMyShows(): Boolean?
+    fun saveCalendarMyShows(enabled: Boolean)
+    fun loadShowMyShowsCalendar(): Boolean?
+    fun saveShowMyShowsCalendar(enabled: Boolean)
     fun loadNavBarGlowEnabled(): Boolean?
     fun saveNavBarGlowEnabled(enabled: Boolean)
     fun loadHiddenNavigationPages(): String?

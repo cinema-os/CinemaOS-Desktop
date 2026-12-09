@@ -57,4 +57,9 @@
     <string name="discover_calendar_my_shows">My shows</string>
     <string name="episode_filter_label">Filter episodes by number or title</string>
     <string name="episode_filter_empty">No episodes match your filter.</string>
+    <string name="calendar_mode_all">All</string>
+    <string name="calendar_mode_my_shows">My shows</string>
+    <string name="calendar_my_shows_shortcut">My shows calendar</string>
+    <string name="calendar_my_shows_show_in_navigation">Show My shows calendar in navigation</string>
+    <string name="calendar_my_shows_empty">None of your shows air this month.</string>
 </resources>

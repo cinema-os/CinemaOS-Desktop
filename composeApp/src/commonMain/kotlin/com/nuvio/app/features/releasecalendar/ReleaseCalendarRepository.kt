@@ -2,6 +2,13 @@ package com.nuvio.app.features.releasecalendar
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.discovercalendar.CalendarMonth
+import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.library.LibraryRepository
+import com.nuvio.app.features.notifications.isSeriesLibraryType
+import com.nuvio.app.features.tmdb.TmdbService
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.tmdb.fetchTmdbText
 import kotlinx.coroutines.CancellationException
@@ -29,6 +36,7 @@ data class ReleaseEntry(
     val episodeNumbers: List<Int>,
     val episodeTitle: String?,
     val popularity: Double,
+    val sourceId: String? = null,
 )
 
 /**
@@ -44,14 +52,70 @@ internal object ReleaseCalendarRepository {
     private const val MAX_SEASONS = 3
     private const val EXCLUDED_GENRES = "10763,10764,10766,10767"
 
-    suspend fun cached(month: CalendarMonth): List<ReleaseEntry>? = mutex.withLock { cache[month.key] }
+    internal data class FollowedShow(
+        val id: String, val title: String, val poster: String?, val backdrop: String?,
+        val tmdbId: Int? = null, val imdbId: String? = null,
+    )
 
-    suspend fun month(month: CalendarMonth): List<ReleaseEntry> {
-        cached(month)?.let { return it }
-        val (entries, complete) = build(month)
-        if (complete) mutex.withLock { cache[month.key] = entries }
+    val followedShows = combine(LibraryRepository.uiState, WatchProgressRepository.uiState) { library, progress ->
+        val saved = library.items.filter { isSeriesLibraryType(it.type) }
+            .map { FollowedShow(it.id, it.name, it.poster, it.banner, it.tmdbId, it.imdbId) }
+        val watched = progress.entries.filter { isSeriesLibraryType(it.parentMetaType) }
+            .map { FollowedShow(it.parentMetaId, it.title, it.poster, it.background) }
+        (saved + watched).distinctBy { it.id }
+    }.distinctUntilChanged()
+
+    fun ensureSourcesLoaded() {
+        LibraryRepository.ensureLoaded()
+        WatchProgressRepository.ensureLoaded()
+    }
+
+    private val personalCache = mutableMapOf<Pair<String, List<FollowedShow>>, List<ReleaseEntry>>()
+
+    suspend fun cached(month: CalendarMonth, followed: List<FollowedShow>? = null): List<ReleaseEntry>? =
+        mutex.withLock { if (followed == null) cache[month.key] else personalCache[month.key to followed] }
+
+    suspend fun month(month: CalendarMonth, followed: List<FollowedShow>? = null): List<ReleaseEntry> {
+        cached(month, followed)?.let { return it }
+        val (entries, complete) = if (followed == null) build(month) else buildPersonal(month, followed)
+        if (complete) mutex.withLock {
+            if (followed == null) {
+                if (cache.size >= 12) cache.keys.firstOrNull()?.let { cache.remove(it) }
+                cache[month.key] = entries
+            } else {
+                if (personalCache.size >= 12) personalCache.keys.firstOrNull()?.let { personalCache.remove(it) }
+                personalCache[month.key to followed] = entries
+            }
+        }
         return entries
     }
+
+    private suspend fun buildPersonal(month: CalendarMonth, followed: List<FollowedShow>): Pair<List<ReleaseEntry>, Boolean> =
+        coroutineScope {
+            val gate = Semaphore(6)
+            val shows = followed.map { followedShow ->
+                async {
+                    gate.withPermit {
+                        val nativeId = followedShow.id
+                        followedShow.tmdbId?.let { return@withPermit it to followedShow }
+                        val imdbFallback = followedShow.imdbId ?: if (nativeId.startsWith("kitsu:", ignoreCase = true)) {
+                            try {
+                                MetaDetailsRepository.fetch(type = "series", id = nativeId, cacheResult = true)?.imdbId
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                null
+                            }
+                        } else null
+                        TmdbService.ensureTmdbId(nativeId, "series", imdbFallback)?.toIntOrNull()?.let { it to followedShow }
+                    }
+                }
+            }.awaitAll().filterNotNull().distinctBy { it.first }
+            val schedules = shows.map { (id, show) ->
+                async { gate.withPermit { showSchedule(month, id, show.title, show.poster, show.backdrop, 0.0, show.id) } }
+            }.awaitAll()
+            schedules.flatMap { it.first }.sortedBy { it.date } to schedules.all { it.second }
+        }
 
     private suspend inline fun <reified T> tmdb(path: String, query: Map<String, String>): T? {
         val key = TmdbSettingsRepository.effectiveApiKey()
@@ -101,41 +165,16 @@ internal object ReleaseCalendarRepository {
             .take(MAX_SHOWS)
 
         val gate = Semaphore(6)
-        val perShow = shows.map { show ->
+        val schedules = shows.map { show ->
             async {
                 gate.withPermit {
-                    val detail = tmdb<TvDetail>("tv/${show.id}", mapOf("language" to "en-US"))
-                    if (detail == null) { failures++; return@withPermit emptyList() }
-                    val lastAir = detail.lastEpisode?.airDate
-                    if ((detail.status == "Ended" || detail.status == "Canceled") && lastAir != null && lastAir < start) {
-                        return@withPermit emptyList()
-                    }
-                    val seasons = detail.seasons.filter { it.seasonNumber > 0 }
-                    val picked = sortedSetOf<Int>()
-                    seasons.filter { it.airDate != null && it.airDate <= end }.maxOfOrNull { it.seasonNumber }?.let(picked::add)
-                    seasons.filter { inMonth(it.airDate) }.forEach { picked.add(it.seasonNumber) }
-                    detail.nextEpisode?.let { next ->
-                        val sn = next.seasonNumber
-                        if (sn != null && sn > 0 && next.airDate != null && next.airDate <= end) picked.add(sn)
-                    }
-                    val name = show.name ?: show.title.orEmpty()
-                    picked.toList().takeLast(MAX_SEASONS).flatMap { n ->
-                        val season = tmdb<SeasonDetail>("tv/${show.id}/season/$n", mapOf("language" to "en-US"))
-                        if (season == null) { failures++; return@flatMap emptyList() }
-                        season.episodes.filter { inMonth(it.airDate) }.groupBy { it.airDate!!.take(10) }.map { (date, eps) ->
-                            val sorted = eps.sortedBy { it.episodeNumber }
-                            ReleaseEntry(
-                                key = "tv:${show.id}:$date:$n", date = date, tmdbId = show.id, isTv = true,
-                                title = name, poster = img("w342", show.posterPath), backdrop = img("w780", show.backdropPath),
-                                seasonNumber = n, episodeNumbers = sorted.map { it.episodeNumber },
-                                episodeTitle = if (sorted.size == 1) sorted[0].name?.trim()?.ifBlank { null } else null,
-                                popularity = show.popularity ?: 0.0,
-                            )
-                        }
-                    }
+                    showSchedule(month, show.id, show.name ?: show.title.orEmpty(),
+                        img("w342", show.posterPath), img("w780", show.backdropPath), show.popularity ?: 0.0)
                 }
             }
-        }.awaitAll().flatten()
+        }.awaitAll()
+        val perShow = schedules.flatMap { it.first }
+        failures += schedules.count { !it.second }
 
         val movies = (results(3) + results(4))
             .filter { !it.adult && inMonth(it.releaseDate) }
@@ -155,6 +194,52 @@ internal object ReleaseCalendarRepository {
         entries to (failures == 0)
     }
 
+    private suspend fun showSchedule(
+        month: CalendarMonth,
+        id: Int,
+        title: String,
+        poster: String?,
+        backdrop: String?,
+        popularity: Double,
+        sourceId: String? = null,
+    ): Pair<List<ReleaseEntry>, Boolean> {
+        val query = mapOf("language" to "en-US")
+        val detail = tmdb<TvDetail>("tv/$id", query) ?: return emptyList<ReleaseEntry>() to false
+        val lastAir = detail.lastEpisode?.airDate
+        if (detail.status in setOf("Ended", "Canceled") && lastAir != null && lastAir < month.startIso) {
+            return emptyList<ReleaseEntry>() to true
+        }
+        fun inMonth(date: String?) = date != null && month.contains(date.take(10))
+        val seasons = detail.seasons.filter { it.seasonNumber > 0 }
+        val picked = buildSet {
+            seasons.filter { it.airDate != null && it.airDate <= month.startIso }
+                .maxOfOrNull { it.seasonNumber }?.let(::add)
+            seasons.filter { inMonth(it.airDate) }.forEach { add(it.seasonNumber) }
+            val upcoming = detail.nextEpisode
+            if (inMonth(upcoming?.airDate)) upcoming?.seasonNumber?.takeIf { it > 0 }?.let(::add)
+        }.sorted().takeLast(MAX_SEASONS)
+        var complete = true
+        val entries = picked.flatMap { number ->
+            val season = tmdb<SeasonDetail>("tv/$id/season/$number", query)
+            if (season == null) {
+                complete = false
+                emptyList()
+            } else season.episodes.filter { inMonth(it.airDate) }.groupBy { it.airDate!!.take(10) }.map { (date, episodes) ->
+                val sorted = episodes.sortedBy { it.episodeNumber }
+                ReleaseEntry(
+                    key = "tv:$id:$date:$number", date = date, tmdbId = id, isTv = true,
+                    title = detail.name ?: title, poster = img("w342", detail.posterPath) ?: poster,
+                    backdrop = img("w780", detail.backdropPath) ?: backdrop,
+                    seasonNumber = number, episodeNumbers = sorted.map { it.episodeNumber },
+                    episodeTitle = sorted.singleOrNull()?.name?.trim()?.takeIf { it.isNotEmpty() },
+                    popularity = popularity,
+                    sourceId = sourceId,
+                )
+            }
+        }
+        return entries to complete
+    }
+
     @Serializable private data class Discover(val results: List<Item> = emptyList())
 
     @Serializable private data class Item(
@@ -169,6 +254,9 @@ internal object ReleaseCalendarRepository {
     )
 
     @Serializable private data class TvDetail(
+        val name: String? = null,
+        @SerialName("poster_path") val posterPath: String? = null,
+        @SerialName("backdrop_path") val backdropPath: String? = null,
         val status: String? = null,
         @SerialName("last_episode_to_air") val lastEpisode: Air? = null,
         @SerialName("next_episode_to_air") val nextEpisode: Air? = null,

@@ -17,6 +17,7 @@ internal fun CalendarDestination(
         com.nuvio.app.features.releasecalendar.ReleaseCalendarScreen(
             onBack = onBack,
             onOpenMeta = rememberOpenMeta(navController),
+            openMyShows = route.openMyShows,
         )
         return
     }

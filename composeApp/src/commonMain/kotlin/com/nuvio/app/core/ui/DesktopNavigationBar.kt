@@ -136,6 +136,8 @@ internal fun DesktopBrowseMenu(
     solid: Boolean,
     providersLabel: String,
     calendarLabel: String,
+    myShowsLabel: String? = null,
+    onMyShowsClick: () -> Unit = {},
     onProvidersClick: () -> Unit,
     onCalendarClick: () -> Unit,
 ) {
@@ -183,6 +185,12 @@ internal fun DesktopBrowseMenu(
                 BrowseMenuItem(Icons.Rounded.CalendarMonth, calendarLabel) {
                     onDismiss()
                     onCalendarClick()
+                }
+                if (myShowsLabel != null) {
+                    BrowseMenuItem(Icons.Rounded.CalendarMonth, myShowsLabel) {
+                        onDismiss()
+                        onMyShowsClick()
+                    }
                 }
             }
         }

@@ -31,6 +31,7 @@ import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.isDesktop
 import kotlinx.coroutines.launch
+import nuvio.composeapp.generated.resources.calendar_my_shows_show_in_navigation
 import nuvio.composeapp.generated.resources.cd_selected
 import nuvio.composeapp.generated.resources.compose_settings_page_hover_preview
 import nuvio.composeapp.generated.resources.settings_appearance_desktop_navigation
@@ -151,6 +152,18 @@ internal fun LazyListScope.layoutSettingsContent(
                     onClick = onMetaScreenClick,
                 )
             }
+        }
+    }
+    item {
+        ThemeSettingsRepository.ensureLoaded()
+        val showMyShowsCalendar by ThemeSettingsRepository.showMyShowsCalendar.collectAsStateWithLifecycle()
+        SettingsGroup(isTablet = isTablet) {
+            SettingsSwitchRow(
+                title = stringResource(Res.string.calendar_my_shows_show_in_navigation),
+                checked = showMyShowsCalendar,
+                isTablet = isTablet,
+                onCheckedChange = ThemeSettingsRepository::setShowMyShowsCalendar,
+            )
         }
     }
     if (isDesktop || !isIos || liquidGlassNativeTabBarSupported) {

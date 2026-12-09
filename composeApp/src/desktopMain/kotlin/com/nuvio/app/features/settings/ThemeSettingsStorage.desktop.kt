@@ -29,6 +29,8 @@ internal actual object ThemeSettingsStorage {
     private const val selectedAppLanguageKey = "selected_app_language"
     private const val navBarStyleKey = "nav_bar_style"
     private const val solidNavigationBarKey = "solid_navigation_bar"
+    private const val calendarMyShowsKey = "calendar_my_shows"
+    private const val showMyShowsCalendarKey = "show_my_shows_calendar"
     private const val navBarGlowEnabledKey = "nav_bar_glow_enabled"
     private const val hiddenNavigationPagesKey = "hidden_navigation_pages"
     private val profileScopedSyncKeys = listOf(
@@ -38,6 +40,8 @@ internal actual object ThemeSettingsStorage {
         liquidGlassNativeTabBarEnabledKey,
         desktopNavigationLayoutKey,
         navBarStyleKey,
+        calendarMyShowsKey,
+        showMyShowsCalendarKey,
         navBarGlowEnabledKey,
         solidNavigationBarKey,
         hiddenNavigationPagesKey,
@@ -113,6 +117,20 @@ internal actual object ThemeSettingsStorage {
         store.putBoolean(ProfileScopedKey.of(solidNavigationBarKey), enabled)
     }
 
+    actual fun loadCalendarMyShows(): Boolean? =
+        store.getBoolean(ProfileScopedKey.of(calendarMyShowsKey))
+
+    actual fun saveCalendarMyShows(enabled: Boolean) {
+        store.putBoolean(ProfileScopedKey.of(calendarMyShowsKey), enabled)
+    }
+
+    actual fun loadShowMyShowsCalendar(): Boolean? =
+        store.getBoolean(ProfileScopedKey.of(showMyShowsCalendarKey))
+
+    actual fun saveShowMyShowsCalendar(enabled: Boolean) {
+        store.putBoolean(ProfileScopedKey.of(showMyShowsCalendarKey), enabled)
+    }
+
     actual fun loadNavBarGlowEnabled(): Boolean? =
         store.getBoolean(ProfileScopedKey.of(navBarGlowEnabledKey))
 
@@ -128,6 +146,8 @@ internal actual object ThemeSettingsStorage {
         loadDesktopNavigationLayout()?.let { put(desktopNavigationLayoutKey, encodeSyncString(it)) }
         loadNavBarStyle()?.let { put(navBarStyleKey, encodeSyncString(it)) }
         loadSolidNavigationBar()?.let { put(solidNavigationBarKey, encodeSyncBoolean(it)) }
+        loadCalendarMyShows()?.let { put(calendarMyShowsKey, encodeSyncBoolean(it)) }
+        loadShowMyShowsCalendar()?.let { put(showMyShowsCalendarKey, encodeSyncBoolean(it)) }
         loadNavBarGlowEnabled()?.let { put(navBarGlowEnabledKey, encodeSyncBoolean(it)) }
     }
 
@@ -140,6 +160,8 @@ internal actual object ThemeSettingsStorage {
         payload.decodeSyncString(desktopNavigationLayoutKey)?.let(::saveDesktopNavigationLayout)
         payload.decodeSyncString(navBarStyleKey)?.let(::saveNavBarStyle)
         payload.decodeSyncBoolean(solidNavigationBarKey)?.let(::saveSolidNavigationBar)
+        payload.decodeSyncBoolean(calendarMyShowsKey)?.let(::saveCalendarMyShows)
+        payload.decodeSyncBoolean(showMyShowsCalendarKey)?.let(::saveShowMyShowsCalendar)
         payload.decodeSyncBoolean(navBarGlowEnabledKey)?.let(::saveNavBarGlowEnabled)
         applySelectedAppLanguage(loadSelectedAppLanguage() ?: AppLanguage.ENGLISH.code)
     }

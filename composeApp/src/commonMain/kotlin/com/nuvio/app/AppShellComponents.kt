@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.LiveTv
+import nuvio.composeapp.generated.resources.calendar_my_shows_shortcut
 import nuvio.composeapp.generated.resources.calendar_title
 import nuvio.composeapp.generated.resources.providers_row_title
 import androidx.compose.material.icons.rounded.Settings
@@ -190,6 +191,7 @@ internal data class AppTabActions(
     val onProvidersClick: (() -> Unit)? = null,
     val onProviderClick: ((com.nuvio.app.features.providers.StreamingProvider) -> Unit)? = null,
     val onCalendarClick: () -> Unit = {},
+    val onMyShowsCalendarClick: () -> Unit = {},
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     val onSwitchProfile: (() -> Unit)? = null,
@@ -774,6 +776,7 @@ internal fun DesktopHoverSidebar(
     sidebarWidth: Dp = DesktopSidebarCollapsedWidth,
     hoverSource: MutableInteractionSource = remember { MutableInteractionSource() },
     onCalendarClick: () -> Unit,
+    onMyShowsCalendarClick: (() -> Unit)? = null,
     onProvidersClick: () -> Unit,
     profileStackVisible: Boolean = false,
     onProfileStackVisibleChange: (Boolean) -> Unit = {},
@@ -817,7 +820,7 @@ internal fun DesktopHoverSidebar(
             } else {
                 0.dp
             }
-            val navColumnHeight = DesktopSidebarItemHeight * 7
+            val navColumnHeight = DesktopSidebarItemHeight * (if (onMyShowsCalendarClick != null) 8 else 7)
             val centeredNavTop = ((maxHeight - navColumnHeight) / 2).coerceAtLeast(0.dp)
             val availableNavOffset = (maxHeight - navColumnHeight - centeredNavTop).coerceAtLeast(0.dp)
             val navColumnOffset = (minNavTop - centeredNavTop)
@@ -934,13 +937,18 @@ internal fun DesktopHoverSidebar(
                         tint = color,
                     )
                 }
-                listOf(
+                listOfNotNull(
                     Triple(Res.string.providers_row_title, Icons.Filled.LiveTv, onProvidersClick),
                     Triple(Res.string.calendar_title, Icons.Filled.CalendarMonth, onCalendarClick),
+                    onMyShowsCalendarClick?.let { Triple(Res.string.calendar_my_shows_shortcut, Icons.Filled.CalendarMonth, it) },
                 ).forEach { (label, icon, onClick) ->
                     val title = stringResource(label)
                     DesktopSidebarItem(
-                        id = if (label == Res.string.calendar_title) "sidebar_calendar" else "sidebar_providers",
+                        id = when (label) {
+                            Res.string.calendar_title -> "sidebar_calendar"
+                            Res.string.calendar_my_shows_shortcut -> "sidebar_my_shows_calendar"
+                            else -> "sidebar_providers"
+                        },
                         label = title,
                         selected = false,
                         expanded = sidebarExpanded,

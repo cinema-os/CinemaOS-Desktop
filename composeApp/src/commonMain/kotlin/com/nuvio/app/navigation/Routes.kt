@@ -121,7 +121,7 @@ data class DownloadsRoute(override val title: String = "") : AppRoute {
 }
 
 @Serializable
-data class CalendarRoute(override val title: String = "") : AppRoute {
+data class CalendarRoute(override val title: String = "", val openMyShows: Boolean = false) : AppRoute {
     override val preferredTabName: String
         get() = "Library"
 }

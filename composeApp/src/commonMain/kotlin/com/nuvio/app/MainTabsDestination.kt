@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.rounded.GridView
+import nuvio.composeapp.generated.resources.calendar_my_shows_shortcut
 import nuvio.composeapp.generated.resources.calendar_title
 import nuvio.composeapp.generated.resources.providers_row_title
 import androidx.compose.material3.Scaffold
@@ -127,6 +128,7 @@ internal fun MainTabsDestination(
                 )
             } else baseActions
         }
+        val showMyShowsCalendar by ThemeSettingsRepository.showMyShowsCalendar.collectAsStateWithLifecycle()
         val hiddenPages by ThemeSettingsRepository.hiddenNavigationPages.collectAsStateWithLifecycle()
         val useNativeBottomTabs = hiddenPages.isEmpty() && if (useNativeNavigation) {
             useNativeTabBar
@@ -223,6 +225,8 @@ internal fun MainTabsDestination(
                                     solid = solidNavigationBar,
                                     providersLabel = providersLabel,
                                     calendarLabel = calendarLabel,
+                                    myShowsLabel = if (showMyShowsCalendar) stringResource(Res.string.calendar_my_shows_shortcut) else null,
+                                    onMyShowsClick = tabActions.onMyShowsCalendarClick,
                                     onProvidersClick = { tabActions.onProvidersClick?.invoke() },
                                     onCalendarClick = tabActions.onCalendarClick,
                                 )
@@ -378,6 +382,7 @@ internal fun MainTabsDestination(
                         onAddProfileRequested = onAddProfileRequested,
                         onProvidersClick = { tabActions.onProvidersClick?.invoke() },
                         onCalendarClick = tabActions.onCalendarClick,
+                        onMyShowsCalendarClick = tabActions.onMyShowsCalendarClick.takeIf { showMyShowsCalendar },
                         modifier = Modifier.align(Alignment.CenterStart),
                     )
                 }
@@ -459,6 +464,7 @@ private fun DesktopHoverSidebarHost(
     onProfileSelected: (NuvioProfile) -> Unit,
     onAddProfileRequested: () -> Unit,
     onCalendarClick: () -> Unit,
+    onMyShowsCalendarClick: (() -> Unit)?,
     onProvidersClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -487,6 +493,7 @@ private fun DesktopHoverSidebarHost(
         sidebarWidth = animatedSidebarWidth,
         hoverSource = sidebarHoverSource,
         onCalendarClick = onCalendarClick,
+        onMyShowsCalendarClick = onMyShowsCalendarClick,
         onProvidersClick = onProvidersClick,
         profileStackVisible = isProfileStackVisible,
         onProfileStackVisibleChange = { isProfileStackVisible = it },

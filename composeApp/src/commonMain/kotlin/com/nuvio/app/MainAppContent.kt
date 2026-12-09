@@ -202,6 +202,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import nuvio.composeapp.generated.resources.calendar_my_shows_shortcut
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
@@ -382,6 +383,7 @@ internal fun MainAppContent(
     val debridSettingsTitle = stringResource(Res.string.compose_settings_page_debrid)
     val downloadsTitle = stringResource(Res.string.compose_settings_root_downloads_title)
     val discoverCalendarTitle = stringResource(Res.string.discover_calendar_title)
+    val myShowsCalendarTitle = stringResource(Res.string.calendar_my_shows_shortcut)
     val calendarTitle = stringResource(Res.string.calendar_title)
     val providersTitle = stringResource(Res.string.providers_row_title)
     val addonsSettingsTitle = stringResource(Res.string.compose_settings_page_addons)
@@ -1614,6 +1616,7 @@ internal fun MainAppContent(
                                         ),
                                     )
                                 },
+                                onMyShowsCalendarClick = { navController.navigate(CalendarRoute(myShowsCalendarTitle, openMyShows = true)) },
                                 onCalendarClick = { navController.navigate(CalendarRoute(calendarTitle)) },
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,

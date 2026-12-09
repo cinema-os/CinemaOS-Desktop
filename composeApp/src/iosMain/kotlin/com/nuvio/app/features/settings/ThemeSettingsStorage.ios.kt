@@ -18,6 +18,8 @@ actual object ThemeSettingsStorage {
     private const val desktopNavigationLayoutKey = "desktop_navigation_layout"
     private const val selectedAppLanguageKey = "selected_app_language"
     private const val navBarStyleKey = "nav_bar_style"
+    private const val calendarMyShowsKey = "calendar_my_shows"
+    private const val showMyShowsCalendarKey = "show_my_shows_calendar"
     private const val navBarGlowEnabledKey = "nav_bar_glow_enabled"
     private const val hiddenNavigationPagesKey = "hidden_navigation_pages"
     private val profileScopedSyncKeys = listOf(
@@ -25,6 +27,8 @@ actual object ThemeSettingsStorage {
         selectedThemeKey,
         customThemeColorsKey,
         amoledEnabledKey,
+        calendarMyShowsKey,
+        showMyShowsCalendarKey,
         navBarGlowEnabledKey,
         liquidGlassNativeTabBarEnabledKey,
         desktopNavigationLayoutKey,
@@ -61,6 +65,34 @@ actual object ThemeSettingsStorage {
 
     actual fun loadSolidNavigationBar(): Boolean? = null
     actual fun saveSolidNavigationBar(enabled: Boolean) = Unit
+
+    actual fun loadCalendarMyShows(): Boolean? {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = ProfileScopedKey.of(calendarMyShowsKey)
+        return if (defaults.objectForKey(key) != null) {
+            defaults.boolForKey(key)
+        } else {
+            null
+        }
+    }
+
+    actual fun saveCalendarMyShows(enabled: Boolean) {
+        NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(calendarMyShowsKey))
+    }
+
+    actual fun loadShowMyShowsCalendar(): Boolean? {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = ProfileScopedKey.of(showMyShowsCalendarKey)
+        return if (defaults.objectForKey(key) != null) {
+            defaults.boolForKey(key)
+        } else {
+            null
+        }
+    }
+
+    actual fun saveShowMyShowsCalendar(enabled: Boolean) {
+        NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(showMyShowsCalendarKey))
+    }
 
     actual fun loadNavBarGlowEnabled(): Boolean? {
         val defaults = NSUserDefaults.standardUserDefaults
@@ -150,6 +182,8 @@ actual object ThemeSettingsStorage {
         loadHiddenNavigationPages()?.let { put(hiddenNavigationPagesKey, encodeSyncString(it)) }
         loadSelectedTheme()?.let { put(selectedThemeKey, encodeSyncString(it)) }
         loadCustomThemeColors()?.let { put(customThemeColorsKey, encodeSyncString(it)) }
+        loadCalendarMyShows()?.let { put(calendarMyShowsKey, encodeSyncBoolean(it)) }
+        loadShowMyShowsCalendar()?.let { put(showMyShowsCalendarKey, encodeSyncBoolean(it)) }
         loadNavBarGlowEnabled()?.let { put(navBarGlowEnabledKey, encodeSyncBoolean(it)) }
         loadAmoledEnabled()?.let { put(amoledEnabledKey, encodeSyncBoolean(it)) }
         loadLiquidGlassNativeTabBarEnabled()?.let { put(liquidGlassNativeTabBarEnabledKey, encodeSyncBoolean(it)) }
@@ -165,6 +199,8 @@ actual object ThemeSettingsStorage {
         payload.decodeSyncString(hiddenNavigationPagesKey)?.let(::saveHiddenNavigationPages)
         payload.decodeSyncString(selectedThemeKey)?.let(::saveSelectedTheme)
         payload.decodeSyncString(customThemeColorsKey)?.let(::saveCustomThemeColors)
+        payload.decodeSyncBoolean(calendarMyShowsKey)?.let(::saveCalendarMyShows)
+        payload.decodeSyncBoolean(showMyShowsCalendarKey)?.let(::saveShowMyShowsCalendar)
         payload.decodeSyncBoolean(navBarGlowEnabledKey)?.let(::saveNavBarGlowEnabled)
         payload.decodeSyncBoolean(amoledEnabledKey)?.let(::saveAmoledEnabled)
         payload.decodeSyncBoolean(liquidGlassNativeTabBarEnabledKey)?.let(::saveLiquidGlassNativeTabBarEnabled)

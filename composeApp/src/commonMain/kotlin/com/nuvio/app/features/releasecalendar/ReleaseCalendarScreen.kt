@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,7 +41,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +55,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.CubesBackground
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.nuvioFocusBorder
+import com.nuvio.app.features.settings.ThemeSettingsRepository
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.calendar_mode_all
+import nuvio.composeapp.generated.resources.calendar_mode_my_shows
+import nuvio.composeapp.generated.resources.calendar_my_shows_empty
+import org.jetbrains.compose.resources.stringResource
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.cubesPointer
@@ -62,7 +71,6 @@ import com.nuvio.app.features.discovercalendar.CalendarMonth
 import com.nuvio.app.features.discovercalendar.dayOfWeekMondayFirst
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
-import kotlinx.coroutines.launch
 
 private val Glass = Color.White.copy(alpha = 0.06f)
 private val GlassBorder = Color.White.copy(alpha = 0.10f)
@@ -75,7 +83,17 @@ private enum class Filter(val label: String) { All("All"), Tv("Shows"), Movie("M
 
 /** Desktop release calendar, a copy of cinemaos.tech/calendar built from TMDB. */
 @Composable
-fun ReleaseCalendarScreen(onBack: () -> Unit, onOpenMeta: (MetaPreview) -> Unit) {
+fun ReleaseCalendarScreen(onBack: () -> Unit, onOpenMeta: (MetaPreview) -> Unit, openMyShows: Boolean = false) {
+    val savedMyShows by ThemeSettingsRepository.calendarMyShows.collectAsStateWithLifecycle()
+    var selectedMode by rememberSaveable(openMyShows) { mutableStateOf<Boolean?>(if (openMyShows) true else null) }
+    val myShows = selectedMode ?: savedMyShows
+    val followed by ReleaseCalendarRepository.followedShows
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    LaunchedEffect(openMyShows) {
+        ThemeSettingsRepository.ensureLoaded()
+        ReleaseCalendarRepository.ensureSourcesLoaded()
+        if (openMyShows) ThemeSettingsRepository.setCalendarMyShows(true)
+    }
     val today = remember { CurrentDateProvider.todayIsoDate().take(10) }
     val thisMonth = remember { CalendarMonth.fromIso(today) ?: CalendarMonth(2026, 1) }
     var month by remember { mutableStateOf(thisMonth) }
@@ -85,17 +103,14 @@ fun ReleaseCalendarScreen(onBack: () -> Unit, onOpenMeta: (MetaPreview) -> Unit)
     var entries by remember { mutableStateOf<List<ReleaseEntry>?>(null) }
     var failed by remember { mutableStateOf(false) }
     var retry by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
-
-    LaunchedEffect(month, retry) {
+    LaunchedEffect(month, retry, myShows, if (myShows) followed else null) {
         failed = false
-        entries = ReleaseCalendarRepository.cached(month)
-        if (entries == null) {
-            val loaded = ReleaseCalendarRepository.month(month)
-            if (loaded.isEmpty()) failed = true
-            entries = loaded
-        }
-        scope.launch { runCatching { ReleaseCalendarRepository.month(month.plusMonths(1)) } }
+        entries = null
+        val shows = if (myShows) followed else null
+        val cached = ReleaseCalendarRepository.cached(month, shows)
+        val loaded = cached ?: ReleaseCalendarRepository.month(month, shows)
+        failed = !myShows && loaded.isEmpty()
+        entries = loaded
     }
     fun goMonth(m: CalendarMonth) {
         month = m
@@ -108,7 +123,7 @@ fun ReleaseCalendarScreen(onBack: () -> Unit, onOpenMeta: (MetaPreview) -> Unit)
     val open: (ReleaseEntry) -> Unit = { e ->
         onOpenMeta(
             MetaPreview(
-                id = "tmdb:${e.tmdbId}",
+                id = e.sourceId ?: "tmdb:${e.tmdbId}",
                 type = if (e.isTv) "series" else "movie",
                 name = e.title,
                 poster = e.poster,
@@ -127,6 +142,14 @@ fun ReleaseCalendarScreen(onBack: () -> Unit, onOpenMeta: (MetaPreview) -> Unit)
                     .padding(start = 48.dp, end = 48.dp, top = 96.dp, bottom = 48.dp),
             ) {
                 Header(month, all, entries == null, filter, { filter = it }, gridView, { gridView = it }, month != thisMonth,
+                    myShows = myShows, onModeChange = { mode ->
+                        if (myShows != mode) {
+                            entries = null
+                            selectedMode = mode
+                            filter = Filter.All
+                            ThemeSettingsRepository.setCalendarMyShows(mode)
+                        }
+                    },
                     onToday = { goMonth(thisMonth) }, onPrev = { goMonth(month.plusMonths(-1)) }, onNext = { goMonth(month.plusMonths(1)) })
                 Spacer(Modifier.height(28.dp))
                 when {
@@ -137,6 +160,10 @@ fun ReleaseCalendarScreen(onBack: () -> Unit, onOpenMeta: (MetaPreview) -> Unit)
                             Pill("Retry", active = true) { retry++ }
                         }
                     }
+                    myShows && entries?.isEmpty() == true -> Text(
+                        stringResource(Res.string.calendar_my_shows_empty),
+                        color = Muted,
+                    )
                     !gridView -> ListView(byDate, today, entries == null, open)
                     wide -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         MonthGrid(month, byDate, selected, today, entries == null, { selected = it }, Modifier.weight(1f))
@@ -153,14 +180,16 @@ fun ReleaseCalendarScreen(onBack: () -> Unit, onOpenMeta: (MetaPreview) -> Unit)
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Header(
     month: CalendarMonth, all: List<ReleaseEntry>, loading: Boolean,
     filter: Filter, onFilter: (Filter) -> Unit, grid: Boolean, onGrid: (Boolean) -> Unit,
     showToday: Boolean, onToday: () -> Unit, onPrev: () -> Unit, onNext: () -> Unit,
+    myShows: Boolean, onModeChange: (Boolean) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-        Column(Modifier.weight(1f)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(24.dp).height(1.dp).background(Color.White.copy(alpha = 0.4f)))
                 Spacer(Modifier.width(8.dp))
@@ -180,8 +209,12 @@ private fun Header(
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Segmented {
+                Pill(stringResource(Res.string.calendar_mode_all), !myShows) { onModeChange(false) }
+                Pill(stringResource(Res.string.calendar_mode_my_shows), myShows) { onModeChange(true) }
+            }
+            if (!myShows) Segmented {
                 Filter.entries.forEach { f -> Pill(f.label, filter == f) { onFilter(f) } }
             }
             Segmented {
@@ -214,7 +247,7 @@ private fun Segmented(content: @Composable () -> Unit) {
 private fun Pill(label: String, active: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.height(32.dp).clip(CircleShape).background(if (active) Color.White else Color.Transparent)
-            .clickable(onClick = onClick).padding(horizontal = 14.dp),
+            .nuvioFocusBorder(CircleShape).clickable(onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (active) Color.Black else Color.White.copy(alpha = 0.6f))
