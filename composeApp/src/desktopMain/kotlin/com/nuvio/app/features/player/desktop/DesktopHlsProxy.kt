@@ -170,7 +170,14 @@ internal object DesktopHlsProxy {
         s.soTimeout = 60_000
         val reader = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.ISO_8859_1))
         val requestLine = reader.readLine() ?: return
-        while (true) { val line = reader.readLine() ?: break; if (line.isEmpty()) break }
+        var rangeStart = 0L
+        while (true) {
+            val line = reader.readLine() ?: break
+            if (line.isEmpty()) break
+            if (line.startsWith("range:", ignoreCase = true)) {
+                rangeStart = Regex("bytes=(\\d+)-").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+            }
+        }
         val path = requestLine.split(' ').getOrNull(1) ?: return
         val parts = path.trimStart('/').split('/')
         val out = s.getOutputStream()
@@ -184,11 +191,17 @@ internal object DesktopHlsProxy {
         val target = runCatching { dec(parts[2]) }.getOrNull() ?: return respond(out, 400, "text/plain", ByteArray(0))
         if (kind == "s") {
             prefetchAfter(parts[1], target, headers)
-            prefetched.remove(target)?.let { future ->
-                val body = runCatching { future.get(40, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull()
-                if (body != null) return respond(out, 200, "video/mp2t", stripFakeHeader(body))
-            }
-            return streamSegment(out, target, headers)
+            // Always answer with the whole (cleaned) segment and its length. Without a length ffmpeg
+            // treated the end of a segment as a dropped connection and asked again from that byte; the
+            // proxy then resent the segment from the start and playback looped a few seconds forever.
+            val body = prefetched.remove(target)
+                ?.let { future -> runCatching { future.get(40, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() }
+                ?: fetch(target, headers)?.let { (status, bytes, _) ->
+                    if (status !in 200..299) return respond(out, status, "application/octet-stream", bytes)
+                    bytes
+                }
+                ?: return respond(out, 502, "text/plain", ByteArray(0))
+            return respondSegment(out, stripFakeHeader(body), rangeStart)
         }
         val upstream = fetch(target, headers) ?: return respond(out, 502, "text/plain", ByteArray(0))
         val (status, body, finalUrl) = upstream
@@ -307,6 +320,18 @@ internal object DesktopHlsProxy {
             }
         }
         return bytes
+    }
+
+    /** Sends a segment, or only its tail when the player resumes it with a Range request. */
+    private fun respondSegment(out: OutputStream, body: ByteArray, rangeStart: Long) {
+        if (rangeStart <= 0L) return respond(out, 200, "video/mp2t", body)
+        val start = rangeStart.coerceAtMost(body.size.toLong()).toInt()
+        val head = "HTTP/1.1 206 Partial Content\r\nContent-Type: video/mp2t\r\n" +
+            "Content-Range: bytes $start-${body.size - 1}/${body.size}\r\nContent-Length: ${body.size - start}\r\n" +
+            "Accept-Ranges: bytes\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
+        out.write(head.toByteArray(Charsets.ISO_8859_1))
+        out.write(body, start, body.size - start)
+        out.flush()
     }
 
     private fun respond(out: OutputStream, status: Int, type: String, body: ByteArray) {
