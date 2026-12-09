@@ -122,7 +122,8 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     if (!isIos && !isDesktop && settings.autoSwitchPlaybackEngineOnError) return false
     if (initialLoadCompleted) return false
     val failedUrl = activeSourceUrl
-    if (failedUrl.isBlank() || failedUrl != autoSelectedSourceUrl) return false
+    // Desktop also moves on when a source the user picked fails to start.
+    if (failedUrl.isBlank() || (failedUrl != autoSelectedSourceUrl && !isDesktop)) return false
     if (sourceFallbackAttempts >= settings.streamAutoPlayFallbackMaxSources) return false
     val videoId = activeVideoId ?: return false
 

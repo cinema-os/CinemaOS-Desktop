@@ -599,6 +599,14 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
             isEnded = playbackSnapshot.isEnded,
         )
         if (playbackSnapshot.isEnded) {
+            // Desktop: a link that "ends" within seconds of starting (expired / blocked segments) failed;
+            // try the next source instead of treating it as finished.
+            if (isDesktop && playbackSnapshot.positionMs < 5_000L &&
+                (playbackSnapshot.durationMs <= 0L || playbackSnapshot.durationMs > 60_000L)
+            ) {
+                showErrorUnlessSourceFallback("This link stopped right after it started.")
+                return@LaunchedEffect
+            }
             flushWatchProgress(TrackingScrobbleAction.STOP)
             previousIsPlaying = false
             pendingSeekScrobbleRestart = false
