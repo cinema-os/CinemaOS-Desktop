@@ -254,3 +254,4 @@ private val brands: Map<Int, ProviderBrand> = mapOf(
 private val fallbackBrand = ProviderBrand(Color(0xFF1C1C1E), solid(0xFF1C1C1E), null, tintWhite = false)
 
 internal fun providerBrandFor(id: Int): ProviderBrand = brands[id] ?: fallbackBrand
+internal fun hasProviderBrand(id: Int): Boolean = brands.containsKey(id)

@@ -273,6 +273,7 @@ internal fun AppTabHost(
                         onFirstCatalogRendered = actions.onInitialHomeContentRendered,
                         onProviderClick = actions.onProviderClick,
                         onProvidersClick = actions.onProvidersClick,
+                        onPosterPlay = actions.onAnimePosterPlay,
                     )
                 }
             }

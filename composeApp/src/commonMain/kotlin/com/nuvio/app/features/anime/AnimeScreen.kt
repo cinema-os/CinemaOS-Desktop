@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.nuvio.app.core.ui.CinemaHeroCarousel
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioScreen
@@ -138,31 +137,28 @@ fun AnimeScreen(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
     val viewportHeight = maxHeight
+    val viewportWidth = maxWidth
+    var ambientHeroItem by remember { mutableStateOf<MetaPreview?>(null) }
     NuvioScreen(
         modifier = Modifier.fillMaxSize(),
         horizontalPadding = 0.dp,
         topPadding = if (heroItems.isNotEmpty()) 0.dp else null,
         listState = listState,
+        backdrop = if (isDesktop && heroItems.isNotEmpty()) {
+            { com.nuvio.app.core.ui.HeroAmbientBackdrop(ambientHeroItem) }
+        } else null,
     ) {
         if (heroItems.isNotEmpty()) {
             item(key = "anime_hero", contentType = "hero") {
-                if (isDesktop) {
-                    CinemaHeroCarousel(
-                        items = heroItems,
-                        onDetails = { onPosterClick?.invoke(it) },
-                        onPlay = onPosterPlay,
-                        autoAdvancePaused = listState.firstVisibleItemIndex > 0,
-                        modifier = Modifier.nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
-                    )
-                } else {
-                    HomeHeroSection(
-                        items = heroItems,
-                        modifier = Modifier.nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
-                        viewportHeight = viewportHeight,
-                        listState = listState,
-                        onItemClick = onPosterClick,
-                    )
-                }
+                HomeHeroSection(
+                    items = heroItems,
+                    modifier = Modifier.nuvioHorizontalScrollBleed(LocalVerticalBarPadding.current),
+                    viewportHeight = viewportHeight,
+                    listState = listState,
+                    onItemClick = onPosterClick,
+                    onItemPlay = onPosterPlay,
+                    onActiveItemChange = { ambientHeroItem = it },
+                )
             }
         } else {
             item(key = "anime_header") {
@@ -195,10 +191,12 @@ fun AnimeScreen(
                 item(key = section.key) {
                     HomeCatalogRowSection(
                         section = section,
+                        entries = section.items,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                        sectionPadding = com.nuvio.app.features.home.components.homeSectionHorizontalPaddingForWidth(viewportWidth.value),
                         onViewAllClick = onCatalogClick?.let { click -> { click(section) } },
                         onPosterClick = onPosterClick,
                         onPosterLongClick = onPosterLongClick,
-                        onPosterPlay = onPosterPlay,
                     )
                 }
             }

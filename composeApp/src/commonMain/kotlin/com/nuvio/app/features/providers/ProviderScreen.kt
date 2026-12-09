@@ -41,6 +41,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -52,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.Chip
-import com.nuvio.app.core.ui.CinemaHeroCarousel
 import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import com.nuvio.app.core.ui.NuvioShelfSection
@@ -432,10 +433,18 @@ internal fun DesktopProviderScreen(
         popular.filter { it.tmdbRating?.toDoubleOrNull()?.let { rating -> rating >= 6.0 && rating < 7.5 } == true }
     }
 
-    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    var ambientHeroItem by remember { mutableStateOf<MetaPreview?>(null) }
+    val brandColor = providerBrandFor(providerId).color
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val pageHeight = maxHeight
+        com.nuvio.app.core.ui.HeroAmbientBackdrop(ambientHeroItem ?: heroItems.firstOrNull())
+        // Provider's brand colour glows over the page top, like the website's provider page.
         Box(
-            Modifier.fillMaxWidth().height(420.dp).background(
-                Brush.verticalGradient(listOf(providerBrandFor(providerId).color.copy(alpha = 0.28f), Color.Transparent)),
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to brandColor.copy(alpha = 0.30f),
+                    0.55f to Color.Transparent,
+                ),
             ),
         )
         LazyColumn(
@@ -444,7 +453,15 @@ internal fun DesktopProviderScreen(
         ) {
             if (heroItems.isNotEmpty()) {
                 item(key = "hero") {
-                    CinemaHeroCarousel(items = heroItems, onPlay = onPlayMeta, onDetails = onOpenMeta)
+                    run {
+                        com.nuvio.app.features.home.components.HomeHeroSection(
+                            items = heroItems,
+                            viewportHeight = pageHeight,
+                            onItemClick = onOpenMeta,
+                            onItemPlay = onPlayMeta,
+                            onActiveItemChange = { ambientHeroItem = it },
+                        )
+                    }
                 }
             }
             item(key = "header") {
@@ -452,11 +469,28 @@ internal fun DesktopProviderScreen(
                     Modifier.fillMaxWidth().padding(horizontal = desktopProviderInset),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ProviderBrandArt(provider, provider.logoUrl, Modifier.width(210.dp).height(118.dp))
+                    Row(
+                        Modifier
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .border(1.dp, Color.White.copy(alpha = 0.10f), androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ProviderBrandArt(
+                            provider,
+                            provider.logoUrl,
+                            Modifier.width(210.dp).height(118.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)),
+                        )
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(Res.string.providers_streaming_on), style = MaterialTheme.typography.labelLarge)
-                            Text(providerName, style = MaterialTheme.typography.displaySmall)
+                            Text(
+                                stringResource(Res.string.providers_streaming_on).uppercase(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = brandColor.copy(alpha = 0.95f).takeIf { brandColor.luminance() > 0.08f } ?: Color.White.copy(alpha = 0.7f),
+                                letterSpacing = 1.6.sp,
+                            )
+                            Text(providerName, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Black)
                             Text(
                                 stringResource(Res.string.providers_region, region),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -541,7 +575,7 @@ private fun ProviderPosterRow(
         key = { it.stableKey() },
         state = state,
     ) { item ->
-        HomePosterCard(item = item, onClick = { onOpenMeta(item) }, onPlay = { onPlayMeta(item) })
+        HomePosterCard(item = item, onClick = { onOpenMeta(item) })
     }
 }
 

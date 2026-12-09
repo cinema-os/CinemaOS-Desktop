@@ -27,6 +27,12 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -126,27 +132,37 @@ internal fun DesktopBrowseMenu(
         if (hovered) onOpen()
     }
     Box(Modifier.fillMaxWidth().height(28.dp).hoverable(hoverSource)) {
+        val menuShape = RoundedCornerShape(18.dp)
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = onDismiss,
-            offset = DpOffset(0.dp, 8.dp),
+            offset = DpOffset(0.dp, 10.dp),
             properties = PopupProperties(focusable = true, dismissOnBackPress = true),
-            modifier = Modifier.widthIn(min = 180.dp).desktopNavigationGlass(hazeState),
-            shape = DesktopNavPillShape,
-            containerColor = Color.Transparent,
+            // A popup can't blur what's behind it, so it uses a near-opaque dark glass instead.
+            modifier = Modifier
+                .widthIn(min = 220.dp)
+                .border(1.dp, Color.White.copy(alpha = 0.12f), menuShape)
+                .padding(vertical = 2.dp),
+            shape = menuShape,
+            containerColor = Color(0xF2141416),
             tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
+            shadowElevation = 18.dp,
         ) {
-            DropdownMenuItem(
-                text = { Text(providersLabel) },
-                onClick = { onDismiss(); onProvidersClick() },
-            )
-            DropdownMenuItem(
-                text = { Text(calendarLabel) },
-                onClick = { onDismiss(); onCalendarClick() },
-            )
+            BrowseMenuItem(Icons.Rounded.Apps, providersLabel) { onDismiss(); onProvidersClick() }
+            BrowseMenuItem(Icons.Rounded.CalendarMonth, calendarLabel) { onDismiss(); onCalendarClick() }
         }
     }
+}
+
+@Composable
+private fun BrowseMenuItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
+        leadingIcon = { Icon(icon, null, Modifier.size(20.dp), tint = Color.White.copy(alpha = 0.8f)) },
+        onClick = onClick,
+        modifier = Modifier.padding(horizontal = 6.dp).clip(RoundedCornerShape(12.dp)),
+        colors = MenuDefaults.itemColors(textColor = Color.White),
+    )
 }
 
 @Composable

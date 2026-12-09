@@ -83,6 +83,7 @@ fun NuvioScreen(
     topPadding: Dp? = null,
     listState: LazyListState = rememberLazyListState(),
     onReorder: ((fromKey: Any, toKey: Any) -> Boolean)? = null,
+    backdrop: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -95,8 +96,9 @@ fun NuvioScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(tokens.colors.background),
+            .then(if (backdrop == null) Modifier.background(tokens.colors.background) else Modifier),
     ) {
+        backdrop?.invoke()
         NuvioReorderableLazyColumn(
             state = listState,
             onReorder = onReorder,

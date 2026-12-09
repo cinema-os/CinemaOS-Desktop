@@ -1,6 +1,27 @@
 package com.nuvio.app.features.providers
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import com.nuvio.app.core.ui.NuvioAsyncImage
+import com.nuvio.app.core.ui.cubesPointer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,16 +81,25 @@ internal fun ProvidersDirectory(
         providers.filter { it.name.contains(query, ignoreCase = true) }.sortedBy { it.name.lowercase() }
     }
 
-    Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val cubesState = com.nuvio.app.core.ui.rememberCubesState()
+    val branded = remember(providers) { providers.filter { hasProviderBrand(it.id) } }
+    BoxWithConstraints(modifier.fillMaxSize().cubesPointer(cubesState)) {
+        com.nuvio.app.core.ui.CubesBackground(cubesState)
+        // Square icon tiles are ~132dp wide; a branded card spans two of them.
+        val columns = ((maxWidth - providerInset * 2).value / 132f).toInt().coerceAtLeast(4)
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(170.dp),
+            columns = GridCells.Fixed(columns),
             contentPadding = PaddingValues(start = providerInset, end = providerInset, top = topInset + 70.dp, bottom = 36.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Every service. One place.", style = MaterialTheme.typography.displayMedium)
+                    Text(
+                        "Every service. One place.",
+                        style = MaterialTheme.typography.displayMedium,
+                        fontWeight = FontWeight.Black,
+                    )
                     Text(
                         "Browse what’s popular on ${providers.size} streaming services.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -78,7 +108,7 @@ internal fun ProvidersDirectory(
                     OutlinedTextField(
                         value = search,
                         onValueChange = { search = it },
-                        label = { Text("Find a service") },
+                        placeholder = { Text("Find a service") },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         trailingIcon = {
                             if (search.isNotEmpty()) {
@@ -89,26 +119,22 @@ internal fun ProvidersDirectory(
                         },
                         shape = CircleShape,
                         singleLine = true,
+                        modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
                     )
                 }
             }
-            if (query.isEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text("Popular services", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.headlineSmall)
-                }
-                items(providers.take(8), key = { "featured:${it.id}" }) { provider ->
+            if (query.isEmpty() && branded.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Featured services") }
+                items(branded, key = { "featured:${it.id}" }, span = { GridItemSpan(2) }) { provider ->
                     ProviderLogoTile(provider, onClick = { onProviderClick(provider) }, gridTile = true)
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    if (query.isEmpty()) "All services" else "Search results",
-                    Modifier.padding(top = 16.dp),
-                    style = MaterialTheme.typography.headlineSmall,
-                )
+                SectionTitle(if (query.isEmpty()) "All services" else "Search results")
             }
-            items(filtered, key = { "all:${it.id}" }) { provider ->
-                ProviderLogoTile(provider, onClick = { onProviderClick(provider) }, gridTile = true)
+            val rest = if (query.isEmpty()) filtered.filterNot { hasProviderBrand(it.id) } else filtered
+            items(rest, key = { "all:${it.id}" }) { provider ->
+                ProviderSquareTile(provider, onClick = { onProviderClick(provider) })
             }
             if (filtered.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -117,6 +143,66 @@ internal fun ProvidersDirectory(
             }
         }
         NuvioBackButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = topInset + 14.dp))
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        Modifier.padding(top = 20.dp, bottom = 2.dp),
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.Bold,
+    )
+}
+
+/** Website-style square icon: the TMDB logo in a rounded square, name underneath. */
+@Composable
+private fun ProviderSquareTile(provider: StreamingProvider, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val scale by animateFloatAsState(if (hovered || focused) 1.06f else 1f)
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        Modifier.fillMaxWidth()
+            .hoverable(interaction)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1f)
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+                .clip(shape)
+                .background(Color.White.copy(alpha = 0.06f))
+                .border(
+                    if (focused) 2.dp else 1.dp,
+                    if (focused) Color.White else Color.White.copy(alpha = if (hovered) 0.28f else 0.10f),
+                    shape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            val logo = provider.logoUrl
+            if (logo != null) {
+                NuvioAsyncImage(
+                    model = logo,
+                    contentDescription = provider.name,
+                    modifier = Modifier.fillMaxSize().clip(shape),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                Text(provider.name.take(2).uppercase(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+            }
+        }
+        Text(
+            provider.name,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (hovered || focused) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

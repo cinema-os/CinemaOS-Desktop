@@ -146,6 +146,7 @@ fun HomeScreen(
     onFirstCatalogRendered: (() -> Unit)? = null,
     onProviderClick: ((com.nuvio.app.features.providers.StreamingProvider) -> Unit)? = null,
     onProvidersClick: (() -> Unit)? = null,
+    onPosterPlay: ((MetaPreview) -> Unit)? = null,
 ) {
     LaunchedEffect(Unit) {
         withContext(Dispatchers.Default) {
@@ -1107,11 +1108,15 @@ fun HomeScreen(
             topChromePadding
         }
 
+        var ambientHeroItem by remember { mutableStateOf<MetaPreview?>(null) }
         NuvioScreen(
             modifier = Modifier.fillMaxSize().then(heroStretchModifier),
             horizontalPadding = 0.dp,
             topPadding = effectiveTopPadding,
             listState = homeListState,
+            backdrop = if (isDesktop && showHeroSlot) {
+                { com.nuvio.app.core.ui.HeroAmbientBackdrop(ambientHeroItem) }
+            } else null,
         ) {
             if (showHeroSlot) {
                 item(key = "home_hero", contentType = "hero") {
@@ -1141,6 +1146,8 @@ fun HomeScreen(
                                 showImdbRating = homeHeroState.showImdbRating,
                                 showMdbListRatings = homeHeroState.showMdbListRatings,
                                 onItemClick = onPosterClick,
+                                onItemPlay = onPosterPlay,
+                                onActiveItemChange = { ambientHeroItem = it },
                             )
 
                             else -> HomeHeroReservedSpace(
