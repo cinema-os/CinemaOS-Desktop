@@ -270,8 +270,13 @@ object ProfileRepository {
             avatarUrl = avatarUrl,
         )
 
+        // A new profile starts with the current profile's layout and settings, not the app defaults.
+        runCatching { onProfileCreated?.invoke(activeProfileId, nextIndex) }
         pushProfiles(allPayloads)
     }
+
+    /** Set by the platform to copy local settings into a newly created profile (desktop does). */
+    var onProfileCreated: ((fromProfileId: Int, toProfileId: Int) -> Unit)? = null
 
     suspend fun updateProfile(
         profileIndex: Int,

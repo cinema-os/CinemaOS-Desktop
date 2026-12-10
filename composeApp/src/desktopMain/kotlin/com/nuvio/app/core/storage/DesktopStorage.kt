@@ -30,6 +30,18 @@ internal object DesktopStorage {
         stores.getOrPut(name) { Store(rootDir.resolve("$name.properties")) }
     }
 
+    /** Gives a new profile the settings of [fromProfileId]: every "<key>_<from>" entry the new profile lacks. */
+    fun copyProfileSettings(fromProfileId: Int, toProfileId: Int) {
+        if (fromProfileId == toProfileId || !rootDir.exists()) return
+        val names = Files.list(rootDir).use { files ->
+            files.map { it.fileName.toString() }
+                .filter { it.endsWith(".properties") }
+                .map { it.removeSuffix(".properties") }
+                .toList()
+        }
+        names.forEach { name -> runCatching { store(name).copySuffix("_$fromProfileId", "_$toProfileId") } }
+    }
+
     fun wipe() {
         synchronized(stores) {
             stores.values.forEach(Store::clearInMemory)
@@ -143,6 +155,19 @@ internal object DesktopStorage {
             var changed = false
             keys.forEach { key ->
                 if (properties.remove(key) != null) changed = true
+            }
+            if (changed) persist()
+        }
+
+        fun copySuffix(from: String, to: String) = synchronized(lock) {
+            ensureLoaded()
+            var changed = false
+            properties.stringPropertyNames().filter { it.endsWith(from) }.forEach { key ->
+                val target = key.removeSuffix(from) + to
+                if (!properties.containsKey(target)) {
+                    properties.setProperty(target, properties.getProperty(key))
+                    changed = true
+                }
             }
             if (changed) persist()
         }
