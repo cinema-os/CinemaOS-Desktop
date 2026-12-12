@@ -224,7 +224,7 @@ static jstring javaStringFromNSString(JNIEnv *env, NSString *value) {
 - (BOOL)isNativeLiveResize;
 - (void)configureHdrForCurrentScreenWithReason:(NSString *)reason force:(BOOL)force;
 - (void)applyHdrForPolledGamma:(NSString *)gamma primaries:(NSString *)primaries reason:(NSString *)reason force:(BOOL)force;
-- (NSEvent *)handleMediaKeyEvent:(NSEvent *)event;
+- (NSEvent *)handlePlayerKeyEvent:(NSEvent *)event;
 @end
 
 typedef CFDictionaryRef (*CoreDisplayCreateInfoDictionaryFn)(CGDirectDisplayID displayId);
@@ -1119,7 +1119,7 @@ static void setPreferredHwdec(mpv_handle *mpv) {
     NSTimer *_resizeSettleTimer;
     NSTimer *_fullscreenTransitionTimer;
     NSTimer *_controlsResizeEndTimer;
-    id _mediaKeyMonitor;
+    id _playerKeyMonitor;
     id _windowTrackingMonitor;
     __weak NSWindow *_windowTrackingWindow;
     NSInteger _windowTrackingEdge;
@@ -1284,13 +1284,14 @@ static void setPreferredHwdec(mpv_handle *mpv) {
                                                  name:NSWindowDidExitFullScreenNotification
                                                object:nil];
     __weak MpvWebPlayer *weakSelf = self;
-    _mediaKeyMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskSystemDefined
-                                                            handler:^NSEvent *(NSEvent *event) {
+    NSEventMask playerKeys = NSEventMaskSystemDefined | NSEventMaskKeyDown;
+    _playerKeyMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:playerKeys
+                                                              handler:^NSEvent *(NSEvent *event) {
         MpvWebPlayer *strongSelf = weakSelf;
         if (!strongSelf) {
             return event;
         }
-        return [strongSelf handleMediaKeyEvent:event];
+        return [strongSelf handlePlayerKeyEvent:event];
     }];
     [self activateRemoteCommands];
     [self layoutNativeSubviews];
@@ -2183,9 +2184,9 @@ static void setPreferredHwdec(mpv_handle *mpv) {
     [_controlsResizeEndTimer invalidate];
     _controlsResizeEndTimer = nil;
     [self endWindowTracking];
-    if (_mediaKeyMonitor) {
-        [NSEvent removeMonitor:_mediaKeyMonitor];
-        _mediaKeyMonitor = nil;
+    if (_playerKeyMonitor) {
+        [NSEvent removeMonitor:_playerKeyMonitor];
+        _playerKeyMonitor = nil;
     }
     [self deactivateRemoteCommands];
     _controlsWebReady = NO;
@@ -3095,7 +3096,16 @@ static void nuvioMpvWakeup(void *ctx) {
     }
 }
 
-- (NSEvent *)handleMediaKeyEvent:(NSEvent *)event {
+- (NSEvent *)handlePlayerKeyEvent:(NSEvent *)event {
+    if (event.type == NSEventTypeKeyDown && _controlsWebReady && event.window &&
+        event.window == _webView.window && event.window.firstResponder == _webView) {
+        NSString *characters = event.charactersIgnoringModifiers;
+        unichar key = characters.length == 1 ? [characters characterAtIndex:0] : 0;
+        if (key >= NSUpArrowFunctionKey && key <= NSRightArrowFunctionKey) {
+            [_webView keyDown:event];
+            return nil;
+        }
+    }
     if (event.type != NSEventTypeSystemDefined || event.subtype != NX_SUBTYPE_AUX_CONTROL_BUTTONS) {
         return event;
     }
