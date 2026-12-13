@@ -160,6 +160,8 @@ private fun PluginRuntimeResult.toStreamItem(
         }
         .toMap()
 
+    // Same provider = same binge group, so Continue Watching and the next episode prefer the provider used last time.
+    val providerBingeGroup = addonName.trim().takeIf { it.isNotEmpty() }?.let { "provider:" + it.lowercase() }
     return StreamItem(
         name = name ?: title,
         description = listOfNotNull(
@@ -174,9 +176,10 @@ private fun PluginRuntimeResult.toStreamItem(
         addonId = addonId,
         streamType = normalizeStreamType(type),
         behaviorHints = if (requestHeaders.isEmpty()) {
-            StreamBehaviorHints(clearKeys = clearKeys)
+            StreamBehaviorHints(bingeGroup = providerBingeGroup, clearKeys = clearKeys)
         } else {
             StreamBehaviorHints(
+                bingeGroup = providerBingeGroup,
                 notWebReady = true,
                 proxyHeaders = StreamProxyHeaders(request = requestHeaders),
                 clearKeys = clearKeys,
