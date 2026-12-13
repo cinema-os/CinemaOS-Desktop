@@ -9,6 +9,8 @@ import com.nuvio.app.features.settings.CinemaSettingsRepository
  * pushed back when a lighter, acceptable alternative exists.
  */
 internal object AutoPlayRanking {
+    private val cameraRelease = Regex("""(?i)(?<![a-z0-9])(?:hd[ ._-]?)?(?:cam(?:rip)?|ts(?![?#])|telesync)(?![a-z0-9])""")
+    private val retailRelease = Regex("""(?i)(?<![a-z0-9])(?:web[ ._-]?(?:dl|rip)|blu[ ._-]?ray|bd[ ._-]?rip)(?![a-z0-9])""")
     private const val MAX_AUTOPLAY_BITRATE_MBPS = 12.0
 
     private val SIZE_REGEX = Regex("""(\d+(?:[.,]\d+)?)\s*(GB|GiB|MB|MiB)\b""", RegexOption.IGNORE_CASE)
@@ -123,6 +125,7 @@ internal object AutoPlayRanking {
         stream: StreamItem,
         preferredLanguage: String = CinemaSettingsRepository.preferredAudioLanguage.value,
     ): Boolean {
+        if (cameraRelease.containsMatchIn(textOf(stream) + " " + stream.behaviorHints.filename.orEmpty())) return false
         if (providerRank(stream.addonName) <= 0) return true
         if (playableHeight(stream) <= 0) return false
         val tier = SourceLanguage.tier(SourceLanguage.of(stream), preferredLanguage)
@@ -142,6 +145,11 @@ internal object AutoPlayRanking {
         isSeries: Boolean,
         preferredLanguage: String = CinemaSettingsRepository.preferredAudioLanguage.value,
     ): List<StreamItem> {
+        fun releaseLabel(s: StreamItem) = textOf(s) + " " + s.behaviorHints.filename.orEmpty()
+        if (streams.any { retailRelease.containsMatchIn(releaseLabel(it)) && !cameraRelease.containsMatchIn(releaseLabel(it)) }) {
+            val (camera, other) = streams.partition { cameraRelease.containsMatchIn(releaseLabel(it)) }
+            if (camera.isNotEmpty()) return rank(other, isSeries, preferredLanguage) + camera
+        }
         if (streams.none { providerRank(it.addonName) > 0 }) return streams
         val light = deprioritiseHeavy(streams, isSeries)
         val heavy = streams.filterNot { it in light }
