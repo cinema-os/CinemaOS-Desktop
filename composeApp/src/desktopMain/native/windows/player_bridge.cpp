@@ -1908,7 +1908,9 @@ private:
             setMpvOptionStringLocked("sub-codepage", "utf-8:cp1252");
             setMpvOptionStringLocked(
                 "stream-lavf-o",
-                "reconnect=1,reconnect_on_network_error=1,reconnect_delay_max=3"
+                (lavfOptions.find("seekable=1") != std::string::npos)
+                    ? "reconnect=1,reconnect_on_network_error=1,reconnect_delay_max=3,seekable=1"
+                    : "reconnect=1,reconnect_on_network_error=1,reconnect_delay_max=3"
             );
             std::string shaderCacheDirectory = mpvShaderCacheDirectory();
             if (!shaderCacheDirectory.empty()) {

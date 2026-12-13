@@ -1815,10 +1815,13 @@ static void setPreferredHwdec(mpv_handle *mpv) {
     // External subtitles are often Latin-1/CP1252 (French accents); try UTF-8 first, fall back to CP1252.
     setMpvOptionString(_mpv, "sub-codepage", "utf-8:cp1252");
     setMpvOptionString(_mpv, "hls-bitrate", "max");
+    // The Kotlin side adds seekable=1 to lavfOptions when a ranged probe returned 206; mirror it for the http stream.
     setMpvOptionString(
         _mpv,
         "stream-lavf-o",
-        "reconnect=1,reconnect_on_network_error=1,reconnect_delay_max=3"
+        ([lavfOptions rangeOfString:@"seekable=1"].location != NSNotFound)
+            ? "reconnect=1,reconnect_on_network_error=1,reconnect_delay_max=3,seekable=1"
+            : "reconnect=1,reconnect_on_network_error=1,reconnect_delay_max=3"
     );
 
     if (headerLines.count > 0) {

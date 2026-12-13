@@ -244,6 +244,49 @@ internal class NativePlayerController(
         )
     }
 
+    /** Hosts (per session) whose reply to `Range: bytes=1-1` was 206, so mpv should treat their files as seekable. */
+    private val seekableProbeCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+
+    /**
+     * ffmpeg only marks an http stream seekable when the first response is a usable 206. Some hosts answer the
+     * initial `Range: bytes=0-` with 200 yet honour real ranges, so a resume (`start=`) read linearly from byte 0.
+     * One quick ranged GET tells us; on 206 the load gets `seekable=1`. Returns the lavf options to use.
+     */
+    private fun lavfOptionsWithSeekable(pending: PendingSource): String {
+        val base = pending.lavfOptions
+        val url = pending.sourceUrl
+        if (!url.startsWith("http", ignoreCase = true) || DesktopHlsProxy.looksLikeHls(url)) return base
+        if (Regex("(^|,)seekable=").containsMatchIn(base)) return base
+        val host = runCatching { java.net.URI(url).host }.getOrNull().orEmpty().lowercase()
+        if (host.isEmpty()) return base
+        val ok = seekableProbeCache[host] ?: run {
+            val started = System.currentTimeMillis()
+            var status = -1
+            val passed = runCatching {
+                val conn = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                try {
+                    conn.connectTimeout = 3000
+                    conn.readTimeout = 3000
+                    conn.instanceFollowRedirects = true
+                    conn.requestMethod = "GET"
+                    pending.headerLines.toHeaderMap().forEach { (k, v) ->
+                        if (!k.equals("range", ignoreCase = true)) conn.setRequestProperty(k, v)
+                    }
+                    conn.setRequestProperty("Range", "bytes=1-1")
+                    status = conn.responseCode
+                    status == 206
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrDefault(false)
+            log.i { "seekable_probe host=$host status=$status ms=${System.currentTimeMillis() - started}" }
+            // Only cache a definite answer; a timeout or network error is retried on the next load.
+            if (status > 0) seekableProbeCache[host] = passed
+            passed
+        }
+        return if (ok) (if (base.isEmpty()) "seekable=1" else "$base,seekable=1") else base
+    }
+
     /** The URL mpv opens: file paths decoded; HLS pointed at its best variant and, for disguised segments, the local proxy. */
     private fun resolvePlaybackUrl(pending: PendingSource): String =
     if (pending.sourceUrl.startsWith("file:", ignoreCase = true)) {
@@ -337,12 +380,16 @@ internal class NativePlayerController(
     private fun enqueueLiveLoad(current: Long, next: PendingSource) {
         Thread({
             val url = resolvePlaybackUrl(next)
+            val lavf = lavfOptionsWithSeekable(next)
             fun quote(v: String) = "%${v.toByteArray(Charsets.UTF_8).size}%$v"
             val options = buildList {
                 if (next.headerLines.isNotEmpty()) {
                     add("http-header-fields=" + quote(next.headerLines.joinToString(",") { it.replace("\\", "\\\\").replace(",", "\\,") }))
                 }
-                if (next.lavfOptions.isNotEmpty()) add("demuxer-lavf-o=" + quote(next.lavfOptions))
+                if (lavf.isNotEmpty()) add("demuxer-lavf-o=" + quote(lavf))
+                if (lavf.contains("seekable=1")) {
+                    add("stream-lavf-o=" + quote("reconnect=1,reconnect_on_network_error=1,reconnect_delay_max=3,seekable=1"))
+                }
                 if (next.initialPositionMs > 0) add("start=" + String.format(java.util.Locale.ROOT, "%.3f", next.initialPositionMs / 1000.0))
                 add("pause=" + if (next.playWhenReady) "no" else "yes")
             }.joinToString(",")
@@ -588,6 +635,7 @@ internal class NativePlayerController(
                 runCatching {
                     // Off the EDT: HLS disguise checks do network requests.
                     val url = resolvePlaybackUrl(pending)
+                    val lavf = lavfOptionsWithSeekable(pending)
                     if (releaseRequested || pendingSource !== pending) return@Thread
                     logSourceAttempt(pending, url)
                     dispatchedSource = pending
@@ -596,7 +644,7 @@ internal class NativePlayerController(
                         hostViewPtr,
                         url,
                         pending.headerLines.toTypedArray(),
-                        pending.lavfOptions,
+                        lavf,
                         pending.playWhenReady,
                         pending.initialPositionMs,
                         NativePlayerBridge.controlsPageUrl,
