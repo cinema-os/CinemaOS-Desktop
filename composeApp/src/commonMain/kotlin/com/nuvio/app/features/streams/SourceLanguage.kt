@@ -78,7 +78,7 @@ object SourceLanguage {
         "fr" to Regex("""french|fran[cç]ais|\bvostfr\b|\btruefrench\b"""),
         "de" to Regex("""german|deutsch"""),
         "it" to Regex("""italian|italiano"""),
-        "ru" to Regex("""russian"""),
+        "ru" to Regex("""russian|\brus\b|русский"""),
         "ar" to Regex("""arabic"""),
         "tr" to Regex("""turkish"""),
         "zh" to Regex("""chinese|mandarin|cantonese"""),
@@ -109,7 +109,7 @@ object SourceLanguage {
     }
 
     fun of(stream: StreamItem): SourceLanguageInfo =
-        parse(listOfNotNull(stream.name, stream.title, stream.description).joinToString(" "))
+        parse(listOfNotNull(stream.name, stream.title, stream.description, stream.behaviorHints.filename).joinToString(" "))
 
     /**
      * 2 = the stream carries the preferred audio language, 1 = language unknown (neutral),
