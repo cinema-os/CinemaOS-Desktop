@@ -1100,6 +1100,15 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     mpv_set_option_string(mpv, name, value);
 }
 
+// Prefer VideoToolbox zero-copy, then copy-back, then mpv's safe auto list. Older libmpv builds
+// may reject a comma list, so each step falls back on a failed return code.
+static void setPreferredHwdec(mpv_handle *mpv) {
+    if (mpv_set_option_string(mpv, "hwdec", "videotoolbox,videotoolbox-copy,auto-safe") >= 0) return;
+    if (mpv_set_option_string(mpv, "hwdec", "videotoolbox") >= 0) return;
+    if (mpv_set_option_string(mpv, "hwdec", "videotoolbox-copy") >= 0) return;
+    mpv_set_option_string(mpv, "hwdec", "auto-safe");
+}
+
 @implementation MpvWebPlayer {
     NSView *_hostView;
     PlayerMetalView *_videoView;
@@ -1771,7 +1780,7 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     setMpvOptionString(_mpv, "vo", "libmpv");
     setMpvOptionString(_mpv, "ao", "avfoundation,coreaudio,");
     setMpvOptionString(_mpv, "audio-channels", "auto");
-    setMpvOptionString(_mpv, "hwdec", "auto-safe");
+    setPreferredHwdec(_mpv);
     setMpvOptionString(_mpv, "gpu-hwdec-interop", "auto");
     if (decoderPriority == 0) {
         setMpvOptionString(_mpv, "vd-lavc-software-fallback", "yes"); // a failed hw decode shows green frames otherwise
@@ -2314,7 +2323,9 @@ static void nuvioMpvWakeup(void *ctx) {
                 [self sendPlayerEvent:@"mpvStartFile" value:0];
                 break;
             case MPV_EVENT_PLAYBACK_RESTART:
-                _firstFrameShown.store(true);
+                if (!_firstFrameShown.exchange(true)) {
+                    [self logDecoderActive];
+                }
                 [self sendPlayerEvent:@"mpvPlaybackRestart" value:0];
                 break;
             case MPV_EVENT_END_FILE: {
@@ -2809,6 +2820,16 @@ static void nuvioMpvWakeup(void *ctx) {
         return fallback;
     }
     return flag != 0;
+}
+
+// One line per source: which decoder mpv ended up using ("no" means software).
+- (void)logDecoderActive {
+    NSString *hwdec = [self stringProperty:"hwdec-current" fallback:@"unknown"];
+    NSString *codec = [self stringProperty:"video-codec" fallback:@"unknown"];
+    NSString *line = [NSString stringWithFormat:@"decoder_active hwdec=%@ codec=%@ size=%lldx%lld",
+                      hwdec.length ? hwdec : @"unknown", codec.length ? codec : @"unknown",
+                      (long long)[self int64Property:"width" fallback:0], (long long)[self int64Property:"height" fallback:0]];
+    [self sendPlayerLog:"cinemaos" level:30 text:line.UTF8String];
 }
 
 - (NSString *)stringProperty:(const char *)name fallback:(NSString *)fallback {

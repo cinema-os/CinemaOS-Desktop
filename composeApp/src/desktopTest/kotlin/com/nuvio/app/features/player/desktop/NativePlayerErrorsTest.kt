@@ -22,6 +22,12 @@ class NativePlayerErrorsTest {
         )
         assertNull(mpvDiagnosticLogLine("cplayer", 40, "VO: [gpu-next] 3840x2160 yuv420p10\n"))
         assertNull(mpvDiagnosticLogLine("stream", 30, "\n"))
+        assertEquals(
+            "mpv_log level=40 prefix=vd message=Using hardware decoding (videotoolbox).",
+            mpvDiagnosticLogLine("vd", 40, "Using hardware decoding (videotoolbox).\n"),
+        )
+        assertNull(mpvDiagnosticLogLine("osd", 40, "Using something"))
+        assertNull(mpvDiagnosticLogLine("cplayer", 50, "Using verbose"))
     }
 
     @Test

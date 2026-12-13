@@ -26,6 +26,7 @@
 #include <mutex>
 #include <sstream>
 #include <stdexcept>
+#include <initializer_list>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -1854,11 +1855,11 @@ private:
             setMpvOptionStringLocked("vo", "gpu-next,gpu,");
             if (rtxVideoEnabled) {
                 setMpvOptionStringLocked("gpu-api", "d3d11");
-                setMpvOptionStringLocked("hwdec", "d3d11va");
+                setMpvOptionFirstAcceptedLocked("hwdec", {"d3d11va,d3d11va-copy,auto-safe", "d3d11va", "d3d11va-copy", "auto-safe"});
                 setMpvOptionStringLocked("d3d11-adapter", "NVIDIA");
             } else {
                 setMpvOptionStringLocked("gpu-api", "auto");
-                setMpvOptionStringLocked("hwdec", "auto-safe");
+                setMpvOptionFirstAcceptedLocked("hwdec", {"d3d11va,d3d11va-copy,auto-safe", "d3d11va", "d3d11va-copy", "auto-safe"});
             }
             setMpvOptionStringLocked("hwdec-codecs", "all");
 
@@ -2207,7 +2208,9 @@ private:
                 firstFrameShown.store(false);
                 sendPlayerEvent("mpvStartFile", 0);
             } else if (event->event_id == MPV_EVENT_PLAYBACK_RESTART) {
-                firstFrameShown.store(true);
+                if (!firstFrameShown.exchange(true)) {
+                    logDecoderActive();
+                }
                 sendPlayerEvent("mpvPlaybackRestart", 0);
             } else if (event->event_id == MPV_EVENT_END_FILE) {
                 const auto *end = static_cast<const mpv_event_end_file *>(event->data);
@@ -2272,6 +2275,25 @@ private:
 
     void setMpvOptionStringLocked(const char *name, const char *value) {
         (void)mpvApi().setOptionString(mpv, name, value);
+    }
+
+    // Tries each value in turn and keeps the first one this libmpv accepts.
+    void setMpvOptionFirstAcceptedLocked(const char *name, std::initializer_list<const char *> values) {
+        for (const char *value : values) {
+            if (mpvApi().setOptionString(mpv, name, value) >= 0) return;
+        }
+    }
+
+    // One line per source: which decoder mpv ended up using ("no" means software).
+    void logDecoderActive() {
+        std::string hwdec = stringProperty("hwdec-current", "unknown");
+        std::string codec = stringProperty("video-codec", "unknown");
+        long long w = int64Property("width", 0);
+        long long h = int64Property("height", 0);
+        std::string line = "decoder_active hwdec=" + (hwdec.empty() ? std::string("unknown") : hwdec) +
+            " codec=" + (codec.empty() ? std::string("unknown") : codec) +
+            " size=" + std::to_string(w) + "x" + std::to_string(h);
+        sendPlayerLog("cinemaos", 30, line.c_str());
     }
 
     double doubleProperty(const char *name, double fallback) {

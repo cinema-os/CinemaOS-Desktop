@@ -172,7 +172,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         // falling back to the next source. It has an effect only where that fallback applies.
         if (activeSourceUrl.isBlank()) return@LaunchedEffect
         val configuredTimeout = playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds
-        val startupTimeoutSeconds = if (isDesktop) configuredTimeout.coerceAtLeast(15) else configuredTimeout
+        val startupTimeoutSeconds = if (isDesktop) configuredTimeout.coerceAtLeast(DEFAULT_SOURCE_STARTUP_TIMEOUT_SECONDS) else configuredTimeout
         delay(startupTimeoutSeconds * 1_000L)
         if (!initialLoadCompleted && errorMessage == null) {
             val message = getString(Res.string.player_error_source_startup_timeout, startupTimeoutSeconds)

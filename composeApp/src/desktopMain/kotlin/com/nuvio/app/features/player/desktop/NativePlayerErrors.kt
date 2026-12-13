@@ -39,10 +39,21 @@ internal fun mpvEndFileErrorMessage(errorCode: Int, logLine: String?): String {
 }
 
 private const val MPV_LOG_LEVEL_WARN = 30
+private const val MPV_LOG_LEVEL_INFO = 40
 private val MPV_LOG_URL_REGEX = Regex("https?://\\S+")
+private val MPV_INFO_PREFIXES = setOf("cplayer", "vd", "ffmpeg", "demux", "lavf", "stream", "file", "ad", "ao")
+private val MPV_INFO_KEYWORDS = listOf(
+    "Using", "hwdec", "Opening", "Failed", "failed", "error", "HTTP", "Playing", "Video", "Audio",
+)
+
+/** True for the info-level lines worth logging: they say how the source was opened and decoded. */
+internal fun isMpvUsefulInfoLine(prefix: String, level: Int, text: String): Boolean =
+    level == MPV_LOG_LEVEL_INFO &&
+        prefix.trim() in MPV_INFO_PREFIXES &&
+        MPV_INFO_KEYWORDS.any { it in text }
 
 internal fun mpvDiagnosticLogLine(prefix: String, level: Int, text: String): String? {
-    if (level > MPV_LOG_LEVEL_WARN) return null
+    if (level > MPV_LOG_LEVEL_WARN && !isMpvUsefulInfoLine(prefix, level, text)) return null
     val message = text.replace(MPV_LOG_URL_REGEX, "<url>").replace('\n', ' ').replace('\r', ' ').trim().take(300)
     if (message.isEmpty()) return null
     return "mpv_log level=$level prefix=${prefix.trim()} message=$message"
