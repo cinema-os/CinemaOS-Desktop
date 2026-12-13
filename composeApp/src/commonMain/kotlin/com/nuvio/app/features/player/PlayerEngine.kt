@@ -25,6 +25,12 @@ interface PlayerEngineController {
     fun selectAudioTrack(index: Int)
     fun selectSubtitleTrack(index: Int)
     fun setSubtitleUri(url: String)
+    /** Whether the engine can show a second subtitle line above the main one. */
+    val supportsSecondarySubtitle: Boolean get() = false
+    /** Shows the built-in track [index] as the second subtitle; a negative index turns it off. */
+    fun selectSecondarySubtitleTrack(index: Int) {}
+    /** Shows the subtitle file at [url] as the second subtitle. */
+    fun setSecondarySubtitleUri(url: String) {}
     fun clearExternalSubtitle()
     fun clearExternalSubtitleAndSelect(trackIndex: Int)
     fun applySubtitleStyle(style: SubtitleStyleState, useLibass: Boolean = false) {}
@@ -328,6 +334,9 @@ data class PlayerControlsState(
     val showCustomSubtitleStyleToggle: Boolean = false,
     val customSubtitleStylingEnabled: Boolean = false,
     val subtitlesAlwaysOn: Boolean = false,
+    val supportsSecondarySubtitle: Boolean = false,
+    val secondarySubtitleKey: String = "",
+    val secondarySubtitleItems: List<PlayerControlSecondarySubtitleItem> = emptyList(),
     val subtitleStyle: SubtitleStyleState = SubtitleStyleState.DEFAULT,
     val subtitleDelayMs: Int = 0,
     val hasSelectedAddonSubtitle: Boolean = false,

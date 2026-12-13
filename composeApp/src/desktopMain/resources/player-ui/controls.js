@@ -166,6 +166,9 @@ const outlineColorSwatches = document.getElementById("outlineColorSwatches");
 const subtitleStyleReset = document.getElementById("subtitleStyleReset");
 const subtitleAlwaysLabel = document.getElementById("subtitleAlwaysLabel");
 const subtitleAlwaysToggle = document.getElementById("subtitleAlwaysToggle");
+const subtitleSecondaryRow = document.getElementById("subtitleSecondaryRow");
+const subtitleSecondaryLabel = document.getElementById("subtitleSecondaryLabel");
+const subtitleSecondarySelect = document.getElementById("subtitleSecondarySelect");
 const sourceModal = document.getElementById("sourceModal");
 const sourcePanelTitle = document.getElementById("sourcePanelTitle");
 const sourceReloadButton = document.getElementById("sourceReloadButton");
@@ -1793,8 +1796,34 @@ const renderSubtitleModal = () => {
   subtitleAlwaysToggle.textContent = alwaysOn ? (state.onLabel || "On") : (state.offLabel || "Off");
   subtitleAlwaysToggle.classList.toggle("primary", alwaysOn);
   subtitleAlwaysToggle.setAttribute("aria-pressed", alwaysOn ? "true" : "false");
+  renderSecondarySubtitleRow();
   renderSubtitleSelectionRails();
   renderSubtitleSyncStatus();
+};
+
+const renderSecondarySubtitleRow = () => {
+  const supported = state.supportsSecondarySubtitle === true;
+  subtitleSecondaryRow.hidden = !supported;
+  if (!supported) return;
+  subtitleSecondaryLabel.textContent = state.secondarySubtitleLabel || "Second subtitle";
+  const items = Array.isArray(state.secondarySubtitleItems) ? state.secondarySubtitleItems : [];
+  const selectedKey = state.secondarySubtitleKey || "";
+  const signature = `${selectedKey}|${items.map(item => `${item.key}:${item.label}`).join("|")}`;
+  if (subtitleSecondarySelect.dataset.signature === signature) return;
+  subtitleSecondarySelect.dataset.signature = signature;
+  subtitleSecondarySelect.replaceChildren();
+  const off = document.createElement("option");
+  off.value = "-1";
+  off.textContent = state.offLabel || "Off";
+  subtitleSecondarySelect.append(off);
+  items.forEach((item, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = item.label;
+    subtitleSecondarySelect.append(option);
+  });
+  const selectedIndex = items.findIndex(item => item.key === selectedKey);
+  subtitleSecondarySelect.value = String(selectedIndex);
 };
 
 const filterRows = document.querySelectorAll(".filter-row");
@@ -3613,6 +3642,11 @@ autoSyncReload.addEventListener("click", event => {
 autoSyncCapture.addEventListener("click", event => {
   event.stopPropagation();
   send("subtitleAutoSyncCapture", 0);
+});
+subtitleSecondarySelect.addEventListener("click", event => event.stopPropagation());
+subtitleSecondarySelect.addEventListener("change", event => {
+  event.stopPropagation();
+  send("selectSecondarySubtitle", Number(subtitleSecondarySelect.value));
 });
 subtitleAlwaysToggle.addEventListener("click", event => {
   event.stopPropagation();

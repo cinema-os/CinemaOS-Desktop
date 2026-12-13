@@ -342,6 +342,8 @@ internal class PlayerScreenRuntime(
     var selectedAudioIndex by mutableStateOf(-1)
     var selectedSubtitleIndex by mutableStateOf(-1)
     var selectedAddonSubtitleId by mutableStateOf<String?>(null)
+    var secondarySubtitleKey by mutableStateOf("")
+    var secondarySubtitleItemsCache: List<PlayerControlSecondarySubtitleItem> = emptyList()
     var useCustomSubtitles by mutableStateOf(false)
     var preferredAudioSelectionApplied by mutableStateOf(false)
     var appliedAudioPreferences: AppliedAudioPreferences? = null

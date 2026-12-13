@@ -10,6 +10,7 @@ import com.nuvio.app.features.player.PlayerControlPartyState
 import com.nuvio.app.features.player.PlayerControlSeasonItem
 import com.nuvio.app.features.player.PlayerControlSourceItem
 import com.nuvio.app.features.player.PlayerControlSubtitleCueItem
+import com.nuvio.app.features.player.PlayerControlSecondarySubtitleItem
 import com.nuvio.app.features.player.PlayerControlSubtitleLanguageItem
 import com.nuvio.app.features.player.PlayerControlSubtitleOptionItem
 import com.nuvio.app.features.player.AudioTrack
@@ -342,6 +343,7 @@ internal class NativePlayerController(
                 if (pendingSource !== next || handle != current || releaseRequested) return@Thread
                 logSourceAttempt(next, url)
                 dispatchedSource = next
+                secondaryExternalTrackId = null
                 runCatching {
                     NativePlayerBridge.mpvCommand(current, arrayOf("loadfile", url, "replace", "-1", options))
                 }.getOrElse { -1 }
@@ -1509,6 +1511,65 @@ internal class NativePlayerController(
         }
     }
 
+    override val supportsSecondarySubtitle: Boolean = true
+
+    /** mpv track id of the addon file added as the second subtitle, so it can be removed again. */
+    @Volatile
+    private var secondaryExternalTrackId: String? = null
+
+    override fun selectSecondarySubtitleTrack(index: Int) {
+        val current = handle.takeIf { it != 0L } ?: return
+        removeSecondaryExternalTrack(current)
+        if (index < 0) {
+            log.d { "selectSecondarySubtitleTrack off handle=$current" }
+            NativePlayerBridge.mpvCommand(current, arrayOf("set", "secondary-sid", "no"))
+            return
+        }
+        val tracks = decodeTracks { NativePlayerBridge.subtitleTracksJson(it) }
+        val trackId = resolveTrackId(index, tracks) ?: run {
+            log.w { "selectSecondarySubtitleTrack missing track index=$index count=${tracks.size} handle=$current" }
+            return
+        }
+        log.d { "selectSecondarySubtitleTrack index=$index trackId=$trackId handle=$current" }
+        NativePlayerBridge.mpvCommand(current, arrayOf("set", "secondary-sid", trackId.toString()))
+    }
+
+    override fun setSecondarySubtitleUri(url: String) {
+        val current = handle.takeIf { it != 0L } ?: return
+        log.d { "setSecondarySubtitleUri ${url.toPlaybackLogKey()} handle=$current" }
+        // sub-add opens the file inside the command, so keep it off the UI thread.
+        Thread({
+            removeSecondaryExternalTrack(current)
+            val before = subtitleTrackIdsOf(current)
+            val mainSid = NativePlayerBridge.stringProperty(current, "sid")
+            if (NativePlayerBridge.mpvCommand(current, arrayOf("sub-add", url, "auto")) < 0) {
+                log.w { "setSecondarySubtitleUri sub-add failed handle=$current" }
+                return@Thread
+            }
+            val newId = subtitleTrackIdsOf(current).firstOrNull { it !in before } ?: return@Thread
+            if (handle != current) return@Thread
+            secondaryExternalTrackId = newId
+            NativePlayerBridge.mpvCommand(current, arrayOf("set", "secondary-sid", newId))
+            // "auto" can pick the new file as the main subtitle when none was chosen; put the main line back.
+            if (NativePlayerBridge.stringProperty(current, "sid") == newId) {
+                NativePlayerBridge.mpvCommand(current, arrayOf("set", "sid", mainSid.ifBlank { "no" }))
+            }
+        }, "native-secondary-subtitle").apply { isDaemon = true }.start()
+    }
+
+    private fun removeSecondaryExternalTrack(current: Long) {
+        val id = secondaryExternalTrackId ?: return
+        secondaryExternalTrackId = null
+        NativePlayerBridge.mpvCommand(current, arrayOf("sub-remove", id))
+    }
+
+    private fun subtitleTrackIdsOf(current: Long): List<String> {
+        val count = NativePlayerBridge.stringProperty(current, "track-list/count").toIntOrNull() ?: return emptyList()
+        return (0 until count)
+            .filter { NativePlayerBridge.stringProperty(current, "track-list/$it/type") == "sub" }
+            .map { NativePlayerBridge.stringProperty(current, "track-list/$it/id") }
+    }
+
     override fun clearExternalSubtitle() {
         log.d { "clearExternalSubtitle handle=$handle" }
         handle.takeIf { it != 0L }?.let(NativePlayerBridge::clearExternalSubtitles)
@@ -2201,6 +2262,12 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRea
         append(',')
         appendJsonField("subtitlesAlwaysOn", subtitlesAlwaysOn)
         append(',')
+        appendJsonField("supportsSecondarySubtitle", supportsSecondarySubtitle)
+        append(',')
+        appendJsonField("secondarySubtitleKey", secondarySubtitleKey)
+        append(',')
+        appendJsonArrayField("secondarySubtitleItems", secondarySubtitleItems) { appendSecondarySubtitleItemJson(it) }
+        append(',')
         appendJsonField("subtitleDelayMs", subtitleDelayMs)
         append(',')
         appendJsonField("hasSelectedAddonSubtitle", hasSelectedAddonSubtitle)
@@ -2451,6 +2518,14 @@ private fun StringBuilder.appendAddonSubtitleItemJson(item: PlayerControlAddonSu
     appendJsonField("addonName", item.addonName)
     append(',')
     appendJsonField("isSelected", item.isSelected)
+    append('}')
+}
+
+private fun StringBuilder.appendSecondarySubtitleItemJson(item: PlayerControlSecondarySubtitleItem) {
+    append('{')
+    appendJsonField("key", item.key)
+    append(',')
+    appendJsonField("label", item.label)
     append('}')
 }
 

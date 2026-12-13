@@ -256,6 +256,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     )
     val episodeStreamItems = buildPlayerControlEpisodeStreamItems()
     val playerControlAddonSubtitles = buildPlayerControlAddonSubtitleItems()
+    val playerControlSecondarySubtitleItems = buildSecondarySubtitleItems()
+    secondarySubtitleItemsCache = playerControlSecondarySubtitleItems
     val playerControlSubtitleSelection = buildPlayerControlSubtitleSelection()
     val playerControlAutoSyncCues = buildPlayerControlSubtitleCueItems()
     val themeColors = MaterialTheme.nuvio.colors
@@ -534,6 +536,9 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         showCustomSubtitleStyleToggle = isAssSubtitleStyleActive && playerController?.supportsAssStyleCustomization == true,
         customSubtitleStylingEnabled = activeSubtitleStyle.appearance.customizeAss,
         subtitlesAlwaysOn = playerSettingsUiState.preferredSubtitleLanguage != SubtitleLanguageOption.NONE,
+        supportsSecondarySubtitle = playerController?.supportsSecondarySubtitle == true,
+        secondarySubtitleKey = secondarySubtitleKey,
+        secondarySubtitleItems = playerControlSecondarySubtitleItems,
         subtitleStyle = activeSubtitleStyle,
         subtitleDelayMs = subtitleDelayMs,
         hasSelectedAddonSubtitle = selectedAddonSubtitle != null,
@@ -1342,6 +1347,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
                 PlayerSettingsRepository.setPreferredSubtitleLanguage(SubtitleLanguageOption.NONE)
             }
         }
+        "selectSecondarySubtitle" -> handleSecondarySubtitleSelection(secondarySubtitleItemsCache, value.toInt())
         "subtitleVisibility" -> playerController?.setSubtitleVisible(value != 0.0)
         "subtitleDelayDelta" -> setSubtitleDelay((subtitleDelayMs + value.toInt()).coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS))
         "subtitleDelayReset" -> setSubtitleDelay(0)
