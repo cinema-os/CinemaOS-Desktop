@@ -157,7 +157,7 @@ private fun PlayerSourceProviderColumn(
     onFilterSelected: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val groups = streamsUiState.groups.filter { it.streams.isNotEmpty() || it.isLoading }
+    val groups = streamsUiState.groups.filter { it.streams.isNotEmpty() || it.isLoading || it.error != null }
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(6.dp),
