@@ -27,6 +27,15 @@ private val log = Logger.withTag("PlayerSourceFallback")
  * pending resume position is kept, otherwise playback continues from the current position.
  */
 internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: String, videoId: String) {
+    if (isDesktop && !initialLoadCompleted) {
+        val failedName = activeProviderName.ifBlank { activeStreamTitle }.trim()
+        val nextName = sourceStatusName(stream)
+        sourceStartNote = if (failedName.isBlank()) "Trying $nextName…" else "$failedName failed – trying $nextName…"
+        sourceStartNoteUrl = url
+    } else if (isDesktop) {
+        sourceStartNote = "Switching to ${sourceStatusName(stream)}…"
+        sourceStartNoteUrl = url
+    }
     if (playerSettingsUiState.streamReuseLastLinkEnabled) {
         saveDirectStreamForReuse(stream, url, videoId, activeSeasonNumber, activeEpisodeNumber)
     }
@@ -60,6 +69,11 @@ internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: 
     showSourcesPanel = false
     controlsVisible = true
 }
+
+/** Provider name plus resolution, such as "HDHub 4K", for the loading status line. */
+private fun sourceStatusName(stream: StreamItem): String =
+    listOf(stream.addonName, stream.parsedInfo().qualityLabel.orEmpty()).filter { it.isNotBlank() }.joinToString(" ")
+        .ifBlank { stream.streamLabel }
 
 internal fun PlayerScreenRuntime.logDesktopSourceFailure(message: String?) {
     log.w {
@@ -142,6 +156,11 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
     val season = activeSeasonNumber
     val episode = activeEpisodeNumber
     errorMessage = null
+    if (isDesktop) {
+        val failedName = activeProviderName.ifBlank { activeStreamTitle }.trim()
+        sourceStartNote = if (failedName.isBlank()) "Source failed – trying another…" else "$failedName failed – trying another…"
+        sourceStartNoteUrl = failedUrl
+    }
 
     sourceFallbackJob = scope.launch {
         try {

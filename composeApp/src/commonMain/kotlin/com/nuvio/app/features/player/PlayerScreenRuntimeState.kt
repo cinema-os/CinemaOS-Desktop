@@ -302,6 +302,9 @@ internal class PlayerScreenRuntime(
     var sourceFallbackAttempts by mutableStateOf(0)
     val sourceFallbackTriedKeys = mutableSetOf<String>()
     var sourceFallbackJob: Job? = null
+    /** Short status under the loading spinner after a failure or switch, valid only for [sourceStartNoteUrl]. */
+    var sourceStartNote by mutableStateOf<String?>(null)
+    var sourceStartNoteUrl by mutableStateOf<String?>(null)
     /** Automatic Usenet fallback of the release playing now, from the stream screen or a source switch. */
     var usenetFallbackSession: UsenetFallbackSession? = null
     var usenetFallbackJob: Job? = null

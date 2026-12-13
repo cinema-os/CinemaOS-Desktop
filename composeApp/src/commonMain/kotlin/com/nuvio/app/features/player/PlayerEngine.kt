@@ -284,6 +284,8 @@ data class PlayerControlsState(
     val openingLogo: String? = null,
     val openingTitle: String = "",
     val openingMessage: String? = null,
+    /** Short status line under the loading spinner (desktop); empty hides it. */
+    val loadStatus: String = "",
     val openingProgress: Float? = null,
     val skipPromptVisible: Boolean = false,
     val skipPromptLabel: String = "Skip",
@@ -397,6 +399,8 @@ data class PlayerControlSourceItem(
     val addonLogo: String = "",
     val showAddonLogo: Boolean = false,
     val isCurrent: Boolean = false,
+    /** The current source has not shown its first frame yet. */
+    val isLoading: Boolean = false,
     val isEnabled: Boolean = true,
     val badges: List<PlayerControlSourceBadgeItem> = emptyList(),
     val formattedSize: String = "",

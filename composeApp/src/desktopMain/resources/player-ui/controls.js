@@ -56,6 +56,8 @@ const openingLoadingIndicator = window.createLoadingIndicator(openingSpinner);
 const bufferingLoadingIndicator = window.createLoadingIndicator(bufferingStatus.querySelector("canvas"));
 const openingStatus = document.getElementById("openingStatus");
 const openingMessage = document.getElementById("openingMessage");
+const openingLoadStatus = document.getElementById("openingLoadStatus");
+const bufferingLoadStatus = document.getElementById("bufferingLoadStatus");
 const parentalGuide = document.getElementById("parentalGuide");
 const parentalGuideLine = document.getElementById("parentalGuideLine");
 const parentalGuideList = document.getElementById("parentalGuideList");
@@ -345,6 +347,7 @@ let state = {
   openingLogo: "",
   openingTitle: "",
   openingMessage: "",
+  loadStatus: "",
   openingSpinnerOnly: true,
   skipPromptVisible: false,
   skipPromptLabel: "Skip",
@@ -2043,7 +2046,7 @@ const buildSourceRow = (item, onSelect) => {
   if (item.isCurrent) {
     const chip = document.createElement("span");
     chip.className = "status-chip";
-    chip.textContent = state.playingLabel || "Playing";
+    chip.textContent = item.isLoading ? "Loading…" : (state.playingLabel || "Playing");
     top.appendChild(chip);
   }
   copy.appendChild(top);
@@ -2832,8 +2835,12 @@ const renderOpeningOverlay = suppress => {
   openingSpinner.hidden = Boolean(logoUrl);
   openingLoadingIndicator.setActive(showOpening && !openingSpinner.hidden);
 
-  openingMessage.textContent = messageText;
-  openingStatus.hidden = !messageText;
+  // The short load status replaces the generic opening message while a source connects or falls back.
+  const loadStatusText = showOpening ? String(state.loadStatus || "").trim() : "";
+  openingLoadStatus.textContent = loadStatusText;
+  openingLoadStatus.hidden = !loadStatusText;
+  openingMessage.textContent = loadStatusText ? "" : messageText;
+  openingStatus.hidden = Boolean(loadStatusText) || !messageText;
 
   return showOpening;
 };
@@ -3148,6 +3155,9 @@ const renderChrome = () => {
   bufferingStatus.classList.toggle("visible", showBuffering);
   setAttr(bufferingStatus, "aria-hidden", showBuffering ? "false" : "true");
   bufferingLoadingIndicator.setActive(showBuffering);
+  const bufferingText = showBuffering ? String(state.loadStatus || "").trim() : "";
+  bufferingLoadStatus.textContent = bufferingText;
+  bufferingLoadStatus.hidden = !bufferingText;
 
   setVisible(submitIntroButton, Boolean(state.showSubmitIntro));
   setVisible(videoSettingsButton, Boolean(state.showVideoSettings));

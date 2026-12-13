@@ -565,6 +565,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             )
         } else null,
         openingProgress = p2pInitialLoadingProgress.takeUnless { isDesktop },
+        loadStatus = desktopLoadStatus(),
         skipPromptVisible = nativeSkipInterval != null && !playerControlsLocked,
         skipPromptLabel = if (nativeSkipAction?.skipsToPostCredits == true) {
             stringResource(Res.string.player_skip_to_post_credits)
@@ -1791,11 +1792,11 @@ private fun PlayerScreenRuntime.buildPlayerControlSourceItems(): List<PlayerCont
     val rows = sourceStreamsState.groups.flatMap { group ->
         group.streams.map { stream -> group.addonId to stream }
     }
-    val currentIndex = if (isDesktop && (playbackSnapshot.isLoading || !initialLoadCompleted || playbackSnapshot.isEnded)) {
-        -1
-    } else {
-        rows.indexOfFirst { (_, stream) -> isCurrentPlayerControlStream(stream) }
-    }
+    // The link the player was told to play is marked at once, also while it still loads; the
+    // item then shows a loading state until the first frame.
+    val currentIndex = rows.indexOfFirst { (_, stream) -> isCurrentPlayerControlStream(stream) }
+    val currentIsLoading = isDesktop && currentIndex >= 0 &&
+        (playbackSnapshot.isLoading || !initialLoadCompleted)
     return rows.mapIndexed { index, (filterId, stream) ->
         PlayerControlSourceItem(
             index = index,
@@ -1806,6 +1807,7 @@ private fun PlayerScreenRuntime.buildPlayerControlSourceItems(): List<PlayerCont
             addonLogo = stream.addonLogo.orEmpty(),
             showAddonLogo = showAddonLogo,
             isCurrent = index == currentIndex,
+            isLoading = index == currentIndex && currentIsLoading,
             isEnabled = stream.isSelectableForPlayback(canResolveDebrid),
             badges = stream.badges.map {
                 PlayerControlSourceBadgeItem(
@@ -2576,4 +2578,15 @@ private fun PlayerScreenRuntime.updateAlwaysOnSubtitleLanguage(language: String?
     if (normalized != normalizeLanguageCode(current)) {
         PlayerSettingsRepository.setPreferredSubtitleLanguage(normalized)
     }
+}
+
+/** One short line under the loading spinner: what the player is doing right now. Empty once frames show. */
+private fun PlayerScreenRuntime.desktopLoadStatus(): String {
+    if (!isDesktop || errorMessage != null) return ""
+    val loading = playbackSnapshot.isLoading || !initialLoadCompleted
+    if (!loading || activeSourceUrl.isBlank()) return ""
+    sourceStartNote?.takeIf { sourceStartNoteUrl == activeSourceUrl }?.let { return it }
+    if (initialLoadCompleted && !playbackSnapshot.isOpening) return "Buffering…"
+    val name = activeProviderName.ifBlank { activeStreamTitle }.trim()
+    return if (name.isBlank()) "Connecting…" else "Connecting to $name…"
 }

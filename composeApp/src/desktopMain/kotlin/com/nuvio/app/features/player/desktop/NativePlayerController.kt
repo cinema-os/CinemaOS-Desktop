@@ -195,7 +195,10 @@ internal class NativePlayerController(
                 if (current != null && isDesktopHlsExtensionError(text)) {
                     hlsExtensionRejectedSource = current
                 }
-                mpvDiagnosticLogLine(prefix, level, text)?.let { line -> log.w { line } }
+                val isInfoLine = level > 30
+                if (!isInfoLine || infoLogBudget.getAndDecrement() > 0) {
+                    mpvDiagnosticLogLine(prefix, level, text)?.let { line -> log.w { line } }
+                }
                 errorLog.onLog(prefix, level, text)
             }
         }
@@ -259,7 +262,11 @@ internal class NativePlayerController(
                 pending.sourceUrl
             }
 
+    /** Info-level mpv lines still allowed in the log for the current source attempt. */
+    private val infoLogBudget = java.util.concurrent.atomic.AtomicInteger(MPV_INFO_LOG_LINES_PER_SOURCE)
+
     private fun logSourceAttempt(source: PendingSource, url: String) {
+        infoLogBudget.set(MPV_INFO_LOG_LINES_PER_SOURCE)
         fun target(value: String): String =
             runCatching { java.net.URI(value).host }.getOrNull().orEmpty().ifBlank { "local" }
         val headers = source.headerLines.toHeaderMap().entries.joinToString { (key, value) ->
@@ -2158,6 +2165,8 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRea
         append(',')
         appendJsonField("openingMessage", openingMessage.orEmpty())
         append(',')
+        appendJsonField("loadStatus", loadStatus)
+        append(',')
         appendJsonField("skipPromptVisible", skipPromptVisible)
         append(',')
         appendJsonField("skipPromptLabel", skipPromptLabel)
@@ -2449,6 +2458,8 @@ private fun StringBuilder.appendSourceItemJson(item: PlayerControlSourceItem) {
     append(',')
     appendJsonField("isCurrent", item.isCurrent)
     append(',')
+    appendJsonField("isLoading", item.isLoading)
+    append(',')
     appendJsonField("isEnabled", item.isEnabled)
     append(',')
     appendJsonField("formattedSize", item.formattedSize)
@@ -2640,3 +2651,5 @@ private fun String.toJsonString(): String =
 private val AnimeDisguiseHosts = listOf("megaplay", "nexabloom", "shiora.top", "megacloud", "rapid-cloud", "vidwish", "anineko", "imgnex", "crystaldrift", "krussdomi", "zephyrix")
 
 private const val SOURCE_END_GRACE_MS = 4_000L
+
+private const val MPV_INFO_LOG_LINES_PER_SOURCE = 60
