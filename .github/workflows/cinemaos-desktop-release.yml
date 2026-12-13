@@ -221,6 +221,6 @@ jobs:
       - name: Create GitHub release
         run: |
           args=("v${RELEASE_VERSION}" --target "${GITHUB_SHA}" --title "CinemaOS Desktop ${RELEASE_VERSION}"
-            --notes "Unsigned builds. macOS: right-click the app and choose Open the first time. Verify downloads with SHA256SUMS.txt.")
+            --notes "Unsigned builds. macOS: right-click the app and choose Open the first time. Windows says the app is blocked? Verify the MSI against SHA256SUMS.txt. If SmartScreen offers More info, check the download source before choosing Run anyway. If Smart App Control or organization policy blocks installation, use a signed release when available or contact your administrator.")
           if [[ "${{ inputs.prerelease }}" == "true" ]]; then args+=(--prerelease); fi
           gh release create --repo "${GITHUB_REPOSITORY}" "${args[@]}" release/*.dmg release/*.msi release/SHA256SUMS.txt
