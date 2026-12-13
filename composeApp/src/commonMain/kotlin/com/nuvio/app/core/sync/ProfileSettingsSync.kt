@@ -128,7 +128,19 @@ object ProfileSettingsSync {
                 }
                 val result = SupabaseProvider.client.postgrest.rpc("sync_pull_profile_settings_blob", params)
                 if (ProfileRepository.activeProfileId != profileId) return@withLock false
-                val response = result.decodeList<SettingsBlobResponse>().firstOrNull()
+                var response = result.decodeList<SettingsBlobResponse>().firstOrNull()
+                if (response?.settingsJson == null && isDesktop) {
+                    // Desktop keeps its own settings blob; on a fresh sign-in there is none yet, so seed
+                    // from the settings the same account saved on mobile.
+                    val mobileParams = buildJsonObject {
+                        put("p_profile_id", profileId)
+                        put("p_platform", MOBILE_SYNC_PLATFORM)
+                    }
+                    response = SupabaseProvider.client.postgrest
+                        .rpc("sync_pull_profile_settings_blob", mobileParams)
+                        .decodeList<SettingsBlobResponse>().firstOrNull()
+                    if (ProfileRepository.activeProfileId != profileId) return@withLock false
+                }
                 val remoteJson = response?.settingsJson
 
                 if (remoteJson == null) {
