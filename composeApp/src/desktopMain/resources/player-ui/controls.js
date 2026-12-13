@@ -164,6 +164,8 @@ const textOpacityPlus = document.getElementById("textOpacityPlus");
 const outlineColorLabel = document.getElementById("outlineColorLabel");
 const outlineColorSwatches = document.getElementById("outlineColorSwatches");
 const subtitleStyleReset = document.getElementById("subtitleStyleReset");
+const subtitleAlwaysLabel = document.getElementById("subtitleAlwaysLabel");
+const subtitleAlwaysToggle = document.getElementById("subtitleAlwaysToggle");
 const sourceModal = document.getElementById("sourceModal");
 const sourcePanelTitle = document.getElementById("sourcePanelTitle");
 const sourceReloadButton = document.getElementById("sourceReloadButton");
@@ -1776,6 +1778,11 @@ const renderSubtitleModal = () => {
   subtitleLanguageRailTitle.textContent = state.subtitleLanguagesLabel || "Languages";
   subtitleOptionsRailTitle.textContent = state.subtitlesPanelTitle || "Subtitles";
   subtitleStyleRailTitle.textContent = state.subtitleStyleTabLabel || "Style";
+  const alwaysOn = state.subtitlesAlwaysOn === true;
+  subtitleAlwaysLabel.textContent = state.subtitlesAlwaysLabel || "Always show subtitles";
+  subtitleAlwaysToggle.textContent = alwaysOn ? (state.onLabel || "On") : (state.offLabel || "Off");
+  subtitleAlwaysToggle.classList.toggle("primary", alwaysOn);
+  subtitleAlwaysToggle.setAttribute("aria-pressed", alwaysOn ? "true" : "false");
   renderSubtitleSelectionRails();
   renderSubtitleSyncStatus();
 };
@@ -3596,6 +3603,13 @@ autoSyncReload.addEventListener("click", event => {
 autoSyncCapture.addEventListener("click", event => {
   event.stopPropagation();
   send("subtitleAutoSyncCapture", 0);
+});
+subtitleAlwaysToggle.addEventListener("click", event => {
+  event.stopPropagation();
+  const next = !(state.subtitlesAlwaysOn === true);
+  state.subtitlesAlwaysOn = next;
+  send("subsAlways", next ? 1 : 0);
+  renderSubtitleModal();
 });
 customSubtitleStyleToggle.addEventListener("click", event => {
   event.stopPropagation();

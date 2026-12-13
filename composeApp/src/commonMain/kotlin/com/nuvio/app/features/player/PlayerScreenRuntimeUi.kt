@@ -533,6 +533,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         useCustomSubtitles = useCustomSubtitles,
         showCustomSubtitleStyleToggle = isAssSubtitleStyleActive && playerController?.supportsAssStyleCustomization == true,
         customSubtitleStylingEnabled = activeSubtitleStyle.appearance.customizeAss,
+        subtitlesAlwaysOn = playerSettingsUiState.preferredSubtitleLanguage != SubtitleLanguageOption.NONE,
         subtitleStyle = activeSubtitleStyle,
         subtitleDelayMs = subtitleDelayMs,
         hasSelectedAddonSubtitle = selectedAddonSubtitle != null,
@@ -1285,6 +1286,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             selectedSubtitleIndex = index
             selectedAddonSubtitleId = null
             useCustomSubtitles = false
+            if (index >= 0) updateAlwaysOnSubtitleLanguage(subtitleTracks.firstOrNull { it.index == index }?.language)
             persistInternalSubtitlePreference(subtitleTracks.firstOrNull { it.index == index })
             if (wasCustom) {
                 playerController?.clearExternalSubtitleAndSelect(index)
@@ -1317,8 +1319,25 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             selectedSubtitleIndex = -1
             useCustomSubtitles = true
             preferredSubtitleSelectionApplied = true
+            updateAlwaysOnSubtitleLanguage(addon.language)
             persistAddonSubtitlePreference(addon)
             attachSelectedAddonSubtitleWithAutoSync(addon.url)
+        }
+        "subsAlways" -> {
+            if (value != 0.0) {
+                val currentLanguage = selectedAddonSubtitle?.language
+                    ?: subtitleTracks.firstOrNull { it.index == selectedSubtitleIndex }?.language
+                val normalized = if (selectedSubtitleIndex >= 0 || selectedAddonSubtitle != null) {
+                    normalizeLanguageCode(currentLanguage)
+                } else {
+                    null
+                }
+                PlayerSettingsRepository.setPreferredSubtitleLanguage(
+                    normalized?.takeIf { it != SubtitleLanguageOption.NONE && it != SubtitleLanguageOption.FORCED } ?: "en",
+                )
+            } else {
+                PlayerSettingsRepository.setPreferredSubtitleLanguage(SubtitleLanguageOption.NONE)
+            }
         }
         "subtitleVisibility" -> playerController?.setSubtitleVisible(value != 0.0)
         "subtitleDelayDelta" -> setSubtitleDelay((subtitleDelayMs + value.toInt()).coerceIn(SUBTITLE_DELAY_MIN_MS, SUBTITLE_DELAY_MAX_MS))
@@ -2537,3 +2556,14 @@ internal fun ParsedStreamInfo.formatChips(): List<String> = buildList {
         else -> Unit
     }
 }.distinct()
+
+/** While "always show subtitles" is on, following a pick in another language moves the preferred language. */
+private fun PlayerScreenRuntime.updateAlwaysOnSubtitleLanguage(language: String?) {
+    val current = playerSettingsUiState.preferredSubtitleLanguage
+    if (current == SubtitleLanguageOption.NONE) return
+    val normalized = normalizeLanguageCode(language) ?: return
+    if (normalized == SubtitleLanguageOption.NONE || normalized == SubtitleLanguageOption.FORCED) return
+    if (normalized != normalizeLanguageCode(current)) {
+        PlayerSettingsRepository.setPreferredSubtitleLanguage(normalized)
+    }
+}

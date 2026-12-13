@@ -327,6 +327,7 @@ data class PlayerControlsState(
     val useCustomSubtitles: Boolean = false,
     val showCustomSubtitleStyleToggle: Boolean = false,
     val customSubtitleStylingEnabled: Boolean = false,
+    val subtitlesAlwaysOn: Boolean = false,
     val subtitleStyle: SubtitleStyleState = SubtitleStyleState.DEFAULT,
     val subtitleDelayMs: Int = 0,
     val hasSelectedAddonSubtitle: Boolean = false,

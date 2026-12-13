@@ -2199,6 +2199,8 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRea
         append(',')
         appendJsonField("customSubtitleStylingEnabled", customSubtitleStylingEnabled)
         append(',')
+        appendJsonField("subtitlesAlwaysOn", subtitlesAlwaysOn)
+        append(',')
         appendJsonField("subtitleDelayMs", subtitleDelayMs)
         append(',')
         appendJsonField("hasSelectedAddonSubtitle", hasSelectedAddonSubtitle)
