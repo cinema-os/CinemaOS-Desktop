@@ -10,6 +10,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import java.awt.Desktop
 import java.io.File
 import java.io.FileOutputStream
@@ -74,7 +75,6 @@ internal actual object DownloadsPlatformDownloader {
                     onSuccess(destination.toURI().toString(), totalBytes ?: finalSize)
                     return@launch
                 } catch (error: CancellationException) {
-                    onPaused()
                     throw error
                 } catch (error: IOException) {
                     if (tempFile.partialLength() > bytesBeforeAttempt) {
@@ -91,6 +91,8 @@ internal actual object DownloadsPlatformDownloader {
                     return@launch
                 }
             }
+        }.invokeOnCompletion { error ->
+            if (error is CancellationException) onPaused()
         }
 
         return DesktopDownloadsTaskHandle(job)
@@ -190,7 +192,7 @@ internal actual object DownloadsPlatformDownloader {
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 while (true) {
                     currentCoroutineContext().ensureActive()
-                    val read = input.read(buffer)
+                    val read = runInterruptible { input.read(buffer) }
                     if (read <= 0) break
                     if (freshRangeEndExclusive != null && read > freshRangeEndExclusive - downloadedBytes) {
                         throw IOException("Download server returned more bytes than its Content-Range")
@@ -215,7 +217,7 @@ internal actual object DownloadsPlatformDownloader {
         return totalBytes
     }
 
-    private fun sendDownloadRequest(
+    private suspend fun sendDownloadRequest(
         request: DownloadPlatformRequest,
         rangeStart: Long?,
     ): HttpResponse<java.io.InputStream> {
@@ -231,7 +233,7 @@ internal actual object DownloadsPlatformDownloader {
         if (rangeStart != null && rangeStart > 0L) {
             builder.header("Range", "bytes=$rangeStart-")
         }
-        return desktopDownloadHttpClient.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream())
+        return runInterruptible { desktopDownloadHttpClient.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream()) }
     }
 }
 
