@@ -2,6 +2,7 @@ package com.nuvio.app.features.details
 
 import com.nuvio.app.core.format.extractReleaseYearForDisplay
 import com.nuvio.app.core.format.formatReleaseDateShortForDisplay
+import com.nuvio.app.features.watchprogress.CurrentDateProvider
 
 private val FullIsoDateRegex = Regex("""\d{4}-\d{2}-\d{2}""")
 
@@ -28,7 +29,12 @@ private fun isEndedSeriesStatus(status: String?): Boolean {
 fun formatMetaReleaseLineForDetails(meta: MetaDetails): String? {
     val raw = meta.releaseInfo?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     if (!isTvSeriesType(meta.type)) {
-        return fullReleaseDateOrNull(raw) ?: extractReleaseYearForDisplay(raw)?.toString()
+        val fullDate = fullReleaseDateOrNull(raw)
+        val isoDate = FullIsoDateRegex.find(raw)?.value
+        if (fullDate != null && isoDate != null && isoDate > CurrentDateProvider.todayIsoDate()) {
+            return "Releases $fullDate"
+        }
+        return fullDate ?: extractReleaseYearForDisplay(raw)?.toString()
     }
     val startYear = extractReleaseYearForDisplay(raw) ?: return raw
     val endYear = meta.lastAirDate?.let { extractReleaseYearForDisplay(it) }
