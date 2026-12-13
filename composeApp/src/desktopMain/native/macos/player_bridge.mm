@@ -1803,6 +1803,8 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     // Big MKV over plain HTTP: treat the stream as seekable so a timeline jump issues a range request
     // (Cues at the end of the file) instead of failing and snapping back to the start.
     setMpvOptionString(_mpv, "force-seekable", "yes");
+    // External subtitles are often Latin-1/CP1252 (French accents); try UTF-8 first, fall back to CP1252.
+    setMpvOptionString(_mpv, "sub-codepage", "utf-8:cp1252");
     setMpvOptionString(_mpv, "hls-bitrate", "max");
     setMpvOptionString(
         _mpv,

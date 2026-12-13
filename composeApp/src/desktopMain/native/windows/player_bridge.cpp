@@ -1903,6 +1903,8 @@ private:
             // Big MKV over plain HTTP: treat the stream as seekable so a timeline jump issues a range request
             // (Cues at the end of the file) instead of failing and snapping back to the start.
             setMpvOptionStringLocked("force-seekable", "yes");
+            // External subtitles are often Latin-1/CP1252 (French accents); try UTF-8 first, fall back to CP1252.
+            setMpvOptionStringLocked("sub-codepage", "utf-8:cp1252");
             setMpvOptionStringLocked(
                 "stream-lavf-o",
                 "reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_on_http_error=%23%408,429,500,502,503,504,reconnect_delay_max=15"
