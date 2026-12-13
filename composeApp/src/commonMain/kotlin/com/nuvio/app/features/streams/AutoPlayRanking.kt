@@ -150,10 +150,10 @@ internal object AutoPlayRanking {
             val (camera, other) = streams.partition { cameraRelease.containsMatchIn(releaseLabel(it)) }
             if (camera.isNotEmpty()) return rank(other, isSeries, preferredLanguage) + camera
         }
-        if (streams.any { preferredLanguage in SourceLanguage.of(it).codes && playableHeight(it) > 0 }) {
+        if (streams.any { SourceLanguage.tier(SourceLanguage.of(it), preferredLanguage) == 2 && playableHeight(it) > 0 }) {
             val matching = streams.filterNot {
                 val audio = SourceLanguage.of(it)
-                audio.kind == StreamAudioKind.DUB && audio.codes.isNotEmpty() && preferredLanguage !in audio.codes
+                audio.kind == StreamAudioKind.DUB && audio.codes.isNotEmpty() && SourceLanguage.tier(audio, preferredLanguage) == 0
             }
             if (matching.size < streams.size) return rank(matching, isSeries, preferredLanguage)
         }

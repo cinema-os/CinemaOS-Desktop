@@ -289,17 +289,21 @@ private fun ParsedStreamInfo.badgeCount(): Int =
 internal fun qualityGroupsOf(
     streams: List<StreamItem>,
     current: PlayerCurrentStream,
+    currentVideoHeight: Int = 0,
 ): List<QualityGroup> {
     val currentIndex = streams.currentPlayerStreamIndex(current)
     val currentStream = streams.getOrNull(currentIndex)
     val currentInfo = currentStream?.parsedQualityInfo()
         ?: parseStreamInfo(listOf(current.name, current.description, current.filename))
-    val currentBucket = qualityBucketOf(currentInfo.qualityHeight)
+    val measuredInfo = if (currentInfo.qualityHeight <= 0 && currentVideoHeight > 0) {
+        currentInfo.copy(qualityHeight = currentVideoHeight, qualityLabel = "${currentVideoHeight}p")
+    } else currentInfo
+    val currentBucket = qualityBucketOf(measuredInfo.qualityHeight)
     val currentAddon = currentStream?.addonId ?: current.addonId?.takeIf { it.isNotBlank() }
 
     val candidates = streams
         .filter { it.playableDirectUrl != null || it.hasPlayableSource }
-        .map { it to it.parsedQualityInfo() }
+        .map { it to if (it === currentStream) measuredInfo else it.parsedQualityInfo() }
     val ranked = compareByDescending<Pair<StreamItem, ParsedStreamInfo>> { (stream, _) ->
         currentAddon != null && stream.addonId == currentAddon
     }.thenByDescending { (stream, _) ->

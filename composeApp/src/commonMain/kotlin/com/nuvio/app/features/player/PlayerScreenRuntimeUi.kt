@@ -1294,6 +1294,9 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
                 playerController?.selectSubtitleTrack(index)
             }
         }
+        "openAudioLanguageSettings" -> {
+            showAudioModal = true
+        }
         "selectAudioTrack" -> {
             // The controls webview sends the track id (trackIdValue); map it back
             // to the logical index that selectAudioTrack() expects (falling back to
@@ -2346,6 +2349,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
         sourceStreamsState = sourceStreamsState,
         contentTitle = title,
         activeEpisodeTitle = activeEpisodeTitle,
+        currentVideoHeight = playbackSnapshot.videoHeight.takeIf { !playbackSnapshot.isLoading } ?: 0,
         currentStream = PlayerCurrentStream(
             url = activeSourceUrl,
             name = activeStreamTitle,

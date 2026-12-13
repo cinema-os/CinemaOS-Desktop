@@ -71,6 +71,7 @@ internal fun PlayerScreenModalHosts(
     contentTitle: String,
     activeEpisodeTitle: String?,
     currentStream: PlayerCurrentStream,
+    currentVideoHeight: Int,
     onSourceFilterSelected: (String?) -> Unit,
     onSourceStreamSelected: (StreamItem) -> Unit,
     onDownloadSourceStream: (StreamItem) -> Unit,
@@ -212,6 +213,7 @@ internal fun PlayerScreenModalHosts(
         visible = showQualityPanel,
         streamsUiState = sourceStreamsState,
         currentStream = currentStream,
+        currentVideoHeight = currentVideoHeight,
         onStreamSelected = onSourceStreamSelected,
         onDismiss = onQualityPanelDismissed,
     )

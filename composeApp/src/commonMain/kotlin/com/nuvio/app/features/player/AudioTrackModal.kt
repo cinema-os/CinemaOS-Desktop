@@ -51,6 +51,14 @@ import nuvio.composeapp.generated.resources.settings_playback_night_mode_light
 import nuvio.composeapp.generated.resources.settings_playback_night_mode_medium
 import nuvio.composeapp.generated.resources.settings_playback_night_mode_off
 import nuvio.composeapp.generated.resources.settings_playback_night_mode_strong
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.settings.CinemaSettingsRepository
+import com.nuvio.app.features.settings.LanguageSelectionDialog
+import com.nuvio.app.features.settings.LanguageSelectionOption
+import nuvio.composeapp.generated.resources.settings_playback_option_original
+import nuvio.composeapp.generated.resources.settings_playback_preferred_audio_language
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 
@@ -84,6 +92,26 @@ fun AudioTrackModal(
     nightMode: NightMode = NightMode.OFF,
     onNightModeChanged: (NightMode) -> Unit = {},
 ) {
+    val preferredLanguage = PlayerSettingsRepository.uiState.collectAsStateWithLifecycle().value.preferredAudioLanguage
+    val showLanguagePicker = remember(visible) { mutableStateOf(false) }
+    val languageTitle = stringResource(Res.string.settings_playback_preferred_audio_language)
+    if (visible && showLanguagePicker.value) {
+        LanguageSelectionDialog(
+            title = languageTitle,
+            options = listOf(
+                LanguageSelectionOption(AudioLanguageOption.ORIGINAL, stringResource(Res.string.settings_playback_option_original)),
+            ) + AvailableLanguageOptions.map { LanguageSelectionOption(it.code, stringResource(it.labelRes)) },
+            selectedValue = preferredLanguage,
+            onSelect = { language ->
+                if (language != null) {
+                    PlayerSettingsRepository.setPreferredAudioLanguage(language)
+                    CinemaSettingsRepository.setPreferredAudioLanguage(language)
+                }
+                showLanguagePicker.value = false
+            },
+            onDismiss = { showLanguagePicker.value = false },
+        )
+    }
     PlayerOverlayScaffold(
         visible = visible,
         onDismiss = onDismiss,
@@ -143,6 +171,7 @@ fun AudioTrackModal(
                     verticalArrangement = Arrangement.Bottom,
                 ) {
                     AudioTracksHeader()
+                    PlayerDialogButton(label = languageTitle, onClick = { showLanguagePicker.value = true })
                     if (audioTracks.isEmpty()) {
                         NoAudioTracksText()
                     } else {

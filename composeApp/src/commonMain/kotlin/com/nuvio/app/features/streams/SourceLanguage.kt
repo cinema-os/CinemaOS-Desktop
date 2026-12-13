@@ -116,6 +116,7 @@ object SourceLanguage {
      * 0 = another language. A SUB stream keeps its original audio, so its audio language counts as is.
      */
     fun tier(info: SourceLanguageInfo, preferred: String): Int = when {
+        preferred == "original" && info.kind in setOf(StreamAudioKind.ORIGINAL, StreamAudioKind.SUB) -> 2
         preferred in info.codes -> 2
         info.codes.isEmpty() -> 1
         else -> 0

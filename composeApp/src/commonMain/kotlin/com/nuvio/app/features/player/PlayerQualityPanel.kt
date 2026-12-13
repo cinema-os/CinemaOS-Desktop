@@ -59,6 +59,7 @@ internal fun PlayerQualityPanel(
     visible: Boolean,
     streamsUiState: StreamsUiState,
     currentStream: PlayerCurrentStream,
+    currentVideoHeight: Int,
     onStreamSelected: (StreamItem) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -66,7 +67,7 @@ internal fun PlayerQualityPanel(
     val tokens = MaterialTheme.nuvio
     // All loaded sources, regardless of the filter chip chosen in the Sources panel.
     val streams = remember(streamsUiState.groups) { streamsUiState.groups.flatMap { it.streams } }
-    val groups = remember(streams, currentStream) { qualityGroupsOf(streams, currentStream) }
+    val groups = remember(streams, currentStream, currentVideoHeight) { qualityGroupsOf(streams, currentStream, currentVideoHeight) }
     val playingLabel = stringResource(Res.string.compose_player_playing)
     PlayerSidePanel(
         visible = visible,
@@ -136,7 +137,7 @@ private fun QualityOptionRow(
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ResolutionTile(label = qualityBucketLabel(group.bucket), highlighted = isCurrent)
+        ResolutionTile(label = info.qualityLabel ?: qualityBucketLabel(group.bucket), highlighted = isCurrent)
         Spacer(Modifier.width(12.dp))
         Column(
             modifier = Modifier.weight(1f),

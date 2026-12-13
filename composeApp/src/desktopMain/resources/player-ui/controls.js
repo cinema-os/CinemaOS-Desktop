@@ -1335,6 +1335,16 @@ const renderSpeedOptionList = () => {
 const renderAudioTrackList = () => {
   audioPanelTitle.textContent = state.audioTracksPanelTitle || "Audio Tracks";
   audioTrackList.textContent = "";
+  const preferences = document.createElement("button");
+  preferences.type = "button";
+  preferences.className = "track-row audio-track-row";
+  preferences.textContent = "Preferred audio language";
+  preferences.addEventListener("click", event => {
+    event.stopPropagation();
+    closePlayerModal();
+    send("openAudioLanguageSettings", 0);
+  });
+  audioTrackList.appendChild(preferences);
   const tracks = normalizeTracks(state.audioTracks);
   if (tracks.length === 0) {
     appendEmptyTrackState(audioTrackList, state.noAudioTracksLabel || "No audio tracks available");
