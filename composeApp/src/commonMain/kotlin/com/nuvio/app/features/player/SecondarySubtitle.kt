@@ -20,8 +20,9 @@ private const val SECONDARY_ADDON_PREFIX = "a:"
 internal fun PlayerScreenRuntime.buildSecondarySubtitleItems(): List<PlayerControlSecondarySubtitleItem> {
     val selectedAddonUrl = selectedAddonSubtitle?.url
     val items = ArrayList<PlayerControlSecondarySubtitleItem>()
+    val allowBuiltIn = playerController?.supportsSecondaryBuiltInSubtitle != false
     subtitleTracks.forEach { track ->
-        if (track.index == selectedSubtitleIndex) return@forEach
+        if (!allowBuiltIn || track.index == selectedSubtitleIndex) return@forEach
         val language = languageLabelForCode(track.language)
         val label = if (track.label.isBlank() || track.label.equals(language, ignoreCase = true)) {
             language
@@ -117,7 +118,7 @@ internal fun PlayerScreenRuntime.BindSecondarySubtitleEffects() {
         if (languageMatchesPreference(primaryLanguage, target)) return@LaunchedEffect
 
         val builtIn = subtitleTracks
-            .filter { it.index != selectedSubtitleIndex && languageMatchesPreference(it.language, target) }
+            .filter { controller.supportsSecondaryBuiltInSubtitle && it.index != selectedSubtitleIndex && languageMatchesPreference(it.language, target) }
             .let { matches -> matches.firstOrNull { !it.isForced } ?: matches.firstOrNull() }
         val key = when {
             builtIn != null -> "$SECONDARY_BUILT_IN_PREFIX${builtIn.index}"

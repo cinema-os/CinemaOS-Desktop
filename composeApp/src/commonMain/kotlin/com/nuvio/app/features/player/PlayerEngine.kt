@@ -27,6 +27,8 @@ interface PlayerEngineController {
     fun setSubtitleUri(url: String)
     /** Whether the engine can show a second subtitle line above the main one. */
     val supportsSecondarySubtitle: Boolean get() = false
+    /** Whether embedded tracks can be the second subtitle; false means only addon subtitle files can. */
+    val supportsSecondaryBuiltInSubtitle: Boolean get() = true
     /** Shows the built-in track [index] as the second subtitle; a negative index turns it off. */
     fun selectSecondarySubtitleTrack(index: Int) {}
     /** Shows the subtitle file at [url] as the second subtitle. */
