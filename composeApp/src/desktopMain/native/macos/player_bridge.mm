@@ -1798,6 +1798,11 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     setMpvOptionString(_mpv, "demuxer-readahead-secs", "30");
     setMpvOptionString(_mpv, "demuxer-lavf-probesize", "2097152");
     setMpvOptionString(_mpv, "network-timeout", "20");
+    setMpvOptionString(_mpv, "demuxer-max-back-bytes", "50MiB");
+    setMpvOptionString(_mpv, "demuxer-seekable-cache", "yes");
+    // Big MKV over plain HTTP: treat the stream as seekable so a timeline jump issues a range request
+    // (Cues at the end of the file) instead of failing and snapping back to the start.
+    setMpvOptionString(_mpv, "force-seekable", "yes");
     setMpvOptionString(_mpv, "hls-bitrate", "max");
     setMpvOptionString(
         _mpv,
