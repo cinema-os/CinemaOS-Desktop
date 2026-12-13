@@ -209,34 +209,30 @@ internal fun MainTabsDestination(
             (!isDesktop && !isTabletLayout && !useNativeBottomTabs && navBarStyleSetting != NavBarStyle.CLASSIC)
         val floatingNavigationItems = if (needsFloatingNavigationItems) {
             buildList {
-                addAll(
-                    listOf(
-                        FloatingNavigationItem(
-                            selected = !providerPageOpen && selectedTab == AppScreenTab.Home,
-                            onClick = { selectTab(AppScreenTab.Home) },
-                            icon = Icons.Filled.Home,
-                            label = stringResource(Res.string.compose_nav_home),
-                        ),
-                        FloatingNavigationItem(
-                            selected = !providerPageOpen && selectedTab == AppScreenTab.Anime,
-                            onClick = { selectTab(AppScreenTab.Anime) },
-                            drawable = Res.drawable.sidebar_anime,
-                            label = stringResource(Res.string.compose_nav_anime),
-                        ),
-                        FloatingNavigationItem(
-                            selected = !providerPageOpen && selectedTab == AppScreenTab.Search,
-                            onClick = { selectTab(AppScreenTab.Search) },
-                            drawable = Res.drawable.sidebar_search,
-                            label = stringResource(Res.string.compose_nav_search),
-                        ),
-                        FloatingNavigationItem(
-                            selected = !providerPageOpen && selectedTab == AppScreenTab.Library,
-                            onClick = { selectTab(AppScreenTab.Library) },
-                            drawable = Res.drawable.sidebar_library,
-                            label = stringResource(Res.string.compose_nav_library),
-                        ),
-                    ),
-                )
+                add(FloatingNavigationItem(
+                    selected = !providerPageOpen && selectedTab == AppScreenTab.Home,
+                    onClick = { selectTab(AppScreenTab.Home) },
+                    icon = Icons.Filled.Home,
+                    label = stringResource(Res.string.compose_nav_home),
+                ))
+                if (!useDesktopTopBar || "Anime" !in hiddenPages) add(FloatingNavigationItem(
+                    selected = !providerPageOpen && selectedTab == AppScreenTab.Anime,
+                    onClick = { selectTab(AppScreenTab.Anime) },
+                    drawable = Res.drawable.sidebar_anime,
+                    label = stringResource(Res.string.compose_nav_anime),
+                ))
+                if (!useDesktopTopBar || "Search" !in hiddenPages) add(FloatingNavigationItem(
+                    selected = !providerPageOpen && selectedTab == AppScreenTab.Search,
+                    onClick = { selectTab(AppScreenTab.Search) },
+                    drawable = Res.drawable.sidebar_search,
+                    label = stringResource(Res.string.compose_nav_search),
+                ))
+                if (!useDesktopTopBar || "Library" !in hiddenPages) add(FloatingNavigationItem(
+                    selected = !providerPageOpen && selectedTab == AppScreenTab.Library,
+                    onClick = { selectTab(AppScreenTab.Library) },
+                    drawable = Res.drawable.sidebar_library,
+                    label = stringResource(Res.string.compose_nav_library),
+                ))
                 if (useDesktopTopBar) {
                     val providersLabel = stringResource(Res.string.providers_row_title)
                     val calendarLabel = stringResource(Res.string.calendar_title)
@@ -466,7 +462,14 @@ internal fun MainTabsDestination(
                         windowWidth = screenWidth,
                         glowEnabled = navBarGlowEnabled && !solidNavigationBar,
                         solid = solidNavigationBar,
-                        focusIds = listOf("top_nav_home", "top_nav_anime", "top_nav_search", "top_nav_library", "top_nav_browse", "top_nav_settings"),
+                        focusIds = buildList {
+                            add("top_nav_home")
+                            if ("Anime" !in hiddenPages) add("top_nav_anime")
+                            if ("Search" !in hiddenPages) add("top_nav_search")
+                            if ("Library" !in hiddenPages) add("top_nav_library")
+                            add("top_nav_browse")
+                            add("top_nav_settings")
+                        },
                     )
                 }
 
