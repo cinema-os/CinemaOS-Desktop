@@ -148,8 +148,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download runtime-libs-v1 -R "${GITHUB_REPOSITORY}" -p runtime-windows.tar.gz -D "${RUNNER_TEMP}" --clobber
-          tar -xzf "${RUNNER_TEMP}/runtime-windows.tar.gz" -C composeApp/src/desktopMain/native/windows/runtime
+          gh release download runtime-libs-v1 -R "${GITHUB_REPOSITORY}" -p runtime-windows.tar.gz -D . --clobber
+          tar -xzf runtime-windows.tar.gz -C composeApp/src/desktopMain/native/windows/runtime
+          rm -f runtime-windows.tar.gz
           size="$(wc -c < composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll)"
           if (( size < 1000000 )); then
             echo "libmpv-2.dll was not materialized from LFS." >&2
