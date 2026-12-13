@@ -235,6 +235,17 @@ internal fun LazyListScope.layoutSettingsContent(
                             },
                         )
                         SettingsGroupDivider(isTablet = isTablet)
+                        // Compact: icons only, no hover expansion, so content never shifts.
+                        SettingsSwitchRow(
+                            title = "Compact navigation bar",
+                            description = "Icons only. The bar does not expand or shift content when you hover over it.",
+                            checked = selectedNavBarStyle == NavBarStyle.COMPACT,
+                            isTablet = isTablet,
+                            onCheckedChange = { on ->
+                                ThemeSettingsRepository.setNavBarStyle(if (on) NavBarStyle.COMPACT else NavBarStyle.ADAPTIVE)
+                            },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
                         SettingsSwitchRow(
                             title = stringResource(Res.string.settings_solid_navigation_bar),
                             checked = solidNavigationBar,
