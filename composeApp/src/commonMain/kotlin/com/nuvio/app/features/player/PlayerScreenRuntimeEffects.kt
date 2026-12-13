@@ -174,6 +174,16 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         val configuredTimeout = playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds
         val startupTimeoutSeconds = if (isDesktop) configuredTimeout.coerceAtLeast(DEFAULT_SOURCE_STARTUP_TIMEOUT_SECONDS) else configuredTimeout
         delay(startupTimeoutSeconds * 1_000L)
+        // A source that has opened (tracks read, duration known or data buffered) is working but slow:
+        // keep waiting for it up to a hard limit instead of skipping a link that would play.
+        var extraWaitMs = 0L
+        while (
+            !initialLoadCompleted && errorMessage == null && extraWaitMs < SOURCE_STARTUP_PROGRESS_LIMIT_MS &&
+            playbackSnapshot.let { !it.isOpening || it.durationMs > 0L || it.bufferedPositionMs > 0L }
+        ) {
+            delay(1_000L)
+            extraWaitMs += 1_000L
+        }
         if (!initialLoadCompleted && errorMessage == null) {
             val message = getString(Res.string.player_error_source_startup_timeout, startupTimeoutSeconds)
             if (isDesktop) showErrorUnlessSourceFallback(message) else tryFallbackToNextSourceAfterError(message)
@@ -1208,3 +1218,6 @@ internal fun findCredentialRefreshCandidate(
 
 private const val CREDENTIAL_REFRESH_POLL_COUNT = 30
 private const val CREDENTIAL_REFRESH_POLL_INTERVAL_MS = 500L
+
+/** Extra time a source that already opened gets before it counts as failed to start. */
+private const val SOURCE_STARTUP_PROGRESS_LIMIT_MS = 37_000L
