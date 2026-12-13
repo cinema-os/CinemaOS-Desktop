@@ -68,8 +68,13 @@ jobs:
       - name: Create empty local.properties
         run: touch local.properties
 
-      - name: Fetch macOS libmpv runtime from upstream LFS
-        run: python3 scripts/fetch-upstream-lfs.py "${UPSTREAM_LFS_URL}" "composeApp/src/desktopMain/native/macos/runtime/${{ matrix.arch }}"
+      - name: Fetch macOS libmpv runtime from our runtime-libs release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir="composeApp/src/desktopMain/native/macos/runtime/${{ matrix.arch }}"
+          gh release download runtime-libs-v1 -R "${GITHUB_REPOSITORY}" -p "runtime-macos-${{ matrix.arch }}.tar.gz" -D "${RUNNER_TEMP}" --clobber
+          tar -xzf "${RUNNER_TEMP}/runtime-macos-${{ matrix.arch }}.tar.gz" -C "${dir}"
 
       - name: Match macOS libmpv dependencies
         run: python3 scripts/match-macos-player-runtime.py "composeApp/src/desktopMain/native/macos/runtime/${{ matrix.arch }}" "${{ matrix.arch }}"
@@ -138,10 +143,13 @@ jobs:
         shell: bash
         run: touch local.properties
 
-      - name: Fetch Windows libmpv runtime from upstream LFS
+      - name: Fetch Windows libmpv runtime from our runtime-libs release
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python3 scripts/fetch-upstream-lfs.py "${UPSTREAM_LFS_URL}" composeApp/src/desktopMain/native/windows/runtime
+          gh release download runtime-libs-v1 -R "${GITHUB_REPOSITORY}" -p runtime-windows.tar.gz -D "${RUNNER_TEMP}" --clobber
+          tar -xzf "${RUNNER_TEMP}/runtime-windows.tar.gz" -C composeApp/src/desktopMain/native/windows/runtime
           size="$(wc -c < composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll)"
           if (( size < 1000000 )); then
             echo "libmpv-2.dll was not materialized from LFS." >&2
