@@ -1061,11 +1061,11 @@ const syncNowPlayingCard = showOpening => {
     nowPlayingShownKey = key;
     card.classList.add("visible");
     card.setAttribute("aria-hidden", "false");
-    nowPlayingTimer = setTimeout(hide, 3000);
+    nowPlayingTimer = setTimeout(hide, 5000);
     nowPlayingWarningTimer = setTimeout(() => {
       nowPlayingWarningTimer = 0;
       renderChrome();
-    }, 3900);
+    }, 5900);
   } else if (!nowPlayingTimer) {
     return;
   }
