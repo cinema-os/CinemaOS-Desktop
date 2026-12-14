@@ -4,12 +4,14 @@ import com.nuvio.app.features.plugins.PluginRuntimeResult
 import com.nuvio.app.features.streams.cinema.CinemaHttp
 import com.nuvio.app.features.streams.cinema.CinemaScrapeRequest
 import com.nuvio.app.features.streams.cinema.CinemaScraper
+import com.nuvio.app.features.streams.cinema.AnimeSaltScraper
 import com.nuvio.app.features.streams.cinema.DesiFlixScraper
 import com.nuvio.app.features.streams.cinema.FourKHdHubScraper
 import com.nuvio.app.features.streams.cinema.HdHub4uScraper
 import com.nuvio.app.features.streams.cinema.HdHubScraper
 import com.nuvio.app.features.streams.cinema.HindmoviezScraper
 import com.nuvio.app.features.streams.cinema.MovieBoxScraper
+import com.nuvio.app.features.streams.cinema.MoviesDriveScraper
 import com.nuvio.app.features.streams.cinema.Movies4uScraper
 import com.nuvio.app.features.streams.cinema.NetMovieScraper
 import com.nuvio.app.features.streams.cinema.VegaMoviesScraper
@@ -18,14 +20,15 @@ import com.nuvio.app.features.streams.cinema.WingScraper
 actual object NativeCinemaSources {
     private val http by lazy { CinemaHttp() }
 
-    /** Priority order: HdHub > Wing > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u > NetMovie > DesiFlix. */
+    /** Priority order: HdHub > Wing > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u > MoviesDrive > NetMovie > DesiFlix > AnimeSalt. */
     private val scrapers: List<CinemaScraper> by lazy {
         listOf(
             HdHubScraper(http), MovieBoxScraper(http),
             HindmoviezScraper(http), FourKHdHubScraper(http), VegaMoviesScraper(http),
-            HdHub4uScraper(http), Movies4uScraper(http),
+            HdHub4uScraper(http), Movies4uScraper(http), MoviesDriveScraper(http),
             NetMovieScraper(http),
             DesiFlixScraper(http),
+            AnimeSaltScraper(http),
         )
     }
 
