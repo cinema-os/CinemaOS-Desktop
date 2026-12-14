@@ -1,6 +1,7 @@
 package com.nuvio.app.features.streams.cinema
 
 import com.nuvio.app.features.plugins.PluginRuntimeResult
+import kotlinx.coroutines.async
 import org.json.JSONObject
 
 /**
@@ -28,6 +29,7 @@ class HdHubScraper(private val http: CinemaHttp) : CinemaScraper {
 
     override suspend fun getStreams(req: CinemaScrapeRequest): List<PluginRuntimeResult> {
         if (!Regex("^\\d+$").matches(req.tmdbId)) return emptyList()
+        val startedAt = System.currentTimeMillis()
         val type = if (req.isMovie) "movie" else "tv"
         val brief = http.tmdbBrief(type, req.tmdbId)
         val imdb = brief.imdbId
@@ -77,13 +79,22 @@ class HdHubScraper(private val http: CinemaHttp) : CinemaScraper {
             if (!matchesRequest(file, brief.title, brief.year, req)) continue
             all += Cand(url, n, if (n > 0) (if (n >= 2160) "4K" else "${n}p") else "HD", file, size, host, headers, lang, false)
         }
-        val cands = all
+        val usable = all
             .filter { !Regex("download only", RegexOption.IGNORE_CASE).containsMatchIn(it.host + " " + it.label) }
-            // HubDrive / HubCDN / HubCloud file pages are HTML (and mostly "File not found" now), never media for mpv.
+        // The addon now answers mostly with HubCloud / HubDrive pages (HTML). They are resolved to direct links through
+        // the same HubCloud chain 4KHDHub uses, in parallel with the probes of the direct links below.
+        val pageRels = usable.filter { !it.isHls && PAGE_LINK.containsMatchIn(it.url) }.map { c ->
+            Rel(c.label, c.n, c.size.ifEmpty { null }, CinemaKit.parseSize(c.size).second) { CinemaKit.resolveAny(http, c.url) }
+        }
+        val cands = usable
             .filter { it.isHls || !PAGE_LINK.containsMatchIn(it.url) }
             .sortedBy { rank(it.n) }
             .take(MAX_CANDIDATES)
 
+        return kotlinx.coroutines.coroutineScope {
+        val resolvedLater = async {
+            if (pageRels.isEmpty()) emptyList() else CinemaKit.collect(http, "HDHub", pageRels, CinemaKit.left(budgetMs, startedAt))
+        }
         // All candidates probed concurrently; stop once enough are verified.
         val ok = parallelUntil<Cand, Cand>(
             items = cands,
@@ -100,7 +111,7 @@ class HdHubScraper(private val http: CinemaHttp) : CinemaScraper {
         // Every link the addon returned is kept: the ones that passed the probe lead, the rest follow.
         val okSet = ok.toHashSet()
         val unverified = cands.filter { it !in okSet }
-        return (ok.sortedBy { rank(it.n) } + unverified.sortedBy { rank(it.n) }).map { x ->
+        val direct = (ok.sortedBy { rank(it.n) } + unverified.sortedBy { rank(it.n) }).map { x ->
             PluginRuntimeResult(
                 name = "HDHub · ${x.host} · ${x.quality}",
                 title = x.label.replace(Regex("\\.(mkv|mp4|avi|webm|m4v)$", RegexOption.IGNORE_CASE), "").replace('.', ' ').replace('_', ' ').trim(),
@@ -112,6 +123,9 @@ class HdHubScraper(private val http: CinemaHttp) : CinemaScraper {
                 type = if (x.isHls) "hls" else if (Regex("\\.mp4(\\?|&|$)", RegexOption.IGNORE_CASE).containsMatchIn(x.url)) "mp4" else "mkv",
                 headers = x.headers
             )
+        }
+        // Resolved HubCloud links are probed playable, so they lead; the addon's own direct links follow.
+        resolvedLater.await() + direct
         }
     }
 
