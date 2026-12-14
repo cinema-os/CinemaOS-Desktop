@@ -35,10 +35,15 @@ class FourKHdHubScraper(private val http: CinemaHttp) : CinemaScraper {
             val body = m.groupValues[2]
             val cardTitle = Regex("movie-card-title\">([^<]*)<").find(body)?.groupValues?.get(1).orEmpty()
             val cardYear = Regex("movie-card-meta\">\\s*(\\d{4})").find(body)?.groupValues?.get(1).orEmpty()
-            val isSeries = Regex(">\\s*Series\\s*<").containsMatchIn(body)
-            val isMovieCard = Regex(">\\s*Movies\\s*<").containsMatchIn(body)
-            if (req.isMovie && !isMovieCard) continue
-            if (!req.isMovie && !isSeries) continue
+            // The site dropped the "Movies"/"Series" label from search cards; the slug still says it
+            // (/inception-movie-509/, /friends-series-7737/).
+            val slug = m.groupValues[1].trimEnd('/').substringAfterLast('/')
+            val isSeries = Regex(">\\s*Series\\s*<").containsMatchIn(body) || Regex("-series-\\d+$").containsMatchIn(slug)
+            val isMovieCard = Regex(">\\s*Movies\\s*<").containsMatchIn(body) || Regex("-movie-\\d+$").containsMatchIn(slug)
+            if (isSeries || isMovieCard) {
+                if (req.isMovie && !isMovieCard) continue
+                if (!req.isMovie && !isSeries) continue
+            }
             if (CinemaKit.norm(cardTitle) != CinemaKit.norm(brief.title)) continue
             if (req.isMovie && brief.year.length == 4 && cardYear.length == 4 &&
                 Math.abs(cardYear.toInt() - brief.year.toInt()) > 1
