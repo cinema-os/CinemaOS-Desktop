@@ -10,6 +10,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -61,6 +63,18 @@ class StreamSearchSessionsTest {
         StreamSearchSessions.search(PROFILE, targets(sourceId = "server:other"), forceRefresh = false).toList()
 
         assertEquals(2, loads)
+    }
+
+    @Test
+    fun playbackUsesAShorterFreshnessWindowForHeldSearchResults() {
+        val now = epochMs()
+        val completed = StreamsUiState(searchCompletedAtMs = now - 90_000L)
+        val expired = StreamsUiState(searchCompletedAtMs = now - 180_000L)
+
+        assertTrue(completed.hasFreshSearch(STREAM_SEARCH_MAX_AGE_MS))
+        assertFalse(completed.hasFreshSearch(PLAYBACK_STREAM_SEARCH_MAX_AGE_MS))
+        assertFalse(expired.hasFreshSearch(STREAM_SEARCH_MAX_AGE_MS))
+        assertTrue(StreamsUiState(isAnyLoading = true).hasFreshSearch(PLAYBACK_STREAM_SEARCH_MAX_AGE_MS))
     }
 
     private fun targets(episode: Int = 1, sourceId: String = "server:test") = StreamSearchTargets(

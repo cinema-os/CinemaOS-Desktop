@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
+import kotlin.time.TimeSource
 
 private const val SKIP_INTERVAL_RESOLVE_TIMEOUT_MS = 4_000L
 
@@ -139,6 +140,10 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         credentialRefreshJob = null
         credentialRefreshAttemptedSourceUrl = null
         initialLoadCompleted = false
+        if (playedSourceKey != sourcePlaybackKey) playedSourceKey = null
+        if (liveSourceKey != sourcePlaybackKey) liveSourceKey = null
+        if (recoverySourceKey != sourcePlaybackKey) recoverySourceKey = null
+        if (stallRetriedSourceKey != sourcePlaybackKey) stallRetriedSourceKey = null
         lastProgressPersistEpochMs = 0L
         previousIsPlaying = false
         pendingSeekScrobbleRestart = false
@@ -184,9 +189,36 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             delay(1_000L)
             extraWaitMs += 1_000L
         }
-        if (!initialLoadCompleted && errorMessage == null) {
+        if (!initialLoadCompleted && errorMessage == null && credentialRefreshJob?.isActive != true) {
             val message = getString(Res.string.player_error_source_startup_timeout, startupTimeoutSeconds)
             if (isDesktop) showErrorUnlessSourceFallback(message) else tryFallbackToNextSourceAfterError(message)
+        }
+    }
+
+    LaunchedEffect(sourcePlaybackKey, sourceRetryGeneration, shouldPlay, isLivePlayback) {
+        if (!shouldPlay || isLivePlayback || activeSourceUrl.isBlank()) return@LaunchedEffect
+        var lastProgressPositionMs = playbackSnapshot.positionMs
+        var stalledSince = TimeSource.Monotonic.markNow()
+        while (true) {
+            delay(250L)
+            val snapshot = playbackSnapshot
+            val retried = stallRetriedSourceKey == sourcePlaybackKey
+            if (!canRecoverStalledSource || !shouldPlay || errorMessage != null || snapshot.isEnded ||
+                isScrubbingTimeline || sourceFallbackJob?.isActive == true || credentialRefreshJob?.isActive == true ||
+                !snapshot.isLoading || snapshot.positionMs < lastProgressPositionMs - 250L ||
+                snapshot.positionMs - lastProgressPositionMs > 250L
+            ) {
+                lastProgressPositionMs = snapshot.positionMs
+                stalledSince = TimeSource.Monotonic.markNow()
+                continue
+            }
+            if (stalledSince.elapsedNow().inWholeMilliseconds < 12_000L) continue
+            if (!retried) {
+                reopenStalledSource()
+            } else {
+                showErrorUnlessSourceFallback("Source stalled")
+            }
+            return@LaunchedEffect
         }
     }
 

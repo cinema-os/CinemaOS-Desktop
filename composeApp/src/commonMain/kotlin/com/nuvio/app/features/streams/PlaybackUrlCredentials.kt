@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import io.ktor.http.decodeURLQueryComponent
+
 private val credentialQueryKeys = setOf(
     "accesskey",
     "accesssignature",
@@ -49,8 +51,9 @@ internal fun String.hasLikelyExpiringPlaybackCredentials(): Boolean {
     return query
         .split('&', ';')
         .any { rawParameter ->
-            val rawKey = rawParameter
+            val encodedKey = rawParameter
                 .substringBefore('=', missingDelimiterValue = "")
+            val rawKey = (runCatching { encodedKey.decodeURLQueryComponent() }.getOrNull() ?: encodedKey)
                 .trim()
                 .lowercase()
             if (rawKey.isBlank()) return@any false

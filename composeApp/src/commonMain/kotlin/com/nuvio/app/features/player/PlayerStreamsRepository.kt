@@ -20,6 +20,10 @@ import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.features.streams.StreamBadgePresentation
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.streams.StreamLoadCompletion
+import com.nuvio.app.features.streams.PLAYBACK_STREAM_SEARCH_MAX_AGE_MS
+import com.nuvio.app.features.streams.STREAM_SEARCH_MAX_AGE_MS
+import com.nuvio.app.features.streams.epochMs
+import com.nuvio.app.features.streams.hasFreshSearch
 import com.nuvio.app.features.streams.StreamSearchSessions
 import com.nuvio.app.features.streams.StreamSearchTargets
 import com.nuvio.app.features.streams.withoutPendingGroups
@@ -89,6 +93,7 @@ object PlayerStreamsRepository {
         episode: Int? = null,
         forceRefresh: Boolean = false,
         parentMetaId: String? = null,
+        forFallback: Boolean = false,
     ) {
         fetchStreams(
             panelName = "sources",
@@ -98,6 +103,7 @@ object PlayerStreamsRepository {
             episode = episode,
             forceRefresh = forceRefresh,
             parentMetaId = parentMetaId,
+            maxCompletedAgeMs = if (forFallback) PLAYBACK_STREAM_SEARCH_MAX_AGE_MS else STREAM_SEARCH_MAX_AGE_MS,
             stateFlow = _sourceState,
             requestKeyHolder = { sourceRequestKey },
             setRequestKey = { sourceRequestKey = it },
@@ -116,6 +122,7 @@ object PlayerStreamsRepository {
         season: Int?,
         episode: Int?,
         groups: List<AddonStreamGroup>,
+        searchCompletedAtMs: Long?,
     ) {
         if (groups.none { it.streams.isNotEmpty() }) return
         val pluginsGrouped = if (AppFeaturePolicy.pluginsEnabled) {
@@ -131,6 +138,7 @@ object PlayerStreamsRepository {
             groups = groups,
             activeAddonIds = groups.map { it.addonId }.toSet(),
             isAnyLoading = stillLoading,
+            searchCompletedAtMs = searchCompletedAtMs,
         )
         // A finished search is reused as is; one still running is joined (not seeded) when the panel opens.
         sourceRequestKey = if (stillLoading) null else "$type::$videoId::$season::$episode::pluginsGrouped=$pluginsGrouped"
@@ -178,7 +186,7 @@ object PlayerStreamsRepository {
         // Keep the request key when sources were already found. Clearing it made the next
         // loadSources (every auto-fallback attempt and every Sources panel open) wipe the list and
         // search again, so the panel kept cycling between spinners and results.
-        if (_sourceState.value.groups.none { it.streams.isNotEmpty() }) sourceRequestKey = null
+        if (_sourceState.value.searchCompletedAtMs == null) sourceRequestKey = null
         _sourceState.update { current ->
             current.copy(
                 isAnyLoading = false,
@@ -241,6 +249,7 @@ object PlayerStreamsRepository {
         episode: Int?,
         forceRefresh: Boolean,
         parentMetaId: String?,
+        maxCompletedAgeMs: Long = STREAM_SEARCH_MAX_AGE_MS,
         stateFlow: MutableStateFlow<StreamsUiState>,
         requestKeyHolder: () -> String?,
         setRequestKey: (String?) -> Unit,
@@ -260,7 +269,7 @@ object PlayerStreamsRepository {
         if (
             !forceRefresh &&
             cachedKey == requestKey &&
-            (current.groups.isNotEmpty() || current.emptyStateReason != null || current.isAnyLoading)
+            current.hasFreshSearch(maxCompletedAgeMs)
         ) {
             log.d { "skip $panelName request=$requestKey reason=already-active ${current.streamDiagnostics()}" }
             return
@@ -289,6 +298,7 @@ object PlayerStreamsRepository {
                 groups = listOf(presentedGroup),
                 activeAddonIds = setOf("embedded"),
                 isAnyLoading = false,
+                searchCompletedAtMs = epochMs(),
             )
             log.d { "finish $panelName request=$requestKey reason=embedded ${stateFlow.value.streamDiagnostics()}" }
             return
@@ -323,6 +333,7 @@ object PlayerStreamsRepository {
         if (installedAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && nativeTargets.isEmpty()) {
             stateFlow.value = StreamsUiState(
                 isAnyLoading = false,
+                searchCompletedAtMs = epochMs(),
                 emptyStateReason = com.nuvio.app.features.streams.StreamsEmptyStateReason.NoAddonsInstalled,
             )
             log.d { "finish $panelName request=$requestKey reason=no-addons ${stateFlow.value.streamDiagnostics()}" }
@@ -345,6 +356,7 @@ object PlayerStreamsRepository {
         if (streamAddons.isEmpty() && pluginProviderGroups.isEmpty() && serverSources.isEmpty() && nativeTargets.isEmpty()) {
             stateFlow.value = StreamsUiState(
                 isAnyLoading = false,
+                searchCompletedAtMs = epochMs(),
                 emptyStateReason = com.nuvio.app.features.streams.StreamsEmptyStateReason.NoCompatibleAddons,
             )
             log.d {
@@ -442,10 +454,13 @@ object PlayerStreamsRepository {
                 }
             }
 
+            var searchCompletedAtMs: Long? = null
             StreamSearchSessions.search(
                 profileId = ProfileRepository.activeProfileId,
                 targets = searchTargets,
                 forceRefresh = forceRefresh,
+                maxCompletedAgeMs = maxCompletedAgeMs,
+                onSearchCompleted = { searchCompletedAtMs = it },
             ).collect { completion ->
                 when (completion) {
                     is StreamLoadCompletion.Addon -> {
@@ -502,7 +517,7 @@ object PlayerStreamsRepository {
             }
 
             // A search dropped before it finished leaves its remaining sources without a result.
-            stateFlow.update { it.withoutPendingGroups() }
+            stateFlow.update { it.withoutPendingGroups().copy(searchCompletedAtMs = searchCompletedAtMs) }
 
             launch {
                 DirectDebridStreamPreparer.prepare(

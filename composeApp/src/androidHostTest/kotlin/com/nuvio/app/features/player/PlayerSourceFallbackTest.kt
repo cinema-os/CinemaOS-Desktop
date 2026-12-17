@@ -116,11 +116,51 @@ class PlayerSourceFallbackTest {
     }
 
     @Test
-    fun failureAfterPlaybackStartedNeverFallsBack() {
+    fun liveAndTorrentSourcesCannotRecoverAfterPlaybackStarted() {
         val runtime = runtime()
         runtime.initialLoadCompleted = true
-
+        runtime.playedSourceKey = runtime.sourcePlaybackKey
+        runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLive = true, isLoading = false)
         assertFalse(runtime.tryFallbackToNextSourceAfterError("failed"))
+
+        runtime.playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false)
+        runtime.currentStreamInfoHash = HASH
+        assertFalse(runtime.tryFallbackToNextSourceAfterError("failed"))
+    }
+
+    @Test
+    fun stallRetryReopensTheSameSourceAtTheCurrentPosition() {
+        val runtime = runtime()
+        runtime.playedSourceKey = runtime.sourcePlaybackKey
+        runtime.playbackSnapshot = PlayerPlaybackSnapshot(positionMs = 42_000L, isLoading = true)
+
+        runtime.reopenStalledSource()
+
+        assertEquals(failedUrl, runtime.activeSourceUrl)
+        assertEquals(42_000L, runtime.activeInitialPositionMs)
+        assertEquals(1, runtime.sourceRetryGeneration)
+        assertEquals(runtime.sourcePlaybackKey, runtime.stallRetriedSourceKey)
+        assertEquals(0, runtime.sourceFallbackAttempts)
+    }
+
+    @Test
+    fun recoveryPrefersTheSameQualityEvenInManualMode() {
+        val lowerQuality = candidates[0].copy(name = "720p")
+        val sameQuality = candidates[1].copy(name = "1080p")
+        val next = nextSourceFallbackCandidate(
+            streams = listOf(lowerQuality, sameQuality),
+            settings = settings().copy(streamAutoPlayMode = StreamAutoPlayMode.MANUAL),
+            triedKeys = emptySet(),
+            failedAddonId = "test",
+            failedInfoHash = null,
+            installedAddonNames = setOf("Test"),
+            debridEnabled = false,
+            activeResolverProviderId = null,
+            recoveringPlayback = true,
+            preferredQualityHeight = 1080,
+        )
+
+        assertEquals(sameQuality, next)
     }
 
     @Test

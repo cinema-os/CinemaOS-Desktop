@@ -161,6 +161,10 @@ internal class PlayerScreenRuntime(
     var showRemainingTime by mutableStateOf(false)
     var playerControlsLocked by mutableStateOf(false)
     var sourceRetryGeneration by mutableStateOf(0)
+    var playedSourceKey: PlaybackKey? = null
+    var liveSourceKey: PlaybackKey? = null
+    var recoverySourceKey: PlaybackKey? = null
+    var stallRetriedSourceKey: PlaybackKey? = null
     var activeSourceUrl by mutableStateOf(sourceUrl)
     var activeSourceAudioUrl by mutableStateOf(sourceAudioUrl)
     var activeSourceHeaders by mutableStateOf(sanitizePlaybackHeaders(sourceHeaders))

@@ -60,7 +60,15 @@ object StreamsRepository {
     ): String =
         "$type::$videoId::$season::$episode::$manualSelection"
 
-    fun load(type: String, videoId: String, parentMetaId: String? = null, season: Int? = null, episode: Int? = null, manualSelection: Boolean = false) {
+    fun load(
+        type: String,
+        videoId: String,
+        parentMetaId: String? = null,
+        season: Int? = null,
+        episode: Int? = null,
+        manualSelection: Boolean = false,
+        fromContinueWatching: Boolean = false,
+    ) {
         PluginRepository.setLocalPluginSearchPaused(false)
         load(
             type = type,
@@ -70,6 +78,7 @@ object StreamsRepository {
             episode = episode,
             manualSelection = manualSelection,
             forceRefresh = false,
+            maxCompletedAgeMs = if (fromContinueWatching) PLAYBACK_STREAM_SEARCH_MAX_AGE_MS else STREAM_SEARCH_MAX_AGE_MS,
         )
     }
 
@@ -86,7 +95,16 @@ object StreamsRepository {
         )
     }
 
-    private fun load(type: String, videoId: String, parentMetaId: String?, season: Int?, episode: Int?, manualSelection: Boolean, forceRefresh: Boolean) {
+    private fun load(
+        type: String,
+        videoId: String,
+        parentMetaId: String?,
+        season: Int?,
+        episode: Int?,
+        manualSelection: Boolean,
+        forceRefresh: Boolean,
+        maxCompletedAgeMs: Long = STREAM_SEARCH_MAX_AGE_MS,
+    ) {
         val pluginUiState = if (AppFeaturePolicy.pluginsEnabled) {
             PluginRepository.initialize()
             PluginRepository.uiState.value
@@ -105,7 +123,7 @@ object StreamsRepository {
         if (
             !forceRefresh &&
             activeRequestKey == requestKey &&
-            (currentState.groups.isNotEmpty() || currentState.emptyStateReason != null || currentState.isAnyLoading)
+            currentState.hasFreshSearch(maxCompletedAgeMs)
         ) {
             log.d { "Skipping stream reload for unchanged request type=$type id=$videoId" }
             return
@@ -173,6 +191,7 @@ object StreamsRepository {
                 autoPlayDecided = true,
                 activeAddonIds = setOf("embedded"),
                 isAnyLoading = false,
+                searchCompletedAtMs = epochMs(),
             )
             return
         }
@@ -204,6 +223,7 @@ object StreamsRepository {
             _uiState.value = StreamsUiState(
                 requestToken = requestToken,
                 isAnyLoading = false,
+                searchCompletedAtMs = epochMs(),
                 emptyStateReason = StreamsEmptyStateReason.NoAddonsInstalled,
                 autoPlayDecided = true,
             )
@@ -229,6 +249,7 @@ object StreamsRepository {
             _uiState.value = StreamsUiState(
                 requestToken = requestToken,
                 isAnyLoading = false,
+                searchCompletedAtMs = epochMs(),
                 emptyStateReason = StreamsEmptyStateReason.NoCompatibleAddons,
                 autoPlayDecided = true,
             )
@@ -295,6 +316,7 @@ object StreamsRepository {
             val autoPlayAddonIds = installedAddonIds + listOfNotNull(usenetSource?.addonId)
             var autoSelectTriggered = false
             var timeoutElapsed = false
+            val gatherStartedAtMs = epochMs()
             fun evaluateAutoPlay(bingeGroupOnly: Boolean = false): StreamAutoPlayEvaluation =
                 StreamAutoPlaySelector.evaluateAutoPlayStream(
                     streams = _uiState.value.groups.flatMap { it.streams },
@@ -390,10 +412,18 @@ object StreamsRepository {
 
                 // CinemaOS: the first playable link opens the player right away (like the TV app); the
                 // remaining sources keep loading from inside the player's sources panel.
-                if (autoPlayMode == StreamAutoPlayMode.FIRST_STREAM && persistedBingeGroup == null) {
+                // Like VyseTV: the links that answer in the first few seconds are gathered and the best of
+                // them plays, rather than whichever source happened to answer first.
+                if (autoPlayMode == StreamAutoPlayMode.FIRST_STREAM && persistedBingeGroup == null &&
+                    epochMs() - gatherStartedAtMs >= AUTO_PLAY_GATHER_MS
+                ) {
                     val evaluation = evaluateAutoPlay()
-                    if (evaluation.stream != null && AutoPlayRanking.isEarlyAcceptable(evaluation.stream)) {
-                        settleAutoPlay(evaluation)
+                    val best = evaluation.stream?.let { first ->
+                        AutoPlayRanking.rank(evaluation.readyStreams.ifEmpty { listOf(first) }, isSeries = !type.equals("movie", ignoreCase = true))
+                            .firstOrNull() ?: first
+                    }
+                    if (best != null && AutoPlayRanking.isEarlyAcceptable(best)) {
+                        settleAutoPlay(evaluation.copy(stream = best))
                         return
                     }
                 }
@@ -441,6 +471,13 @@ object StreamsRepository {
             }
 
             updateAutoPlayAfterStreamsChanged()
+            // The gathering window closes even when no new source answers right then.
+            if (isDirectAutoPlayFlow) {
+                launch {
+                    delay(AUTO_PLAY_GATHER_MS)
+                    if (!autoSelectTriggered) updateAutoPlayAfterStreamsChanged()
+                }
+            }
 
             val timeoutJob = if (isDirectAutoPlayFlow) {
                 val timeoutSeconds = playerSettings.streamAutoPlayTimeoutSeconds
@@ -483,10 +520,13 @@ object StreamsRepository {
                 null
             }
 
+            var searchCompletedAtMs: Long? = null
             StreamSearchSessions.search(
                 profileId = ProfileRepository.activeProfileId,
                 targets = searchTargets,
                 forceRefresh = forceRefresh,
+                maxCompletedAgeMs = maxCompletedAgeMs,
+                onSearchCompleted = { searchCompletedAtMs = it },
             ).collect { completion ->
                 when (completion) {
                     is StreamLoadCompletion.Addon -> {
@@ -547,7 +587,7 @@ object StreamsRepository {
             }
 
             // A search dropped before it finished leaves its remaining sources without a result.
-            _uiState.update { it.withoutPendingGroups() }
+            _uiState.update { it.withoutPendingGroups().copy(searchCompletedAtMs = searchCompletedAtMs) }
 
             launch {
                 DirectDebridStreamPreparer.prepare(
@@ -653,3 +693,6 @@ object StreamsRepository {
         _uiState.update { it.copy(showDirectAutoPlayOverlay = visible, overlayMessage = message) }
     }
 }
+
+/** How long auto-play gathers links before starting the best of them (VyseTV waits 5 s). */
+private const val AUTO_PLAY_GATHER_MS = 5_000L

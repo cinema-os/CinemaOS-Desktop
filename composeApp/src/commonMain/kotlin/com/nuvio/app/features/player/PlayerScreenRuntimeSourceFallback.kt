@@ -6,6 +6,7 @@ import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
+import com.nuvio.app.features.streams.AutoPlayRanking
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.streams.StreamItem
@@ -13,11 +14,12 @@ import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.isDesktop
 import com.nuvio.app.isIos
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.TimeSource
 
-private const val SOURCE_FALLBACK_POLL_COUNT = 30
-private const val SOURCE_FALLBACK_POLL_INTERVAL_MS = 500L
+private const val SOURCE_FALLBACK_SEARCH_TIMEOUT_MS = 45_000L
 
 private val SourceLogUrl = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
 private val log = Logger.withTag("PlayerSourceFallback")
@@ -26,8 +28,13 @@ private val log = Logger.withTag("PlayerSourceFallback")
  * Plays [stream] at [url] in place of the current source. Before playback has started the
  * pending resume position is kept, otherwise playback continues from the current position.
  */
-internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: String, videoId: String) {
-    if (isDesktop && !initialLoadCompleted) {
+internal fun PlayerScreenRuntime.playReplacementSource(
+    stream: StreamItem,
+    url: String,
+    videoId: String,
+    resumePositionMs: Long? = null,
+) {
+    if (isDesktop && !initialLoadCompleted && resumePositionMs == null) {
         val failedName = activeProviderName.ifBlank { activeStreamTitle }.trim()
         val nextName = sourceStatusName(stream)
         sourceStartNote = if (failedName.isBlank()) "Trying $nextName…" else "$failedName failed – trying $nextName…"
@@ -40,9 +47,10 @@ internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: 
         saveDirectStreamForReuse(stream, url, videoId, activeSeasonNumber, activeEpisodeNumber)
     }
     if (activeSourceUrl == autoSelectedSourceUrl) autoSelectedSourceUrl = url
-    if (initialLoadCompleted) {
-        activeInitialPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
+    if (resumePositionMs != null || initialLoadCompleted) {
+        activeInitialPositionMs = resumePositionMs ?: playbackSnapshot.positionMs.coerceAtLeast(0L)
         activeInitialProgressFraction = null
+        initialSeekApplied = activeInitialPositionMs == 0L
     }
     flushWatchProgress()
     stopActiveP2pStream()
@@ -131,26 +139,55 @@ internal fun PlayerScreenRuntime.tryNextUsenetReleaseAfterError(message: String?
     return true
 }
 
+private val PlayerScreenRuntime.canRecoverSource: Boolean
+    get() = !isLivePlayback && liveSourceKey != sourcePlaybackKey &&
+        activeTorrentInfoHash == null && currentStreamInfoHash == null && activeStream?.p2pInfoHash == null &&
+        playerSettingsUiState.streamAutoPlayFallbackOnFailure
+
+internal val PlayerScreenRuntime.canRecoverStalledSource: Boolean
+    get() = playedSourceKey == sourcePlaybackKey && canRecoverSource
+
+internal val PlayerScreenRuntime.isRecoveringPlaybackSource: Boolean
+    get() = canRecoverSource && (playedSourceKey == sourcePlaybackKey || recoverySourceKey == sourcePlaybackKey)
+
+private fun PlayerScreenRuntime.sourceRecoveryPositionMs(): Long =
+    if (initialSeekApplied) playbackSnapshot.positionMs.coerceAtLeast(0L) else activeInitialPositionMs.coerceAtLeast(0L)
+
+internal fun PlayerScreenRuntime.reopenStalledSource() {
+    val positionMs = sourceRecoveryPositionMs()
+    flushWatchProgress()
+    stallRetriedSourceKey = sourcePlaybackKey
+    activeInitialPositionMs = positionMs
+    activeInitialProgressFraction = null
+    initialSeekApplied = positionMs == 0L
+    sourceRetryGeneration++
+}
+
 /**
- * When the auto-selected source fails before playback starts, quietly plays the next source that
- * auto source selection would pick, up to the configured number of further sources. It never
- * applies to a source the user picked, and it excludes the engine switch on error.
- *
- * Returns `true` when a fallback was started and the error must not be shown yet.
+ * Starts the next eligible source after a startup failure or playback stall, up to the
+ * configured limit. A source that had played is replaced at its current position.
  */
 internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: String?): Boolean {
     if (sourceFallbackJob?.isActive == true) return true
     val settings = playerSettingsUiState
-    if (!settings.streamAutoPlayFallbackActive) return false
-    if (!isIos && !isDesktop && settings.autoSwitchPlaybackEngineOnError) return false
-    if (initialLoadCompleted) return false
     val failedUrl = activeSourceUrl
-    // Desktop also moves on when a source the user picked fails to start.
-    if (failedUrl.isBlank() || (failedUrl != autoSelectedSourceUrl && !isDesktop)) return false
-    if (sourceFallbackAttempts >= settings.streamAutoPlayFallbackMaxSources) return false
+    if (failedUrl.isBlank()) return false
+    val recoveringPlayback = isRecoveringPlaybackSource
+    if (!recoveringPlayback) {
+        if (initialLoadCompleted || playedSourceKey == sourcePlaybackKey || recoverySourceKey == sourcePlaybackKey) return false
+        if (!settings.streamAutoPlayFallbackActive) return false
+        if (!isIos && !isDesktop && settings.autoSwitchPlaybackEngineOnError) return false
+        if (failedUrl != autoSelectedSourceUrl && !isDesktop) return false
+    }
+    val maxSources = settings.streamAutoPlayFallbackMaxSources
+    if (sourceFallbackAttempts >= maxSources) return false
     val videoId = activeVideoId ?: return false
+    val failedKey = sourcePlaybackKey
+    val failedGeneration = sourceRetryGeneration
+    val resumePositionMs = if (recoveringPlayback) sourceRecoveryPositionMs() else null
 
-    activeStream?.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
+    val failedStreamKey = activeStream?.playerSourceIdentityKey()
+    sourceFallbackTriedKeys += failedStreamKey ?: "url:$failedUrl"
     val failedInfoHash = activeStream?.p2pInfoHash ?: currentStreamInfoHash
     val failedAddonId = activeProviderAddonId
     val season = activeSeasonNumber
@@ -162,31 +199,48 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
         sourceStartNoteUrl = failedUrl
     }
 
+    val failedQualityHeight = activeStream?.let { AutoPlayRanking.declaredHeight(it) }?.takeIf { it > 0 }
+        ?: playbackSnapshot.videoHeight
+
     sourceFallbackJob = scope.launch {
         try {
-            // Joins the shared source search, so results the stream screen already found are reused.
+            val searchStarted = TimeSource.Monotonic.markNow()
             PlayerStreamsRepository.loadSources(
                 type = contentType ?: parentMetaType,
                 parentMetaId = parentMetaId,
                 videoId = videoId,
                 season = season,
                 episode = episode,
+                forFallback = true,
             )
-            var polls = 0
-            while (sourceFallbackAttempts < playerSettingsUiState.streamAutoPlayFallbackMaxSources) {
-                val state = PlayerStreamsRepository.sourceState.value
+            val sourceState = PlayerStreamsRepository.sourceState
+            while (sourceFallbackAttempts < maxSources) {
+                if (sourcePlaybackKey != failedKey || sourceRetryGeneration != failedGeneration) return@launch
+                val state = sourceState.value
+                val candidates = state.groups.flatMap { it.streams }.filter { stream ->
+                    stream.playableDirectUrl != failedUrl &&
+                        (!recoveringPlayback || (stream.infoHash == null && stream.p2pInfoHash == null))
+                }
+                val remainingMs = SOURCE_FALLBACK_SEARCH_TIMEOUT_MS - searchStarted.elapsedNow().inWholeMilliseconds
+                // Allow other providers to finish before settling for a different quality.
+                val waitForQuality = recoveringPlayback && failedQualityHeight > 0 && state.isAnyLoading && remainingMs > 0
+                val eligibleCandidates = if (waitForQuality) {
+                    candidates.filter { AutoPlayRanking.declaredHeight(it) == failedQualityHeight }
+                } else {
+                    candidates
+                }
                 val next = nextSourceFallbackCandidate(
-                    streams = state.groups.flatMap { it.streams },
+                    streams = eligibleCandidates,
                     settings = playerSettingsUiState,
                     triedKeys = sourceFallbackTriedKeys,
                     failedAddonId = failedAddonId,
                     failedInfoHash = failedInfoHash,
+                    recoveringPlayback = recoveringPlayback,
+                    preferredQualityHeight = failedQualityHeight,
                 )
                 if (next == null) {
-                    val searchDone = state.emptyStateReason != null || (!state.isAnyLoading && state.groups.isNotEmpty())
-                    if (searchDone || polls >= SOURCE_FALLBACK_POLL_COUNT) break
-                    delay(SOURCE_FALLBACK_POLL_INTERVAL_MS)
-                    polls++
+                    if (!state.isAnyLoading || remainingMs <= 0L) break
+                    withTimeoutOrNull(remainingMs) { sourceState.first { it != state } }
                     continue
                 }
                 next.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::add)
@@ -208,19 +262,21 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
                     }
                 }
                 val url = playable?.playableDirectUrl
-                if (activeSourceUrl != failedUrl || activeVideoId != videoId) return@launch
+                if (sourcePlaybackKey != failedKey || sourceRetryGeneration != failedGeneration) return@launch
                 if (playable == null || url.isNullOrBlank() || url == failedUrl) {
                     log.d { "Fallback source from ${next.addonName} has no playable link, trying the next one" }
                     continue
                 }
-                log.i { "Source failed to start, falling back to ${playable.streamLabel} from ${playable.addonName}" }
-                playReplacementSource(playable, url, videoId)
+                log.i { "Falling back to ${playable.streamLabel} from ${playable.addonName}" }
+                if (recoveringPlayback) NuvioToastController.show("Source stalled, switching…")
+                playReplacementSource(playable, url, videoId, resumePositionMs)
+                if (recoveringPlayback) recoverySourceKey = sourcePlaybackKey
                 return@launch
             }
         } finally {
             PlayerStreamsRepository.stopSourcesLoading()
         }
-        if (activeSourceUrl != failedUrl || activeVideoId != videoId) return@launch
+        if (sourcePlaybackKey != failedKey || sourceRetryGeneration != failedGeneration) return@launch
         // The last source that failed may have been saved for reuse.
         removeFailedStreamFromCache()
         errorMessage = message
@@ -243,6 +299,8 @@ internal fun nextSourceFallbackCandidate(
         UsenetPlayback.autoPlayAddonNames(),
     debridEnabled: Boolean = DebridSettingsRepository.snapshot().canResolvePlayableLinks,
     activeResolverProviderId: String? = DebridSettingsRepository.snapshot().activeResolverProviderId,
+    recoveringPlayback: Boolean = false,
+    preferredQualityHeight: Int = 0,
 ): StreamItem? {
     val untried = streams.filterNot { stream ->
         val key = stream.playerSourceIdentityKey()
@@ -250,15 +308,19 @@ internal fun nextSourceFallbackCandidate(
             (failedInfoHash != null && stream.addonId == failedAddonId &&
                 stream.p2pInfoHash.equals(failedInfoHash, ignoreCase = true))
     }
-    return StreamAutoPlaySelector.evaluateAutoPlayStream(
+    val ranked = StreamAutoPlaySelector.evaluateAutoPlayStream(
         streams = untried,
-        mode = settings.streamAutoPlayMode,
+        mode = if (recoveringPlayback) StreamAutoPlayMode.FIRST_STREAM else settings.streamAutoPlayMode,
         regexPattern = settings.streamAutoPlayRegex,
-        source = settings.streamAutoPlaySource,
+        source = if (recoveringPlayback) StreamAutoPlaySource.ALL_SOURCES else settings.streamAutoPlaySource,
         installedAddonNames = installedAddonNames,
-        selectedAddons = settings.streamAutoPlaySelectedAddons,
-        selectedPlugins = settings.streamAutoPlaySelectedPlugins,
+        selectedAddons = if (recoveringPlayback) emptySet() else settings.streamAutoPlaySelectedAddons,
+        selectedPlugins = if (recoveringPlayback) emptySet() else settings.streamAutoPlaySelectedPlugins,
         debridEnabled = debridEnabled,
         activeResolverProviderId = activeResolverProviderId,
-    ).readyStreams.firstOrNull()
+    ).readyStreams
+    if (recoveringPlayback && preferredQualityHeight > 0) {
+        ranked.firstOrNull { AutoPlayRanking.declaredHeight(it) == preferredQualityHeight }?.let { return it }
+    }
+    return ranked.firstOrNull()
 }

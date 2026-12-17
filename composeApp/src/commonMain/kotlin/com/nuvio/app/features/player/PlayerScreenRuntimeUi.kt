@@ -676,7 +676,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             resolvedAutoEngineState.value
         } else null
 
-        if (renderPlayerSurface) {
+        if (renderPlayerSurface) key(sourceRetryGeneration) {
+            val retryGeneration = sourceRetryGeneration
             val surfaceSource = currentPlayerSurfaceSource
             val sourceAvailable = surfaceSource != null
             PlatformPlayerSurface(
@@ -716,8 +717,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     playerControllerSourceUrl = surfaceSource?.sourceUrl
                 },
                 onSnapshot = { snapshot ->
-                    if (!updatePlaybackSnapshot(snapshot)) return@PlatformPlayerSurface
+                    if (retryGeneration != sourceRetryGeneration || !updatePlaybackSnapshot(snapshot)) return@PlatformPlayerSurface
                     refreshAudioTracksIfChanged()
+                    if (isLivePlayback) liveSourceKey = sourcePlaybackKey
+                    if (snapshot.isPlaying && !snapshot.isLoading) playedSourceKey = sourcePlaybackKey
                     if (!snapshot.isLoading) initialLoadCompleted = true
                     if (isDesktop && snapshot.isPlaying && !snapshot.isLoading && !snapshot.isEnded) {
                         desktopOpeningConsumed = true
@@ -728,13 +731,17 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     }
                 },
                 onError = { message ->
+                    if (retryGeneration != sourceRetryGeneration) return@PlatformPlayerSurface
                     if (isDesktop) {
                         logDesktopSourceFailure(message)
                     }
-                    if (message != null && tryRefreshExpiredLinkAfterError(message)) {
+                    if (message != null && isRecoveringPlaybackSource && tryFallbackToNextSourceAfterError(message)) {
                         return@PlatformPlayerSurface
                     }
-                    if (message != null && tryFallbackToNextSourceAfterError(message)) {
+                    if (message != null && !isRecoveringPlaybackSource && tryRefreshExpiredLinkAfterError(message)) {
+                        return@PlatformPlayerSurface
+                    }
+                    if (message != null && !isRecoveringPlaybackSource && tryFallbackToNextSourceAfterError(message)) {
                         return@PlatformPlayerSurface
                     }
                     if (message != null && !isDesktop && maybeFailoverPlaybackEngine(resolvedAutoEngine)) {
