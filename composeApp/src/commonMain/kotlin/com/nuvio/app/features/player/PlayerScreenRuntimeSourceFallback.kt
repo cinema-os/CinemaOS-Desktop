@@ -80,6 +80,51 @@ internal fun PlayerScreenRuntime.playReplacementSource(
     controlsVisible = true
 }
 
+/** What was playing when the user picked another source, so a pick that never starts does not cost them the film. */
+internal class PlayerSourceBeforePick(
+    val videoId: String,
+    val stream: StreamItem,
+    val url: String,
+    val positionMs: Long,
+)
+
+/**
+ * Called when the user picks [picked] at [pickedUrl] from the sources list, before it replaces the
+ * current source. Their choice also starts the fallback count over.
+ */
+internal fun PlayerScreenRuntime.rememberSourceBeforePick(picked: StreamItem, pickedUrl: String, positionMs: Long) {
+    sourceFallbackJob?.cancel()
+    sourceFallbackAttempts = 0
+    picked.playerSourceIdentityKey()?.let(sourceFallbackTriedKeys::remove)
+    val videoId = activeVideoId
+    val playingUrl = activeSourceUrl
+    if (playedSourceKey == sourcePlaybackKey && errorMessage == null && videoId != null && playingUrl != pickedUrl) {
+        val playing = activeStream
+            ?: PlayerStreamsRepository.sourceState.value.allStreams.firstOrNull { it.playableDirectUrl == playingUrl }
+        sourceBeforePick = playing
+            ?.takeIf { it.infoHash == null && it.p2pInfoHash == null }
+            ?.let { PlayerSourceBeforePick(videoId, it, playingUrl, positionMs) }
+    } else {
+        // Nothing was playing yet, or a second pick before the first one started: keep the older source.
+        sourceBeforePick = sourceBeforePick?.takeIf { it.videoId == videoId && it.url != pickedUrl }
+    }
+    sourceStartNote = "Switching to ${sourceStatusName(picked)}…"
+    sourceStartNoteUrl = pickedUrl
+}
+
+/** Goes back to the source that was playing when the picked one never started. Once per pick. */
+private fun PlayerScreenRuntime.returnToSourceBeforePick(): Boolean {
+    val before = sourceBeforePick ?: return false
+    sourceBeforePick = null
+    if (before.videoId != activeVideoId || before.url == activeSourceUrl || playedSourceKey == sourcePlaybackKey) return false
+    val failedName = activeStream?.let(::sourceStatusName) ?: activeProviderName
+    log.i { "Picked source did not start, going back to ${before.stream.addonName}" }
+    NuvioToastController.show("$failedName didn't start. Back to ${sourceStatusName(before.stream)}.")
+    errorMessage = null
+    playReplacementSource(before.stream, before.url, before.videoId, resumePositionMs = before.positionMs)
+    return true
+}
+
 /** Provider name plus resolution, such as "HDHub 4K", for the loading status line. */
 private fun sourceStatusName(stream: StreamItem): String =
     listOf(stream.addonName, stream.parsedInfo().qualityLabel.orEmpty()).filter { it.isNotBlank() }.joinToString(" ")
@@ -171,6 +216,7 @@ internal fun PlayerScreenRuntime.reopenStalledSource() {
  */
 internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: String?): Boolean {
     if (sourceFallbackJob?.isActive == true) return true
+    if (isDesktop && returnToSourceBeforePick()) return true
     val settings = playerSettingsUiState
     val failedUrl = activeSourceUrl
     if (failedUrl.isBlank()) return false

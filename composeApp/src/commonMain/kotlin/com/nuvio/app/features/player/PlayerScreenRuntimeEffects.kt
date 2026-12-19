@@ -151,6 +151,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         seekProgressSyncJob = null
         accumulatedSeekResetJob?.cancel()
         accumulatedSeekResetJob = null
+        cancelSkipSeek()
         accumulatedSeekState = null
         speedBoostRestoreSpeed = null
         preferredAudioSelectionApplied = false
@@ -1252,4 +1253,4 @@ private const val CREDENTIAL_REFRESH_POLL_COUNT = 30
 private const val CREDENTIAL_REFRESH_POLL_INTERVAL_MS = 500L
 
 /** Extra time a source that already opened gets before it counts as failed to start. */
-private const val SOURCE_STARTUP_PROGRESS_LIMIT_MS = 37_000L
+private const val SOURCE_STARTUP_PROGRESS_LIMIT_MS = 20_000L

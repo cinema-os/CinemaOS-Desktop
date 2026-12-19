@@ -21,6 +21,7 @@ import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
+import com.nuvio.app.isDesktop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -388,6 +389,7 @@ internal fun PlayerScreenRuntime.switchToSource(
     }
     val currentPositionMs = playbackSnapshot.positionMs.takeIf { it > 0L }
         ?: activeInitialPositionMs.coerceAtLeast(0L)
+    if (isDesktop) rememberSourceBeforePick(stream, url, currentPositionMs)
     flushWatchProgress()
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.

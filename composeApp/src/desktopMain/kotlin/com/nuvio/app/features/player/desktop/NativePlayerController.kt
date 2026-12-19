@@ -121,6 +121,8 @@ internal class NativePlayerController(
     private var sinkRoot: PendingSource? = null
     @Volatile private var dispatchedSource: PendingSource? = null
     @Volatile private var readySource: PendingSource? = null
+    /** The source mpv began opening last; until then its properties still belong to the previous file. */
+    @Volatile private var startedSource: PendingSource? = null
     @Volatile
     private var fallbackUserAgentHostToRemember: String? = null
     @Volatile
@@ -159,6 +161,7 @@ internal class NativePlayerController(
                     "mpvStartFile" -> {
                         if (sinkRoot !== source) return
                         eventSource = dispatchedSource
+                        startedSource = dispatchedSource
                         errorLog.clear()
                         return
                     }
@@ -301,6 +304,8 @@ internal class NativePlayerController(
                 // the first segment, so streams that disguise later segments played a few seconds and
                 // stopped. Clean segments pass through the proxy untouched, and it prefetches ahead.
                 DesktopHlsProxy.wrap(pending.sourceUrl, pending.headerLines.toHeaderMap())
+            } else if (DesktopHlsProxy.looksLikeHls(pending.sourceUrl) && pending.lavfOptions.isEmpty()) {
+                HlsSegmentTimeline.edlFor(pending.sourceUrl, pending.headerLines.toHeaderMap()) ?: pending.sourceUrl
             } else {
                 pending.sourceUrl
             }
@@ -386,10 +391,10 @@ internal class NativePlayerController(
                 if (next.headerLines.isNotEmpty()) {
                     add("http-header-fields=" + quote(next.headerLines.joinToString(",") { it.replace("\\", "\\\\").replace(",", "\\,") }))
                 }
-                if (lavf.isNotEmpty()) add("demuxer-lavf-o=" + quote(lavf))
-                if (lavf.contains("seekable=1")) {
-                    add("stream-lavf-o=" + quote("reconnect=1,reconnect_on_network_error=1,reconnect_delay_max=3,seekable=1"))
-                }
+                // Always set: the player keeps the options of the source it was created with, which are wrong for the next one.
+                add("demuxer-lavf-o=" + if (lavf.isNotEmpty()) quote(lavf) else "")
+                val reconnect = "reconnect=1,reconnect_on_network_error=1,reconnect_delay_max=3"
+                add("stream-lavf-o=" + quote(if (lavf.contains("seekable=1")) "$reconnect,seekable=1" else reconnect))
                 if (next.initialPositionMs > 0) add("start=" + String.format(java.util.Locale.ROOT, "%.3f", next.initialPositionMs / 1000.0))
                 add("pause=" + if (next.playWhenReady) "no" else "yes")
             }.joinToString(",")
@@ -1126,7 +1131,11 @@ internal class NativePlayerController(
 
     fun snapshot(): PlayerPlaybackSnapshot = readState(PlayerPlaybackSnapshot(isLoading = true)) { current ->
         val source = pendingSource
-        if (source != null && readySource !== source) return@readState PlayerPlaybackSnapshot(isLoading = true)
+        if (source != null && readySource !== source) {
+            // Opened (length known) but no picture yet: slow, not dead, so the start limit gives it more time.
+            val opened = startedSource === source && NativePlayerBridge.durationMs(current) > 0L
+            return@readState PlayerPlaybackSnapshot(isLoading = true, isOpening = !opened)
+        }
         val isLoading = NativePlayerBridge.isLoading(current)
         // Right after a source starts (new player or live switch) mpv can still report the previous
         // file's end; ignore it briefly so one dead link doesn't cascade through every source.
@@ -1885,6 +1894,7 @@ private fun String.toPlayerControlsAction(): PlayerControlsAction? =
         "pictureInPicture", "pip" -> PlayerControlsAction.PictureInPicture
         "resize" -> PlayerControlsAction.ResizeMode
         "speed" -> PlayerControlsAction.Speed
+        "sleep" -> PlayerControlsAction.SleepTimer
         "subtitles" -> PlayerControlsAction.Subtitles
         "audio" -> PlayerControlsAction.Audio
         "sources" -> PlayerControlsAction.Sources
@@ -1947,6 +1957,8 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRea
         appendJsonField("resizeModeLabel", resizeModeLabel)
         append(',')
         appendJsonField("playbackSpeedLabel", playbackSpeedLabel)
+        append(',')
+        appendJsonField("sleepTimerLabel", sleepTimerLabel)
         append(',')
         appendJsonField("holdToSpeedEnabled", holdToSpeedEnabled)
         append(',')

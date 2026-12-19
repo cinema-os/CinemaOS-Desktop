@@ -305,6 +305,8 @@ internal class PlayerScreenRuntime(
     var autoSelectedSourceUrl: String? = args.sourceUrl.takeIf { args.sourceAutoSelected && it.isNotBlank() }
     var sourceFallbackAttempts by mutableStateOf(0)
     val sourceFallbackTriedKeys = mutableSetOf<String>()
+    /** Desktop: the source that was playing when the user picked another one, to go back to if the pick never starts. */
+    var sourceBeforePick: PlayerSourceBeforePick? = null
     var sourceFallbackJob: Job? = null
     /** Short status under the loading spinner after a failure or switch, valid only for [sourceStartNoteUrl]. */
     var sourceStartNote by mutableStateOf<String?>(null)
@@ -334,6 +336,12 @@ internal class PlayerScreenRuntime(
     var partyAppInBackground = false
     var playbackSnapshotMark: TimeMark? = null
     var pendingSeekTarget: Pair<Long, TimeMark>? = null
+    /** The last press of a run of skips, and the seek waiting for that run to end. */
+    var lastSkipMark: TimeMark? = null
+    var skipSeekJob: Job? = null
+    /** Minutes the sleep timer was set to; 0 when it is off. */
+    var sleepTimerMinutes by mutableStateOf(0)
+    var sleepTimerJob: Job? = null
     var streamMediaInfo by mutableStateOf(PlayerMediaInfo())
     var playbackEngineOverride by mutableStateOf<AndroidPlaybackEngine?>(null)
     var engineFailoverTriggered by mutableStateOf(false)

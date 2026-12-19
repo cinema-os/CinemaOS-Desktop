@@ -369,6 +369,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         pauseOverlayDescription = (activePauseDescription ?: activeStreamSubtitle).orEmpty(),
         resizeModeLabel = stringResource(resizeMode.labelRes),
         playbackSpeedLabel = formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed),
+        sleepTimerLabel = sleepTimerLabel(sleepTimerMinutes),
         holdToSpeedEnabled = playerSettingsUiState.holdToSpeedEnabled && !partyControls.synced,
         holdToSpeedValue = playerSettingsUiState.holdToSpeedValue,
         subtitlesLabel = stringResource(Res.string.compose_player_subs),
@@ -720,7 +721,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     if (retryGeneration != sourceRetryGeneration || !updatePlaybackSnapshot(snapshot)) return@PlatformPlayerSurface
                     refreshAudioTracksIfChanged()
                     if (isLivePlayback) liveSourceKey = sourcePlaybackKey
-                    if (snapshot.isPlaying && !snapshot.isLoading) playedSourceKey = sourcePlaybackKey
+                    if (snapshot.isPlaying && !snapshot.isLoading) {
+                        playedSourceKey = sourcePlaybackKey
+                        // The picked source plays, so there is nothing to go back to.
+                        if (sourceBeforePick?.url != activeSourceUrl) sourceBeforePick = null
+                    }
                     if (!snapshot.isLoading) initialLoadCompleted = true
                     if (isDesktop && snapshot.isPlaying && !snapshot.isLoading && !snapshot.isEnded) {
                         desktopOpeningConsumed = true
@@ -1121,6 +1126,7 @@ private fun PlayerScreenRuntime.handlePlayerControlsAction(action: PlayerControl
         }
         PlayerControlsAction.ResizeMode -> cycleResizeMode()
         PlayerControlsAction.Speed -> cyclePlaybackSpeed()
+        PlayerControlsAction.SleepTimer -> cycleSleepTimer()
         PlayerControlsAction.Subtitles -> {
             refreshTracks()
             showSubtitleModal = true
@@ -1521,14 +1527,8 @@ internal fun PlayerScreenRuntime.handlePlayerControllerCommand(command: PlayerCo
 
 /** Seeks through the current engine, showing the same +/-10s feedback as the keyboard shortcut. */
 private fun PlayerScreenRuntime.seekPlayerBy(offsetMs: Long): Boolean {
-    if (isPartySynced) {
-        seekBy(offsetMs)
-        return true
-    }
-    val controller = playerController ?: return false
-    seekFromNativeControls(offsetMs)
-    controller.seekBy(offsetMs)
-    return true
+    if (playerController == null) return false
+    return seekFromNativeControls(offsetMs)
 }
 
 private fun PlayerScreenRuntime.adjustPlayerVolume(delta: Float): Boolean {
@@ -2331,6 +2331,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             if (!isLivePlayback) {
                 add(PlayerSettingsQuickAction(stringResource(Res.string.compose_player_speed), formatPlaybackSpeedLabel(playbackSnapshot.playbackSpeed), { cyclePlaybackSpeed() }))
             }
+            if (!isLivePlayback) add(PlayerSettingsQuickAction("Sleep timer", if (sleepTimerMinutes > 0) "$sleepTimerMinutes min" else "Off", { cycleSleepTimer() }))
             add(PlayerSettingsQuickAction(stringResource(Res.string.cinemaos_player_aspect_ratio), stringResource(resizeMode.labelRes), { cycleResizeMode() }))
             if (activeVideoId != null) add(PlayerSettingsQuickAction(stringResource(Res.string.cinemaos_player_quality), onClick = {
                 showVideoSettingsModal = false; openQualityPanel()

@@ -4,7 +4,7 @@ import com.nuvio.app.features.settings.CinemaSettingsRepository
 
 /**
  * Auto-pick ranking shared with the CinemaOS TV app: provider priority first
- * (Movy > HdHub > Wing > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u; anime: Anikoto > AnimeWorld > KickAssAnime > AnimeSalt > MegaPlay),
+ * (Movy > HdHub > Wing > MovieBox > 4Movies > LMScript > MoveNerds > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u > MoviesDrive > VidRock > Punkflix > PurStream > NetMovie > 111477 > DesiFlix; anime: Anikoto > AnimeWorld > KickAssAnime > AnimeSalt > MegaPlay),
  * then the best quality this device can really play, with oversized (high bitrate) links
  * pushed back when a lighter, acceptable alternative exists.
  */
@@ -12,6 +12,13 @@ internal object AutoPlayRanking {
     private val cameraRelease = Regex("""(?i)(?<![a-z0-9])(?:hd[ ._-]?)?(?:cam(?:rip)?|ts(?![?#])|telesync)(?![a-z0-9])""")
     private val retailRelease = Regex("""(?i)(?<![a-z0-9])(?:web[ ._-]?(?:dl|rip)|blu[ ._-]?ray|bd[ ._-]?rip)(?![a-z0-9])""")
     private const val MAX_AUTOPLAY_BITRATE_MBPS = 12.0
+
+    /**
+     * Provider the viewer last played [preferredProviderTitleId] from (saved with the watch progress). Auto-pick
+     * prefers it over the default provider priority, so resuming and the next episode keep the same source.
+     */
+    var preferredProviderName: String? = null
+    var preferredProviderTitleId: String? = null
 
     private val SIZE_REGEX = Regex("""(\d+(?:[.,]\d+)?)\s*(GB|GiB|MB|MiB)\b""", RegexOption.IGNORE_CASE)
     private val HEVC = Regex("hevc|x265|h\\.?265", RegexOption.IGNORE_CASE)
@@ -27,15 +34,27 @@ internal object AutoPlayRanking {
 
     /** Provider priority; 0 for anything that is not a CinemaOS source. */
     fun providerRank(addonName: String): Int = when {
-        addonName.contains("Movy", true) -> 14
-        addonName.contains("4KHDHub", true) -> 9
-        addonName.contains("HDhub4u", true) -> 7
-        addonName.contains("HdHub", true) -> 13
-        addonName.contains("Wing", true) -> 12
-        addonName.contains("MovieBox", true) -> 11
-        addonName.contains("Hindmoviez", true) -> 10
-        addonName.contains("VegaMovies", true) -> 8
-        addonName.contains("Movies4u", true) -> 6
+        addonName.contains("Movy", true) -> 25
+        addonName.contains("4KHDHub", true) -> 16
+        addonName.contains("HDhub4u", true) -> 14
+        addonName.contains("HdHub", true) -> 24
+        addonName.contains("Wing", true) -> 23
+        addonName.contains("MovieBox", true) -> 22
+        // Quick HLS sources that played every link in the 2026-12-19 check (MoveNerds: two of three).
+        addonName.contains("4Movies", true) -> 21
+        addonName.contains("LMScript", true) -> 20
+        addonName.contains("MoveNerds", true) -> 19
+        addonName.contains("Hindmoviez", true) -> 17
+        addonName.contains("VegaMovies", true) -> 15
+        addonName.contains("Movies4u", true) -> 13
+        addonName.contains("MoviesDrive", true) -> 12
+        addonName.contains("VidRock", true) -> 11
+        addonName.contains("Punkflix", true) -> 10
+        addonName.contains("PurStream", true) -> 9
+        addonName.contains("NetMovie", true) -> 8
+        // Limits how many files a client may open (HTTP 429) / refused its files (HTTP 403).
+        addonName.contains("111477", true) -> 7
+        addonName.contains("DesiFlix", true) -> 6
         addonName.contains("Anikoto", true) -> 5
         addonName.contains("AnimeWorld", true) -> 4
         addonName.contains("KickAss", true) -> 3
@@ -179,6 +198,10 @@ internal object AutoPlayRanking {
                 // PixelDrain blocks players for files it treats as hotlinked (HTTP 403); try them last.
                 .thenBy { if (textOf(it.stream).contains("pixeldrain", ignoreCase = true)) 1 else 0 }
                 .thenByDescending { SourceLanguage.tier(it.lang, preferredLanguage) }
+                .thenByDescending {
+                    val preferred = preferredProviderName
+                    if (preferred != null && it.stream.addonName.equals(preferred, ignoreCase = true) && providerRank(preferred) >= 0) 1 else 0
+                }
                 .thenByDescending { providerRank(it.stream.addonName) }
                 .thenByDescending { playableHeight(it.stream) }
                 .thenByDescending { if (isWebDlOrHls(it.stream)) 1 else 0 }

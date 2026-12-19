@@ -36,6 +36,7 @@ const providerName = document.getElementById("providerName");
 const playerBadges = document.getElementById("playerBadges");
 const resizeLabel = document.getElementById("resizeLabel");
 const speedLabel = document.getElementById("speedLabel");
+const sleepLabel = document.getElementById("sleepLabel");
 const subtitlesLabel = document.getElementById("subtitlesLabel");
 const audioLabel = document.getElementById("audioLabel");
 const sourcesLabel = document.getElementById("sourcesLabel");
@@ -241,6 +242,7 @@ let state = {
   pauseOverlayDescription: "",
   resizeModeLabel: "Fit",
   playbackSpeedLabel: "1x",
+  sleepTimerLabel: "Sleep off",
   holdToSpeedEnabled: true,
   holdToSpeedValue: 2.0,
   isFullscreen: false,
@@ -627,6 +629,7 @@ const showPlayerToast = (message, { durationMs = playerToastDurationMs, icon = n
 const settingToastLabel = command => {
   if (command === "resize") return state.resizeModeLabel || "Fit";
   if (command === "speed") return state.playbackSpeedLabel || "1x";
+  if (command === "sleep") return state.sleepTimerLabel || "Sleep off";
   return "";
 };
 
@@ -686,13 +689,13 @@ const showCommandToast = command => {
 };
 
 const queueSettingToast = command => {
-  if (command !== "resize" && command !== "speed") return;
+  if (command !== "resize" && command !== "speed" && command !== "sleep") return;
   pendingSettingToastCommand = command;
   pendingSettingToastToken += 1;
   const token = pendingSettingToastToken;
   window.setTimeout(() => {
     if (pendingSettingToastCommand !== command || pendingSettingToastToken !== token) return;
-    const icon = command === "speed" ? "icon-speed" : command === "resize" ? "icon-aspect" : null;
+    const icon = command === "speed" ? "icon-speed" : command === "resize" ? "icon-aspect" : command === "sleep" ? "icon-sleep" : null;
     showPlayerToast(settingToastLabel(command), { icon });
   }, 900);
   window.setTimeout(() => {
@@ -3132,6 +3135,7 @@ const renderChrome = () => {
   renderPlayerBadges();
   setTextContent(resizeLabel, state.resizeModeLabel || "Fit");
   setTextContent(speedLabel, state.playbackSpeedLabel || "1x");
+  setTextContent(sleepLabel, state.sleepTimerLabel || "Sleep off");
   setTextContent(subtitlesLabel, state.subtitlesLabel || "Subs");
   setTextContent(audioLabel, state.audioLabel || "Audio");
   setTextContent(sourcesLabel, state.sourcesLabel || "Sources");
@@ -3140,6 +3144,7 @@ const renderChrome = () => {
   setAttr(timeLabel, "title", timeLabelAria);
   setActionButtonLabel("resize", state.resizeModeLabel || "Fit");
   setActionButtonLabel("speed", state.playbackSpeedLabel || "1x");
+  setActionButtonLabel("sleep", state.sleepTimerLabel || "Sleep off");
   setActionButtonLabel("subtitles", state.subtitlesLabel || "Subs");
   setActionButtonLabel("audio", state.audioLabel || "Audio");
   setActionButtonLabel("sources", state.sourcesLabel || "Sources");
@@ -4096,6 +4101,7 @@ window.playerControls = nextState => {
   const previousNotificationToken = Number(state.notificationToken) || 0;
   const previousResizeLabel = state.resizeModeLabel || "";
   const previousSpeedLabel = state.playbackSpeedLabel || "";
+  const previousSleepLabel = state.sleepTimerLabel || "";
   const previousEpisodeStreamsVisible = Boolean(state.episodeStreamsVisible);
   const previousSelectedSubtitleLanguageKey = state.selectedSubtitleLanguageKey || "__off__";
   const previousSelectedSubtitleOptionId = state.selectedSubtitleOptionId || "";
@@ -4157,6 +4163,9 @@ window.playerControls = nextState => {
   } else if (pendingSettingToastCommand === "speed" && (state.playbackSpeedLabel || "") !== previousSpeedLabel) {
     pendingSettingToastCommand = "";
     showPlayerToast(settingToastLabel("speed"), { icon: "icon-speed" });
+  } else if (pendingSettingToastCommand === "sleep" && (state.sleepTimerLabel || "") !== previousSleepLabel) {
+    pendingSettingToastCommand = "";
+    showPlayerToast(settingToastLabel("sleep"), { icon: "icon-sleep" });
   }
 };
 
