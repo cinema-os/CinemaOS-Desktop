@@ -80,6 +80,15 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.sports_favorites_title
+import nuvio.composeapp.generated.resources.sports_live_tv_all_channels
+import nuvio.composeapp.generated.resources.sports_live_tv_favorites
+import nuvio.composeapp.generated.resources.sports_live_tv_favorites_empty
+import nuvio.composeapp.generated.resources.sports_live_tv_my_playlists
+import nuvio.composeapp.generated.resources.sports_score_finding
+import nuvio.composeapp.generated.resources.sports_score_no_stream
+import androidx.compose.material.icons.rounded.Star
+import com.nuvio.app.core.ui.NuvioToastController
 import nuvio.composeapp.generated.resources.compose_nav_sports
 import nuvio.composeapp.generated.resources.sports_empty_message
 import nuvio.composeapp.generated.resources.sports_error_message
@@ -118,6 +127,17 @@ private const val SPORTS_LIVE_REFRESH_MS = 60_000L
 private const val SPORTS_CATALOG_TYPE = "tv"
 private const val LIVE_TV_PAGE_ITEMS = 100
 private const val LIVE_TV_SEARCH_DEBOUNCE_MS = 350L
+private const val SCORES_REFRESH_MS = 60_000L
+private const val SCORES_MAX_ITEMS = 30
+/** Live TV category chip value for the user's starred channels (not an addon genre). */
+private const val FAVORITES_CATEGORY = "__favorites__"
+/** Live TV category chip value for the user's own M3U / Xtream playlists. */
+private const val MY_PLAYLISTS_CATEGORY = "__my_playlists__"
+private val DEFAULT_LIVE_TV_CATEGORIES = listOf(
+    "Sports", "News", "Entertainment", "Movies", "Kids", "Documentary", "Music", "Lifestyle", "Religious", "24/7", "Other",
+)
+
+private fun nowEpochMs(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
 
 /**
  * One sport filter chip. [sportKey] is the suffix of the addon's per-sport catalog
@@ -187,6 +207,7 @@ fun SportsScreen(
     onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    onPlayUserChannel: ((UserPlaylist, UserIptvChannel) -> Unit)? = null,
 ) {
     val addonsState by AddonRepository.uiState.collectAsStateWithLifecycle()
     val sportsAddon = remember(addonsState.addons) { addonsState.addons.firstOrNull { it.isSportsAddon() } }
@@ -240,12 +261,40 @@ fun SportsScreen(
     var liveTvFailed by remember { mutableStateOf(false) }
     val liveTvSearch = liveTvQuery.trim().takeIf { liveTvSupportsSearch && it.isNotEmpty() }
 
+    LaunchedEffect(Unit) { SportsFavoritesRepository.ensureLoaded() }
+    val favoriteEntries by SportsFavoritesRepository.entries.collectAsStateWithLifecycle()
+    val favoriteKeys = remember(favoriteEntries) { favoriteEntries.mapTo(HashSet()) { "${it.type}:${it.id}" } }
+    var liveTvCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    val liveTvCategories = remember(networksCatalog) {
+        networksCatalog?.extra
+            ?.firstOrNull { it.name.equals("genre", ignoreCase = true) }
+            ?.options
+            ?.filterNot { it.equals("Unknown", ignoreCase = true) }
+            ?.takeIf { it.isNotEmpty() }
+            ?: DEFAULT_LIVE_TV_CATEGORIES
+    }
+    val showingFavorites = liveTvCategory == FAVORITES_CATEGORY
+    val showingPlaylists = liveTvCategory == MY_PLAYLISTS_CATEGORY
+    val liveTvGenre = liveTvCategory?.takeIf { it in liveTvCategories }
+    LaunchedEffect(Unit) { UserPlaylistRepository.ensureLoaded() }
+    val userPlaylists by UserPlaylistRepository.playlists.collectAsStateWithLifecycle()
+    val playlistsState = rememberUserPlaylistsState()
+    if (selectedFilter == SportFilter.LiveTv && showingPlaylists) {
+        UserPlaylistsLoader(state = playlistsState, playlists = userPlaylists, query = liveTvQuery)
+    }
+    val favoriteItems = remember(favoriteEntries, liveTvQuery) {
+        val query = liveTvQuery.trim()
+        favoriteEntries.map { it.toMetaPreview() }
+            .filter { query.isEmpty() || it.name.contains(query, ignoreCase = true) }
+    }
+
     suspend fun loadLiveTvFirstPage(forceRefresh: Boolean) {
         try {
             val page = fetchCatalogPage(
                 manifestUrl = manifestUrl,
                 type = SPORTS_CATALOG_TYPE,
                 catalogId = SportsAddon.CATALOG_NETWORKS,
+                genre = liveTvGenre,
                 search = liveTvSearch,
                 maxItems = LIVE_TV_PAGE_ITEMS,
                 forceRefresh = forceRefresh,
@@ -271,6 +320,7 @@ fun SportsScreen(
                 manifestUrl = manifestUrl,
                 type = SPORTS_CATALOG_TYPE,
                 catalogId = SportsAddon.CATALOG_NETWORKS,
+                genre = liveTvGenre,
                 search = liveTvSearch,
                 skip = skip,
                 maxItems = LIVE_TV_PAGE_ITEMS,
@@ -289,8 +339,8 @@ fun SportsScreen(
         }
     }
 
-    LaunchedEffect(isLiveTv, liveTvSearch, manifestUrl, reloadToken) {
-        if (!isLiveTv) return@LaunchedEffect
+    LaunchedEffect(isLiveTv, liveTvSearch, liveTvGenre, showingFavorites, manifestUrl, reloadToken) {
+        if (!isLiveTv || showingFavorites || showingPlaylists) return@LaunchedEffect
         if (liveTvSearch != null) delay(LIVE_TV_SEARCH_DEBOUNCE_MS)
         liveTvLoading = true
         liveTvNextSkip = null
@@ -340,6 +390,59 @@ fun SportsScreen(
 
     // Keep the Live Now row fresh while the Sports tab is on screen.
     val screenActive = LocalScreenActive.current
+
+    // ESPN fixtures and scores for the selected sport (every league on All), refreshed every minute.
+    var scores by remember { mutableStateOf<List<SportsScoreEvent>>(emptyList()) }
+    var scoresNowMs by remember { mutableStateOf(nowEpochMs()) }
+    val scoresSportKey = if (selectedFilter == SportFilter.All) null else selectedFilter.sportKey
+    val showScores = !isLiveTv &&
+        (selectedFilter == SportFilter.All || EspnLeagues.any { it.sportKey == scoresSportKey })
+    LaunchedEffect(showScores, scoresSportKey, reloadToken, screenActive) {
+        if (!showScores) {
+            scores = emptyList()
+            return@LaunchedEffect
+        }
+        if (!screenActive) return@LaunchedEffect
+        var force = reloadToken > 0
+        while (true) {
+            scoresNowMs = nowEpochMs()
+            scores = SportsScoresRepository.load(scoresSportKey, scoresNowMs, forceRefresh = force).take(SCORES_MAX_ITEMS)
+            force = true
+            delay(SCORES_REFRESH_MS)
+        }
+    }
+    val findingStreamText = stringResource(Res.string.sports_score_finding)
+    val noStreamText = stringResource(Res.string.sports_score_no_stream)
+    fun openScore(event: SportsScoreEvent) {
+        scope.launch {
+            event.findStream(rows.flatMap { it.items })?.let { item ->
+                onPosterClick?.invoke(item)
+                return@launch
+            }
+            NuvioToastController.show(findingStreamText)
+            val query = event.home.nameKeys().firstOrNull() ?: event.home.shortName
+            for (catalogId in listOf(SportsAddon.CATALOG_LIVE, SportsAddon.CATALOG_UPCOMING)) {
+                val page = try {
+                    fetchCatalogPage(
+                        manifestUrl = manifestUrl,
+                        type = SPORTS_CATALOG_TYPE,
+                        catalogId = catalogId,
+                        search = query,
+                        maxItems = 50,
+                    )
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Throwable) {
+                    null
+                } ?: continue
+                event.findStream(page.items)?.let { item ->
+                    onPosterClick?.invoke(item)
+                    return@launch
+                }
+            }
+            NuvioToastController.show(noStreamText)
+        }
+    }
     LaunchedEffect(specs, manifestUrl, screenActive) {
         if (!screenActive) return@LaunchedEffect
         val liveSpec = specs.firstOrNull { it.isLive } ?: return@LaunchedEffect
@@ -406,16 +509,65 @@ fun SportsScreen(
                         )
                     }
                 }
+                if (showScores && scores.isNotEmpty()) {
+                    item(key = "sports_scores") {
+                        SportsScoresSection(
+                            events = scores,
+                            nowMs = scoresNowMs,
+                            sectionPadding = sectionPadding,
+                            onEventClick = ::openScore,
+                        )
+                    }
+                }
+                if (selectedFilter == SportFilter.All && favoriteEntries.isNotEmpty()) {
+                    item(key = "sports_favorites") {
+                        SportsRowSection(
+                            row = SportsRow(
+                                spec = SportsRowSpec(
+                                    key = "favorites",
+                                    title = stringResource(Res.string.sports_favorites_title),
+                                    catalogId = SportsAddon.CATALOG_NETWORKS,
+                                ),
+                                items = favoriteEntries.map { it.toMetaPreview() },
+                                hasMore = false,
+                                supportsPagination = false,
+                            ),
+                            sectionPadding = sectionPadding,
+                            onViewAllClick = null,
+                            onPosterClick = onPosterClick,
+                            onPosterLongClick = onPosterLongClick,
+                        )
+                    }
+                }
                 if (isLiveTv) {
                     liveTvContent(
-                        items = liveTvItems,
+                        items = if (showingFavorites) favoriteItems else liveTvItems,
                         query = liveTvQuery,
                         onQueryChange = { liveTvQuery = it },
-                        showSearch = liveTvSupportsSearch,
-                        isLoading = liveTvLoading,
-                        isLoadingMore = liveTvLoadingMore,
-                        isError = liveTvFailed,
-                        hasMore = liveTvNextSkip != null,
+                        showSearch = liveTvSupportsSearch || showingFavorites || showingPlaylists,
+                        categories = liveTvCategories,
+                        selectedCategory = liveTvCategory,
+                        onCategorySelected = { liveTvCategory = it },
+                        favoriteKeys = favoriteKeys,
+                        onToggleFavorite = SportsFavoritesRepository::toggle,
+                        customContent = if (showingPlaylists) {
+                            {
+                                userPlaylistsContent(
+                                    state = playlistsState,
+                                    playlists = userPlaylists,
+                                    query = liveTvQuery,
+                                    columns = liveTvColumns,
+                                    sectionPadding = sectionPadding,
+                                    onPlay = { playlist, channel -> onPlayUserChannel?.invoke(playlist, channel) },
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        isLoading = liveTvLoading && !showingFavorites,
+                        isLoadingMore = liveTvLoadingMore && !showingFavorites,
+                        isError = liveTvFailed && !showingFavorites,
+                        hasMore = liveTvNextSkip != null && !showingFavorites,
                         columns = liveTvColumns,
                         sectionPadding = sectionPadding,
                         onLoadMore = { scope.launch { loadMoreLiveTv() } },
@@ -728,6 +880,47 @@ private fun SportChip(
     }
 }
 
+@Composable
+private fun LiveTvCategoryChips(
+    categories: List<String>,
+    selected: String?,
+    onSelected: (String?) -> Unit,
+    contentPadding: PaddingValues,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(contentPadding)
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SportChip(
+            label = stringResource(Res.string.sports_live_tv_all_channels),
+            isSelected = selected == null,
+            onClick = { onSelected(null) },
+        )
+        SportChip(
+            label = stringResource(Res.string.sports_live_tv_favorites),
+            isSelected = selected == FAVORITES_CATEGORY,
+            onClick = { onSelected(FAVORITES_CATEGORY) },
+            icon = Icons.Rounded.Star,
+        )
+        SportChip(
+            label = stringResource(Res.string.sports_live_tv_my_playlists),
+            isSelected = selected == MY_PLAYLISTS_CATEGORY,
+            onClick = { onSelected(MY_PLAYLISTS_CATEGORY) },
+        )
+        categories.forEach { category ->
+            SportChip(
+                label = category,
+                isSelected = selected == category,
+                onClick = { onSelected(category) },
+            )
+        }
+    }
+}
+
 private fun AddonCatalog.supportsSearchExtra(): Boolean =
     extra.any { property -> property.name.equals("search", ignoreCase = true) }
 
@@ -745,6 +938,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.liveTvContent(
     query: String,
     onQueryChange: (String) -> Unit,
     showSearch: Boolean,
+    categories: List<String>,
+    selectedCategory: String?,
+    onCategorySelected: (String?) -> Unit,
+    favoriteKeys: Set<String>,
+    onToggleFavorite: (MetaPreview) -> Unit,
+    customContent: (androidx.compose.foundation.lazy.LazyListScope.() -> Unit)? = null,
     isLoading: Boolean,
     isLoadingMore: Boolean,
     isError: Boolean,
@@ -766,6 +965,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.liveTvContent(
             )
         }
     }
+    item(key = "live_tv_categories") {
+        LiveTvCategoryChips(
+            categories = categories,
+            selected = selectedCategory,
+            onSelected = onCategorySelected,
+            contentPadding = PaddingValues(horizontal = sectionPadding),
+        )
+    }
+    if (customContent != null) {
+        customContent()
+        return
+    }
     if (items.isEmpty()) {
         item(key = "live_tv_state") {
             if (isLoading || isError) {
@@ -776,7 +987,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.liveTvContent(
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        text = stringResource(Res.string.sports_live_tv_empty),
+                        text = stringResource(
+                            if (selectedCategory == FAVORITES_CATEGORY) {
+                                Res.string.sports_live_tv_favorites_empty
+                            } else {
+                                Res.string.sports_live_tv_empty
+                            },
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
@@ -804,6 +1021,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.liveTvContent(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = onPosterClick?.let { { it(item) } },
                             onLongClick = onPosterLongClick?.let { { it(item) } },
+                        )
+                        SportsFavoriteToggle(
+                            isFavorite = item.stableKey() in favoriteKeys,
+                            onToggle = { onToggleFavorite(item) },
+                            focusId = "live_tv_favorite_${item.stableKey()}",
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
                         )
                     }
                 }

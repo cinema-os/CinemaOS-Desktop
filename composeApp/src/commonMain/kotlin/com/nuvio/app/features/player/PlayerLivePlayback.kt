@@ -33,7 +33,7 @@ internal fun isLiveSportsContent(
     episodeNumber: Int?,
 ): Boolean {
     val ids = listOfNotNull(videoId, parentMetaId).filter { it.isNotBlank() }
-    if (ids.none(::isSportsVideoId)) return false
+    if (ids.none { isSportsVideoId(it) || it.startsWith(com.nuvio.app.features.sports.USER_IPTV_ID_PREFIX) }) return false
     if (parentMetaType.equals("series", ignoreCase = true) || contentType.equals("series", ignoreCase = true)) return false
     if (seasonNumber != null && episodeNumber != null) return false
     if (ids.any { it.contains("replay", ignoreCase = true) }) return false
