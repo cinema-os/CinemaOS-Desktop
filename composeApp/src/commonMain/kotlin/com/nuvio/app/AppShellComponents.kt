@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Sensors
 import nuvio.composeapp.generated.resources.calendar_my_shows_shortcut
 import nuvio.composeapp.generated.resources.calendar_title
 import nuvio.composeapp.generated.resources.providers_row_title
@@ -116,6 +117,7 @@ import kotlinx.coroutines.flow.Flow
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_nav_home
 import nuvio.composeapp.generated.resources.compose_nav_library
+import nuvio.composeapp.generated.resources.compose_nav_sports
 import nuvio.composeapp.generated.resources.compose_nav_profile
 import nuvio.composeapp.generated.resources.compose_nav_anime
 import nuvio.composeapp.generated.resources.compose_nav_search
@@ -940,6 +942,24 @@ internal fun DesktopHoverSidebar(
                         modifier = Modifier.size(DesktopSidebarIconSize),
                         tint = color,
                     )
+                }
+                val sidebarHiddenPages by com.nuvio.app.features.settings.ThemeSettingsRepository.hiddenNavigationPages
+                    .collectAsStateWithLifecycle()
+                if ("Sports" !in sidebarHiddenPages) {
+                    DesktopSidebarItem(
+                        id = "sidebar_live_tv",
+                        label = stringResource(Res.string.compose_nav_sports),
+                        selected = selectedTab == AppScreenTab.Sports,
+                        expanded = sidebarExpanded,
+                        onClick = { selectTab(AppScreenTab.Sports) },
+                    ) { color ->
+                        Icon(
+                            imageVector = Icons.Filled.Sensors,
+                            contentDescription = stringResource(Res.string.compose_nav_sports),
+                            modifier = Modifier.size(DesktopSidebarIconSize),
+                            tint = color,
+                        )
+                    }
                 }
                 listOfNotNull(
                     Triple(Res.string.providers_row_title, Icons.Filled.LiveTv, onProvidersClick),

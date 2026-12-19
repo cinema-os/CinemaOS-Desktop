@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.rounded.GridView
 import nuvio.composeapp.generated.resources.calendar_my_shows_shortcut
 import nuvio.composeapp.generated.resources.calendar_title
@@ -77,6 +78,7 @@ import nuvio.composeapp.generated.resources.compose_nav_anime
 import nuvio.composeapp.generated.resources.nav_browse
 import nuvio.composeapp.generated.resources.compose_nav_home
 import nuvio.composeapp.generated.resources.compose_nav_library
+import nuvio.composeapp.generated.resources.compose_nav_sports
 import nuvio.composeapp.generated.resources.compose_nav_profile
 import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.compose_nav_settings
@@ -232,6 +234,12 @@ internal fun MainTabsDestination(
                     onClick = { selectTab(AppScreenTab.Library) },
                     drawable = Res.drawable.sidebar_library,
                     label = stringResource(Res.string.compose_nav_library),
+                ))
+                if (useDesktopTopBar && "Sports" !in hiddenPages) add(FloatingNavigationItem(
+                    selected = !providerPageOpen && selectedTab == AppScreenTab.Sports,
+                    onClick = { selectTab(AppScreenTab.Sports) },
+                    icon = Icons.Filled.Sensors,
+                    label = stringResource(Res.string.compose_nav_sports),
                 ))
                 if (useDesktopTopBar) {
                     val providersLabel = stringResource(Res.string.providers_row_title)
@@ -467,6 +475,7 @@ internal fun MainTabsDestination(
                             if ("Anime" !in hiddenPages) add("top_nav_anime")
                             if ("Search" !in hiddenPages) add("top_nav_search")
                             if ("Library" !in hiddenPages) add("top_nav_library")
+                            if ("Sports" !in hiddenPages) add("top_nav_sports")
                             add("top_nav_browse")
                             add("top_nav_settings")
                         },
