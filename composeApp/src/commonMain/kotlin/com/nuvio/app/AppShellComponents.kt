@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.MusicNote
 import nuvio.composeapp.generated.resources.calendar_my_shows_shortcut
 import nuvio.composeapp.generated.resources.calendar_title
 import nuvio.composeapp.generated.resources.providers_row_title
@@ -118,6 +119,7 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_nav_home
 import nuvio.composeapp.generated.resources.compose_nav_library
 import nuvio.composeapp.generated.resources.compose_nav_sports
+import nuvio.composeapp.generated.resources.music_title
 import nuvio.composeapp.generated.resources.compose_nav_profile
 import nuvio.composeapp.generated.resources.compose_nav_anime
 import nuvio.composeapp.generated.resources.compose_nav_search
@@ -195,6 +197,7 @@ internal data class AppTabActions(
     val onProvidersClick: (() -> Unit)? = null,
     val onProviderClick: ((com.nuvio.app.features.providers.StreamingProvider) -> Unit)? = null,
     val onCalendarClick: () -> Unit = {},
+    val onMusicClick: () -> Unit = {},
     val onMyShowsCalendarClick: () -> Unit = {},
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
@@ -301,6 +304,7 @@ internal fun AppTabHost(
                     onPosterClick = actions.onPosterClick,
                     onPosterLongClick = actions.onPosterLongClick,
                     onPlayUserChannel = actions.onPlayUserChannel,
+                    onMusicClick = actions.onMusicClick,
                 )
             }
 
@@ -784,6 +788,7 @@ internal fun DesktopHoverSidebar(
     onCalendarClick: () -> Unit,
     onMyShowsCalendarClick: (() -> Unit)? = null,
     onProvidersClick: () -> Unit,
+    onMusicClick: () -> Unit = {},
     profileStackVisible: Boolean = false,
     onProfileStackVisibleChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -959,6 +964,18 @@ internal fun DesktopHoverSidebar(
                             modifier = Modifier.size(DesktopSidebarIconSize),
                             tint = color,
                         )
+                    }
+                }
+                if ("Music" !in sidebarHiddenPages) {
+                    val musicLabel = stringResource(Res.string.music_title)
+                    DesktopSidebarItem(
+                        id = "sidebar_music",
+                        label = musicLabel,
+                        selected = false,
+                        expanded = sidebarExpanded,
+                        onClick = onMusicClick,
+                    ) { color ->
+                        Icon(Icons.Filled.MusicNote, musicLabel, Modifier.size(DesktopSidebarIconSize), tint = color)
                     }
                 }
                 listOfNotNull(

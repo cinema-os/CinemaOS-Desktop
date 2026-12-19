@@ -10,6 +10,10 @@ internal interface NativePlayerEventSink {
     fun onPlayerLog(prefix: String, level: Int, text: String)
 }
 
+internal interface NativeMusicSink {
+    fun onMusicMessage(message: String)
+}
+
 internal object NativePlayerBridge {
     private val windowsNativeRuntimeDependencyNames = listOf(
         "vcruntime140.dll",
@@ -53,6 +57,22 @@ internal object NativePlayerBridge {
      * main() calls. Approach from skoruppa's linux-webkitgtk branch.
      */
     external fun initGtkEarly(): Boolean
+
+    /** Music window (Linux for now): YouTube's official player in a small window of its own. */
+    external fun musicOpen(
+        html: String,
+        baseUri: String,
+        title: String,
+        width: Int,
+        height: Int,
+        sink: NativeMusicSink,
+    ): Boolean
+
+    external fun musicEval(script: String)
+
+    external fun musicPresent()
+
+    external fun musicClose()
 
     external fun create(
         hostViewPtr: Long,

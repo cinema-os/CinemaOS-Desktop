@@ -29,6 +29,7 @@ internal val navigationSavedStateConfiguration = SavedStateConfiguration {
             subclass(TabsRoute::class, TabsRoute.serializer())
             subclass(DetailRoute::class, DetailRoute.serializer())
             subclass(PersonDetailRoute::class, PersonDetailRoute.serializer())
+            subclass(MusicRoute::class, MusicRoute.serializer())
             subclass(EntityBrowseRoute::class, EntityBrowseRoute.serializer())
             subclass(MovieCollectionRoute::class, MovieCollectionRoute.serializer())
             subclass(DiscoverCalendarRoute::class, DiscoverCalendarRoute.serializer())

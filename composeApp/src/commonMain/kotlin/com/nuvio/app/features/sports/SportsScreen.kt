@@ -1,5 +1,6 @@
 package com.nuvio.app.features.sports
 
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -80,6 +81,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.music_title
 import nuvio.composeapp.generated.resources.sports_favorites_title
 import nuvio.composeapp.generated.resources.sports_live_tv_all_channels
 import nuvio.composeapp.generated.resources.sports_live_tv_favorites
@@ -208,6 +210,7 @@ fun SportsScreen(
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     onPlayUserChannel: ((UserPlaylist, UserIptvChannel) -> Unit)? = null,
+    onMusicClick: (() -> Unit)? = null,
 ) {
     val addonsState by AddonRepository.uiState.collectAsStateWithLifecycle()
     val sportsAddon = remember(addonsState.addons) { addonsState.addons.firstOrNull { it.isSportsAddon() } }
@@ -489,6 +492,16 @@ fun SportsScreen(
                     NuvioScreenHeader(
                         title = stringResource(Res.string.compose_nav_sports),
                         modifier = Modifier.padding(horizontal = sectionPadding),
+                        actions = {
+                            if (onMusicClick != null) {
+                                androidx.compose.material3.IconButton(onClick = onMusicClick) {
+                                    androidx.compose.material3.Icon(
+                                        imageVector = androidx.compose.material.icons.Icons.Rounded.MusicNote,
+                                        contentDescription = stringResource(Res.string.music_title),
+                                    )
+                                }
+                            }
+                        },
                     )
                 }
                 item(key = "sports_filters") {

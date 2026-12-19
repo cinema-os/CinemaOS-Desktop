@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.rounded.GridView
 import nuvio.composeapp.generated.resources.calendar_my_shows_shortcut
 import nuvio.composeapp.generated.resources.calendar_title
@@ -79,6 +80,7 @@ import nuvio.composeapp.generated.resources.nav_browse
 import nuvio.composeapp.generated.resources.compose_nav_home
 import nuvio.composeapp.generated.resources.compose_nav_library
 import nuvio.composeapp.generated.resources.compose_nav_sports
+import nuvio.composeapp.generated.resources.music_title
 import nuvio.composeapp.generated.resources.compose_nav_profile
 import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.compose_nav_settings
@@ -240,6 +242,12 @@ internal fun MainTabsDestination(
                     onClick = { selectTab(AppScreenTab.Sports) },
                     icon = Icons.Filled.Sensors,
                     label = stringResource(Res.string.compose_nav_sports),
+                ))
+                if (useDesktopTopBar && "Music" !in hiddenPages) add(FloatingNavigationItem(
+                    selected = false,
+                    onClick = tabActions.onMusicClick,
+                    icon = Icons.Filled.MusicNote,
+                    label = stringResource(Res.string.music_title),
                 ))
                 if (useDesktopTopBar) {
                     val providersLabel = stringResource(Res.string.providers_row_title)
@@ -419,6 +427,7 @@ internal fun MainTabsDestination(
                         onAddProfileRequested = onAddProfileRequested,
                         onProvidersClick = { tabActions.onProvidersClick?.invoke() },
                         onCalendarClick = tabActions.onCalendarClick,
+                        onMusicClick = tabActions.onMusicClick,
                         onMyShowsCalendarClick = tabActions.onMyShowsCalendarClick.takeIf { showMyShowsCalendar },
                         modifier = Modifier.align(Alignment.CenterStart),
                     )
@@ -476,6 +485,7 @@ internal fun MainTabsDestination(
                             if ("Search" !in hiddenPages) add("top_nav_search")
                             if ("Library" !in hiddenPages) add("top_nav_library")
                             if ("Sports" !in hiddenPages) add("top_nav_sports")
+                            if ("Music" !in hiddenPages) add("top_nav_music")
                             add("top_nav_browse")
                             add("top_nav_settings")
                         },
@@ -511,6 +521,7 @@ private fun DesktopHoverSidebarHost(
     onCalendarClick: () -> Unit,
     onMyShowsCalendarClick: (() -> Unit)?,
     onProvidersClick: () -> Unit,
+    onMusicClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val sidebarHoverSource = remember { MutableInteractionSource() }
@@ -540,6 +551,7 @@ private fun DesktopHoverSidebarHost(
         onCalendarClick = onCalendarClick,
         onMyShowsCalendarClick = onMyShowsCalendarClick,
         onProvidersClick = onProvidersClick,
+        onMusicClick = onMusicClick,
         profileStackVisible = isProfileStackVisible,
         onProfileStackVisibleChange = { isProfileStackVisible = it },
         modifier = modifier,

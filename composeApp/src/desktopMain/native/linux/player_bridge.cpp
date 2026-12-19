@@ -2405,5 +2405,143 @@ JNIEXPORT void JNICALL NP(setWindowAspectRatio)(JNIEnv *, jobject, jlong, jfloat
 JNIEXPORT void JNICALL NP(layoutNativeSubviews)(JNIEnv *, jobject, jlong) {}
 JNIEXPORT void JNICALL NP(reparentSurfaceNative)(JNIEnv *, jobject, jlong, jlong) {}
 
+// ---- Music window: YouTube's official embedded player -------------------
+// Songs play in YouTube's own IFrame player, in a small window of its own that
+// stays visible while it plays. The page talks to Kotlin through the "music"
+// script message handler; Kotlin drives it by evaluating the page's cm* calls.
+struct MusicWindow {
+    GtkWidget *win = nullptr;
+    WebKitWebView *view = nullptr;
+};
+MusicWindow gMusic;
+std::mutex gMusicSinkMutex;
+jobject gMusicSink = nullptr;
+jmethodID gMusicMethod = nullptr;
+
+void musicDeliver(const std::string &message) {
+    JNIEnv *env = attachGtkThread();
+    if (!env) return;
+    std::lock_guard<std::mutex> lock(gMusicSinkMutex);
+    if (!gMusicSink || !gMusicMethod) return;
+    jstring jmsg = env->NewStringUTF(message.c_str());
+    env->CallVoidMethod(gMusicSink, gMusicMethod, jmsg);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (jmsg) env->DeleteLocalRef(jmsg);
+}
+
+void musicDestroyOnGtk() {
+    if (gMusic.win) {
+        GtkWidget *win = gMusic.win;
+        gMusic.win = nullptr;
+        gMusic.view = nullptr;
+        gtk_widget_destroy(win);
+    }
+}
+
+JNIEXPORT jboolean JNICALL NP(musicOpen)(JNIEnv *env, jobject, jstring html, jstring baseUri,
+                                         jstring title, jint width, jint height, jobject sink) {
+    ensureGtk();
+    if (!gGtkReady.load()) return JNI_FALSE;
+    {
+        std::lock_guard<std::mutex> lock(gMusicSinkMutex);
+        if (gMusicSink) env->DeleteGlobalRef(gMusicSink);
+        gMusicSink = sink ? env->NewGlobalRef(sink) : nullptr;
+        gMusicMethod = nullptr;
+        if (sink) {
+            jclass cls = env->GetObjectClass(sink);
+            gMusicMethod = env->GetMethodID(cls, "onMusicMessage", "(Ljava/lang/String;)V");
+            env->DeleteLocalRef(cls);
+            if (env->ExceptionCheck()) env->ExceptionClear();
+        }
+    }
+    std::string page = jstringToUtf8(env, html);
+    std::string base = jstringToUtf8(env, baseUri);
+    std::string name = jstringToUtf8(env, title);
+    bool ok = false;
+    gtkSync([&] {
+        musicDestroyOnGtk();
+        // Same opt-outs as the player overlay; they must be in place before
+        // WebKit's processes spawn (no-ops when already set).
+        setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 0);
+        GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+        gtk_window_set_title(GTK_WINDOW(win), name.c_str());
+        gtk_window_set_default_size(GTK_WINDOW(win), width > 0 ? width : 480, height > 0 ? height : 270);
+
+        WebKitUserContentManager *ucm = webkit_user_content_manager_new();
+        webkit_user_content_manager_register_script_message_handler(ucm, "music");
+        g_signal_connect(ucm, "script-message-received::music",
+                         G_CALLBACK(+[](WebKitUserContentManager *, WebKitJavascriptResult *js, gpointer) {
+                             JSCValue *value = webkit_javascript_result_get_js_value(js);
+                             if (!value || !jsc_value_is_string(value)) return;
+                             char *text = jsc_value_to_string(value);
+                             if (text) {
+                                 musicDeliver(text);
+                                 g_free(text);
+                             }
+                         }),
+                         nullptr);
+        // Playback starts when the person picks a song in the app, which WebKit
+        // cannot see as a gesture inside this page; allow it to start.
+        WebKitWebsitePolicies *policies =
+            webkit_website_policies_new_with_policies("autoplay", WEBKIT_AUTOPLAY_ALLOW, nullptr);
+        WebKitWebView *wv = WEBKIT_WEB_VIEW(g_object_new(WEBKIT_TYPE_WEB_VIEW,
+                                                         "user-content-manager", ucm,
+                                                         "website-policies", policies,
+                                                         nullptr));
+        g_object_unref(policies);
+        g_object_unref(ucm);
+        WebKitSettings *settings = webkit_web_view_get_settings(wv);
+        webkit_settings_set_media_playback_requires_user_gesture(settings, FALSE);
+        webkit_settings_set_enable_write_console_messages_to_stdout(settings, nuvioDebug() ? TRUE : FALSE);
+        GdkRGBA black = {0.0, 0.0, 0.0, 1.0};
+        webkit_web_view_set_background_color(wv, &black);
+        g_signal_connect(win, "delete-event",
+                         G_CALLBACK(+[](GtkWidget *, GdkEvent *, gpointer) -> gboolean {
+                             musicDeliver("{\"type\":\"closed\"}");
+                             musicDestroyOnGtk();
+                             return TRUE;
+                         }),
+                         nullptr);
+        gtk_container_add(GTK_CONTAINER(win), GTK_WIDGET(wv));
+        webkit_web_view_load_html(wv, page.c_str(), base.c_str());
+        gtk_widget_show_all(win);
+        gMusic.win = win;
+        gMusic.view = wv;
+        ok = true;
+    });
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL NP(musicEval)(JNIEnv *env, jobject, jstring script) {
+    if (!gGtkReady.load()) return;
+    auto *js = new std::string(jstringToUtf8(env, script));
+    g_main_context_invoke(nullptr,
+                          +[](gpointer data) -> gboolean {
+                              auto *s = static_cast<std::string *>(data);
+                              if (gMusic.view) evalJs(gMusic.view, *s);
+                              delete s;
+                              return G_SOURCE_REMOVE;
+                          },
+                          js);
+}
+
+JNIEXPORT void JNICALL NP(musicPresent)(JNIEnv *, jobject) {
+    if (!gGtkReady.load()) return;
+    g_main_context_invoke(nullptr,
+                          +[](gpointer) -> gboolean {
+                              if (gMusic.win) gtk_window_present(GTK_WINDOW(gMusic.win));
+                              return G_SOURCE_REMOVE;
+                          },
+                          nullptr);
+}
+
+JNIEXPORT void JNICALL NP(musicClose)(JNIEnv *env, jobject) {
+    if (gGtkReady.load()) gtkSync([] { musicDestroyOnGtk(); });
+    std::lock_guard<std::mutex> lock(gMusicSinkMutex);
+    if (gMusicSink) env->DeleteGlobalRef(gMusicSink);
+    gMusicSink = nullptr;
+    gMusicMethod = nullptr;
+}
+
 #undef NP
 } // extern "C"

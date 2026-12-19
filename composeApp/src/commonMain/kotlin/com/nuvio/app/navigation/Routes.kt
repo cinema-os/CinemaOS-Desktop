@@ -34,6 +34,12 @@ sealed interface SettingsDestinationRoute : AppRoute {
 data object TabsRoute : AppRoute
 
 @Serializable
+data object MusicRoute : AppRoute {
+    override val title: String
+        get() = "Music"
+}
+
+@Serializable
 data class DetailRoute(
     val type: String,
     val id: String,

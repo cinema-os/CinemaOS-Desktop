@@ -52,6 +52,11 @@ internal fun PlayerScreen(
     sourceAutoSelected: Boolean = false,
     openSourcesOnStart: Boolean = false,
 ) {
+    // Music and video never play together: music pauses while the video player is open.
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        com.nuvio.app.features.music.MusicPlayer.onVideoPlaybackActive(true)
+        onDispose { com.nuvio.app.features.music.MusicPlayer.onVideoPlaybackActive(false) }
+    }
     // Live sports items save no watch progress, so record them for "Recently watched" at playback start.
     androidx.compose.runtime.LaunchedEffect(parentMetaId, videoId) {
         if (

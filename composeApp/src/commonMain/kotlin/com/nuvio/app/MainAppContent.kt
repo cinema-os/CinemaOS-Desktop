@@ -1656,6 +1656,7 @@ internal fun MainAppContent(
                                 },
                                 onMyShowsCalendarClick = { navController.navigate(CalendarRoute(myShowsCalendarTitle, openMyShows = true)) },
                                 onCalendarClick = { navController.navigate(CalendarRoute(calendarTitle)) },
+                                onMusicClick = { navController.navigate(MusicRoute) },
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
                                 onSwitchProfile = onSwitchProfile,
@@ -1760,6 +1761,12 @@ internal fun MainAppContent(
                         onPlayManually = onPlayManually,
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                    )
+                }
+                entry<MusicRoute> {
+                    com.nuvio.app.features.music.MusicScreen(
+                        modifier = Modifier.fillMaxSize(),
+                        onBack = { navController.popBackStack() },
                     )
                 }
                 entry<PersonDetailRoute> { route ->
