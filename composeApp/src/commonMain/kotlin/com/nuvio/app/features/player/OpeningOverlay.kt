@@ -9,9 +9,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -54,6 +56,7 @@ import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.centeredVerticalBarPadding
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_close
+import nuvio.composeapp.generated.resources.streams_search_progress
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -67,6 +70,7 @@ internal fun OpeningOverlay(
     message: String? = null,
     progress: Float? = null,
     showLoadingIndicator: Boolean = true,
+    searchProgress: SourceSearchProgress? = null,
     spinnerOnly: Boolean = false,
 ) {
     if (spinnerOnly) {
@@ -225,7 +229,7 @@ internal fun OpeningOverlay(
                         label = "openingLoadingMessage",
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(40.dp),
+                            .height(if (searchProgress != null) 26.dp else 40.dp),
                     ) { loadingMessage ->
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             if (loadingMessage != null) {
@@ -242,6 +246,7 @@ internal fun OpeningOverlay(
                             }
                         }
                     }
+                    if (searchProgress != null) SourceSearchProgressBar(searchProgress)
                     if (showHorizontalProgress) {
                         Spacer(modifier = Modifier.height(10.dp))
                         Box(
@@ -279,5 +284,60 @@ internal fun OpeningOverlay(
                 statusContent.placeRelative((constraints.maxWidth - statusContent.width) / 2, statusTop)
             }
         }
+    }
+}
+
+/** How far the source search is, drawn under the loading status: one segment per source. */
+internal data class SourceSearchProgress(val segments: List<Segment>, val links: Int) {
+    enum class Segment { Searching, Found, Empty }
+
+    val checked: Int get() = segments.count { it != Segment.Searching }
+}
+
+@Composable
+private fun SourceSearchProgressBar(progress: SourceSearchProgress) {
+    val pulse = rememberInfiniteTransition(label = "sourceSearchPulse")
+    val searchingAlpha by pulse.animateFloat(
+        initialValue = 0.16f,
+        targetValue = 0.42f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "sourceSearchPulseAlpha",
+    )
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.width(240.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            progress.segments.forEach { segment ->
+                val alpha = when (segment) {
+                    SourceSearchProgress.Segment.Searching -> searchingAlpha
+                    SourceSearchProgress.Segment.Found -> 0.95f
+                    SourceSearchProgress.Segment.Empty -> 0.1f
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(3.dp)
+                        .background(Color.White.copy(alpha = alpha), RoundedCornerShape(2.dp)),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(
+                Res.string.streams_search_progress,
+                progress.checked,
+                progress.segments.size,
+                progress.links,
+            ),
+            color = Color.White.copy(alpha = 0.5f),
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            style = MaterialTheme.typography.labelSmall,
+        )
     }
 }

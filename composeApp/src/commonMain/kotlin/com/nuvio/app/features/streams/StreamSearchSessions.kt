@@ -253,6 +253,9 @@ internal object StreamSearchSessions {
     }
 }
 
+/** The built-in sources that answer for anime; every other built-in source is for movies and TV. */
+private val ANIME_NATIVE_IDS = setOf("cinemaos-animesalt", "cinemaos-anizone")
+
 /** Queries every addon, server and plugin scraper of [targets] in parallel and reports each result. */
 private fun CoroutineScope.launchStreamSearchTasks(
     targets: StreamSearchTargets,
@@ -309,12 +312,17 @@ private fun CoroutineScope.launchStreamSearchTasks(
             val nativeId = tmdbId.await() ?: contentId
             if (!nativeId.all(Char::isDigit)) log.w { "No TMDB id for $contentId; built-in sources need one" }
             val anime = if (nativeId.all(Char::isDigit)) {
-                async { runCatchingUnlessCancelled { NativeCinemaSources.isAnimeTmdb(nativeId) }.getOrDefault(false) }
+                async { runCatchingUnlessCancelled { NativeCinemaSources.isAnimeTmdb(nativeId, targets.type) }.getOrDefault(false) }
             } else {
                 null
             }
             // Desktop: every built-in source runs at the same time, so one slow site (Movy) cannot hold up the rest.
             for (target in targets.nativeProviders) launch {
+                // Anime titles belong to the anime sources: a movie / TV source is not even asked for one.
+                if (anime?.await() == true && target.provider.id !in ANIME_NATIVE_IDS) {
+                    onCompletion(StreamLoadCompletion.PluginScraper(addonId = target.addonId, streams = emptyList(), error = null))
+                    return@launch
+                }
                 val results = runCatchingUnlessCancelled {
                     withTimeoutOrNull(target.provider.budgetMs) {
                         NativeCinemaSources.fetch(
@@ -330,18 +338,11 @@ private fun CoroutineScope.launchStreamSearchTasks(
                     null
                 }.orEmpty()
                 log.i { "Native source ${target.addonName}: ${results.size} links" }
-                // Anime titles belong to the anime plugins (the native AnimeSalt source is the anime exception).
-                val dropped = results.isNotEmpty() && anime?.await() == true &&
-                    target.provider.id != "cinemaos-animesalt"
                 onCompletion(
                     StreamLoadCompletion.PluginScraper(
                         addonId = target.addonId,
-                        streams = if (dropped) {
-                            emptyList()
-                        } else {
-                            results.map { result ->
-                                result.toNativeStreamItem(target.addonName, target.addonId)
-                            }
+                        streams = results.map { result ->
+                            result.toNativeStreamItem(target.addonName, target.addonId)
                         },
                         error = null,
                     ),
@@ -369,7 +370,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
                 if (scraper.isAnimeScraper() && !isAnimeVideoId(contentId)) {
                     val id = tmdbId.await()
                     val anime = id != null && id.all(Char::isDigit) &&
-                        runCatchingUnlessCancelled { NativeCinemaSources.isAnimeTmdb(id) }.getOrDefault(false)
+                        runCatchingUnlessCancelled { NativeCinemaSources.isAnimeTmdb(id, targets.type) }.getOrDefault(false)
                     if (!anime) {
                         onCompletion(StreamLoadCompletion.PluginScraper(providerGroup.addonId, emptyList(), null))
                         return@launch

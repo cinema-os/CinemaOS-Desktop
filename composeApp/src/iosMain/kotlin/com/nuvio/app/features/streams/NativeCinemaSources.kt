@@ -13,5 +13,5 @@ actual object NativeCinemaSources {
         episode: Int?,
     ): List<PluginRuntimeResult> = emptyList()
 
-    actual suspend fun isAnimeTmdb(tmdbId: String): Boolean = false
+    actual suspend fun isAnimeTmdb(tmdbId: String, mediaType: String): Boolean = false
 }

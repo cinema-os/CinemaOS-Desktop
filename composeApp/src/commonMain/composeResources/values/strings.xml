@@ -1843,6 +1843,7 @@
     <string name="streams_fetching">Fetching…</string>
     <string name="streams_finding_source">Finding stream source</string>
     <string name="streams_fetching_from">Searching %1$s</string>
+    <string name="streams_search_progress">%1$d of %2$d sources checked  ·  %3$d links found</string>
     <string name="playback_show_loading_status">Show loading status</string>
     <string name="playback_show_loading_status_sub">Display step-by-step progress while the player is initializing.</string>
     <string name="player_loading_preparing">Preparing stream…</string>
