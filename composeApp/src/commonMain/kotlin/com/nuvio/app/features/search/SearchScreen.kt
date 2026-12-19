@@ -101,6 +101,7 @@ import com.nuvio.app.features.home.components.HomeCatalogRowSection
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.home.components.homeSectionHorizontalPaddingForWidth
 import com.nuvio.app.features.home.components.HomeSkeletonRow
+import com.nuvio.app.features.home.components.PosterGridSkeletonRow
 import com.nuvio.app.core.ui.posterGridColumnCountForCatalogWidth
 import com.nuvio.app.features.home.components.posterGridColumnCountForWidth
 import com.nuvio.app.isDesktop
@@ -126,6 +127,7 @@ import nuvio.composeapp.generated.resources.compose_search_empty_no_search_catal
 import nuvio.composeapp.generated.resources.compose_search_placeholder
 import nuvio.composeapp.generated.resources.compose_search_recent_searches
 import nuvio.composeapp.generated.resources.compose_search_remove_recent_search
+import nuvio.composeapp.generated.resources.search_keyboard_hint
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -135,6 +137,7 @@ fun SearchScreen(
     listState: LazyListState = rememberLazyListState(),
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    onPersonClick: ((SearchPersonResult) -> Unit)? = null,
     searchFocusRequestCount: Int = 0,
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
 ) {
@@ -183,6 +186,11 @@ fun SearchScreen(
     var observedOfflineState by remember { mutableStateOf(false) }
     val cubes = if (isDesktop) rememberCubesState() else null
     var trending by remember { mutableStateOf(emptyList<MetaPreview>()) }
+    var desktopTab by rememberSaveable { mutableStateOf(DesktopSearchTab.All) }
+    var people by remember { mutableStateOf(emptyList<SearchPersonResult>()) }
+    val desktopGroups = remember(uiState.sections) {
+        if (isDesktop) groupDesktopSearchResults(uiState.sections) else DesktopSearchGroups()
+    }
     ScreenActivityEffect(query.isBlank()) { active ->
         if (isDesktop && active && query.isBlank() && trending.isEmpty()) {
             trending = try {
@@ -238,6 +246,24 @@ fun SearchScreen(
                 query = normalizedQuery,
                 addons = addonsUiState.addons,
             )
+        }
+    }
+
+    ScreenActivityEffect(query) { screenActive ->
+        if (!isDesktop || !screenActive) return@ScreenActivityEffect
+        val normalizedQuery = query.trim()
+        desktopTab = DesktopSearchTab.All
+        if (normalizedQuery.length < 2) {
+            people = emptyList()
+            return@ScreenActivityEffect
+        }
+        delay(450)
+        people = try {
+            TmdbDiscoverService.searchPeople(normalizedQuery)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            emptyList()
         }
     }
 
@@ -360,6 +386,13 @@ fun SearchScreen(
                                     query = query,
                                     onQueryChange = { query = it },
                                     onDown = { focusManager.moveFocus(FocusDirection.Down) },
+                                    onSubmit = {
+                                        val submitted = query.trim()
+                                        if (submitted.isNotBlank()) {
+                                            SearchHistoryRepository.recordSearch(submitted)
+                                            focusManager.moveFocus(FocusDirection.Down)
+                                        }
+                                    },
                                     modifier = Modifier.focusRequester(focusRequester)
                                         .controllerFocusable(
                                             id = "desktop_search",
@@ -404,6 +437,14 @@ fun SearchScreen(
                                 } else {
                                     null
                                 },
+                            )
+                        }
+                        if (isDesktop && query.isEmpty()) {
+                            Text(
+                                text = stringResource(Res.string.search_keyboard_hint),
+                                modifier = Modifier.padding(start = 34.dp, end = 16.dp, top = 8.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.55f),
                             )
                         }
                         androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(14.dp))
@@ -470,22 +511,36 @@ fun SearchScreen(
                     val isWaitingForSearch = normalizedQuery.isNotBlank() && lastRequestedQuery != normalizedQuery
                     when {
                         isWaitingForSearch -> {
-                            items(2) {
-                                HomeSkeletonRow(
-                                    horizontalPadding = homeSectionPadding,
-                                )
+                            items(if (isDesktop) 3 else 2) {
+                                if (isDesktop) {
+                                    PosterGridSkeletonRow(
+                                        columns = discoverColumns,
+                                        modifier = Modifier.padding(horizontal = homeSectionPadding, vertical = 6.dp),
+                                    )
+                                } else {
+                                    HomeSkeletonRow(
+                                        horizontalPadding = homeSectionPadding,
+                                    )
+                                }
                             }
                         }
 
                         (uiState.isLoading || addonManifestsLoading) && uiState.sections.isEmpty() -> {
-                            items(2) {
-                                HomeSkeletonRow(
-                                    horizontalPadding = homeSectionPadding,
-                                )
+                            items(if (isDesktop) 3 else 2) {
+                                if (isDesktop) {
+                                    PosterGridSkeletonRow(
+                                        columns = discoverColumns,
+                                        modifier = Modifier.padding(horizontal = homeSectionPadding, vertical = 6.dp),
+                                    )
+                                } else {
+                                    HomeSkeletonRow(
+                                        horizontalPadding = homeSectionPadding,
+                                    )
+                                }
                             }
                         }
 
-                        uiState.sections.isEmpty() -> {
+                        uiState.sections.isEmpty() && !(isDesktop && people.isNotEmpty()) -> {
                             item {
                                 SearchEmptyStateCard(
                                     reason = uiState.emptyStateReason,
@@ -508,6 +563,27 @@ fun SearchScreen(
                                     modifier = Modifier.padding(horizontal = homeSectionPadding),
                                 )
                             }
+                        }
+
+                        isDesktop && (desktopGroups.titleCount > 0 || people.isNotEmpty()) -> {
+                            desktopSearchResults(
+                                query = normalizedQuery,
+                                groups = desktopGroups,
+                                people = people,
+                                selectedTab = desktopTab,
+                                onTabSelected = { tab ->
+                                    desktopTab = tab
+                                    focusManager.clearFocus()
+                                },
+                                columns = discoverColumns,
+                                isLoading = uiState.isLoading,
+                                horizontalPadding = homeSectionPadding,
+                                watchedKeys = watchedUiState.watchedKeys,
+                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                                onPosterClick = onPosterClick,
+                                onPosterLongClick = onPosterLongClick,
+                                onPersonClick = onPersonClick,
+                            )
                         }
 
                         else -> {
@@ -545,6 +621,7 @@ private fun DesktopSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     onDown: () -> Boolean,
+    onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -558,7 +635,21 @@ private fun DesktopSearchField(
         modifier = modifier.widthIn(max = 740.dp).fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
             .onPreviewKeyEvent { event ->
-                event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown && onDown()
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionDown -> onDown()
+                    Key.Enter, Key.NumPadEnter -> {
+                        onSubmit()
+                        true
+                    }
+                    Key.Escape -> if (query.isNotEmpty()) {
+                        onQueryChange("")
+                        true
+                    } else {
+                        false
+                    }
+                    else -> false
+                }
             }
             .semantics { contentDescription = placeholder },
         decorationBox = { input ->

@@ -1549,6 +1549,16 @@ internal fun MainAppContent(
                                 onPosterLongClick = { meta ->
                                     openPosterActions(PosterActionTarget(preview = meta))
                                 },
+                                onSearchPersonClick = { person ->
+                                    navController.navigate(
+                                        PersonDetailRoute(
+                                            personId = person.id,
+                                            personName = person.name,
+                                            personPhoto = person.photo,
+                                            preferCrew = person.department?.equals("Acting", ignoreCase = true) == false,
+                                        ),
+                                    )
+                                },
                                 onLibraryPosterClick = { item ->
                                     navController.navigate(
                                         DetailRoute(type = item.type, id = item.id, title = item.name),

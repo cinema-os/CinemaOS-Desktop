@@ -54,6 +54,35 @@ internal object TmdbDiscoverService {
             ?.results.orEmpty().mapNotNull { it.toPreview(isTv = false) }.take(12)
     }
 
+    /** People matching [query], most popular first. Adult profiles are excluded. */
+    suspend fun searchPeople(query: String): List<SearchPersonResult> = withContext(Dispatchers.Default) {
+        val normalized = query.trim()
+        if (normalized.length < 2) return@withContext emptyList()
+        val apiKey = TmdbSettingsRepository.effectiveApiKey()
+        val language = normalizeTmdbLanguage(TmdbSettingsRepository.snapshot().language)
+        fetch<TmdbPersonPage>(
+            "search/person",
+            apiKey,
+            mapOf("query" to normalized, "language" to language, "include_adult" to "false"),
+            throwOnFailure = true,
+        )?.results.orEmpty()
+            .filter { it.adult != true && it.name.isNotBlank() }
+            .sortedByDescending { it.popularity ?: 0.0 }
+            .map { person ->
+                SearchPersonResult(
+                    id = person.id,
+                    name = person.name,
+                    photo = person.profilePath.tmdbImage("w185"),
+                    department = person.knownForDepartment?.takeIf { it.isNotBlank() },
+                    knownFor = person.knownFor
+                        .mapNotNull { (it.title ?: it.name)?.takeIf { title -> title.isNotBlank() } }
+                        .take(2)
+                        .joinToString(", ")
+                        .takeIf { it.isNotBlank() },
+                )
+            }
+    }
+
     /** [skip] is the number of items already loaded; TMDB pages hold [TMDB_DISCOVER_PAGE_SIZE] items. */
     suspend fun discover(isTv: Boolean, filters: DiscoverFilters, skip: Int, isAnime: Boolean = false): CatalogPage =
         withContext(Dispatchers.Default) {
@@ -275,4 +304,29 @@ private data class TmdbDiscoverItem(
     @SerialName("vote_average") val voteAverage: Double? = null,
     @SerialName("vote_count") val voteCount: Int? = null,
     val popularity: Double? = null,
+)
+
+/** One TMDB person result shown in the desktop search People group. */
+data class SearchPersonResult(
+    val id: Int,
+    val name: String,
+    val photo: String?,
+    val department: String?,
+    val knownFor: String?,
+)
+
+@Serializable
+private data class TmdbPersonPage(
+    val results: List<TmdbPersonItem> = emptyList(),
+)
+
+@Serializable
+private data class TmdbPersonItem(
+    val id: Int,
+    val name: String = "",
+    val adult: Boolean? = null,
+    val popularity: Double? = null,
+    @SerialName("profile_path") val profilePath: String? = null,
+    @SerialName("known_for_department") val knownForDepartment: String? = null,
+    @SerialName("known_for") val knownFor: List<TmdbDiscoverItem> = emptyList(),
 )

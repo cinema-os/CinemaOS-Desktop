@@ -61,4 +61,14 @@
     <string name="discover_status_airing">Airing</string>
     <string name="discover_status_ended">Ended</string>
     <string name="discover_sort_trending">Trending</string>
+    <string name="search_tab_all">All</string>
+    <string name="search_tab_movies">Movies</string>
+    <string name="search_tab_series">Series</string>
+    <string name="search_tab_anime">Anime</string>
+    <string name="search_tab_other">More</string>
+    <string name="search_tab_people">People</string>
+    <string name="search_show_all">Show all %1$d</string>
+    <string name="search_searching_more">Searching more sources…</string>
+    <string name="search_results_summary">%1$d results for “%2$s”</string>
+    <string name="search_keyboard_hint">Type to search. Press Enter or ↓ to move into the results, Esc to clear.</string>
 </resources>
