@@ -281,9 +281,11 @@ fun SportsScreen(
     val liveTvGenre = liveTvCategory?.takeIf { it in liveTvCategories }
     LaunchedEffect(Unit) { UserPlaylistRepository.ensureLoaded() }
     val userPlaylists by UserPlaylistRepository.playlists.collectAsStateWithLifecycle()
+    // The built-in free catalogs come first, then the user's own playlists.
+    val livePlaylists = remember(userPlaylists) { BuiltInPlaylists + userPlaylists }
     val playlistsState = rememberUserPlaylistsState()
     if (selectedFilter == SportFilter.LiveTv && showingPlaylists) {
-        UserPlaylistsLoader(state = playlistsState, playlists = userPlaylists, query = liveTvQuery)
+        UserPlaylistsLoader(state = playlistsState, playlists = livePlaylists, query = liveTvQuery)
     }
     val favoriteItems = remember(favoriteEntries, liveTvQuery) {
         val query = liveTvQuery.trim()
@@ -567,7 +569,7 @@ fun SportsScreen(
                             {
                                 userPlaylistsContent(
                                     state = playlistsState,
-                                    playlists = userPlaylists,
+                                    playlists = livePlaylists,
                                     query = liveTvQuery,
                                     columns = liveTvColumns,
                                     sectionPadding = sectionPadding,

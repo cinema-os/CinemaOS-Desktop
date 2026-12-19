@@ -49,6 +49,8 @@ expect fun MusicPlayerSurface(modifier: Modifier)
 
 enum class MusicStatus { Idle, Loading, Playing, Paused, Ended, Error }
 
+enum class MusicRepeat { Off, All, One }
+
 data class MusicPlaybackState(
     val queue: List<MusicItem> = emptyList(),
     val index: Int = -1,
@@ -58,11 +60,17 @@ data class MusicPlaybackState(
     val error: String? = null,
     /** Set when a video started, so music waits instead of playing over it. */
     val heldForVideo: Boolean = false,
+    val shuffle: Boolean = false,
+    val repeat: MusicRepeat = MusicRepeat.Off,
+    /** Ids of tracks that came on their own (radio / autoplay), not added by the listener. */
+    val autoIds: Set<String> = emptySet(),
 ) {
     val current: MusicItem? get() = queue.getOrNull(index)
     val hasNext: Boolean get() = index in 0 until queue.lastIndex
     val hasPrevious: Boolean get() = index > 0
     val isActive: Boolean get() = current != null && status != MusicStatus.Idle
+    /** What plays after the current track. */
+    val upNext: List<MusicItem> get() = if (index < 0) emptyList() else queue.drop(index + 1)
 }
 
 object MusicPlayer {
@@ -85,9 +93,105 @@ object MusicPlayer {
         if (playable.isEmpty()) return
         val start = items.getOrNull(startIndex)?.let { chosen -> playable.indexOfFirst { it.key == chosen.key } }
             ?.takeIf { it >= 0 } ?: 0
-        _state.value = MusicPlaybackState(queue = playable, index = start, status = MusicStatus.Loading)
-        load(playable[start].id)
+        val previous = _state.value
+        _state.value = MusicPlaybackState(
+            queue = playable,
+            index = start,
+            status = MusicStatus.Loading,
+            shuffle = previous.shuffle,
+            repeat = previous.repeat,
+        )
+        if (previous.shuffle) shuffleUpcoming()
+        remember(_state.value.current)
+        load(_state.value.queue[_state.value.index].id)
         if (playable.size == 1) extendWithRadio(playable[0].id)
+    }
+
+    /** Plays one track, then lets YouTube Music's radio fill in what comes next. */
+    fun startRadio(track: MusicItem) {
+        if (!track.isPlayable) return
+        play(listOf(track))
+    }
+
+    fun toggleShuffle() {
+        _state.update { it.copy(shuffle = !it.shuffle) }
+        if (_state.value.shuffle) shuffleUpcoming()
+    }
+
+    fun cycleRepeat() {
+        _state.update {
+            it.copy(repeat = when (it.repeat) {
+                MusicRepeat.Off -> MusicRepeat.All
+                MusicRepeat.All -> MusicRepeat.One
+                MusicRepeat.One -> MusicRepeat.Off
+            })
+        }
+    }
+
+    /** Shuffles only what comes after the current track, so the song playing is untouched. */
+    private fun shuffleUpcoming() {
+        _state.update { s ->
+            if (s.index < 0 || s.index >= s.queue.lastIndex) return@update s
+            val head = s.queue.take(s.index + 1)
+            val tail = s.queue.drop(s.index + 1).shuffled()
+            s.copy(queue = head + tail)
+        }
+    }
+
+    /** Queues [track] to play right after the current one. */
+    fun addNext(track: MusicItem) {
+        if (!track.isPlayable) return
+        _state.update { s ->
+            val at = (s.index + 1).coerceIn(0, s.queue.size)
+            val queue = s.queue.filterNot { it.id == track.id }.toMutableList()
+            val insertAt = at.coerceAtMost(queue.size)
+            queue.add(insertAt, track)
+            s.copy(queue = queue, autoIds = s.autoIds - track.id, index = if (s.index < 0) 0 else s.index)
+        }
+        if (_state.value.current == null) playAt(0)
+    }
+
+    /** Adds [track] to the end of the queue. */
+    fun addToQueue(track: MusicItem) {
+        if (!track.isPlayable) return
+        _state.update { s ->
+            if (s.queue.any { it.id == track.id } && s.queue.isNotEmpty()) s
+            else s.copy(queue = s.queue + track, autoIds = s.autoIds - track.id)
+        }
+        if (_state.value.current == null) playAt(0)
+    }
+
+    fun removeAt(index: Int) {
+        _state.update { s ->
+            if (index !in s.queue.indices || index == s.index) return@update s
+            val queue = s.queue.filterIndexed { i, _ -> i != index }
+            s.copy(queue = queue, index = if (index < s.index) s.index - 1 else s.index)
+        }
+    }
+
+    fun reorder(from: Int, to: Int) {
+        _state.update { s ->
+            if (from !in s.queue.indices || to !in s.queue.indices) return@update s
+            val queue = s.queue.toMutableList()
+            val moved = queue.removeAt(from)
+            queue.add(to, moved)
+            val index = when {
+                from == s.index -> to
+                from < s.index && to >= s.index -> s.index - 1
+                from > s.index && to <= s.index -> s.index + 1
+                else -> s.index
+            }
+            s.copy(queue = queue, index = index)
+        }
+    }
+
+    fun jumpTo(index: Int) = playAt(index)
+
+    private fun remember(track: MusicItem?) {
+        if (track != null && track.isPlayable) {
+            MusicLibrary.ensureLoaded()
+            MusicLibrary.remember(track)
+        }
     }
 
     fun playVideoId(videoId: String, title: String) {
@@ -127,6 +231,7 @@ object MusicPlayer {
         val s = _state.value
         if (!s.hasNext) return
         _state.update { it.copy(index = s.index + 1, status = MusicStatus.Loading, positionSeconds = 0.0, durationSeconds = 0.0, error = null) }
+        remember(_state.value.current)
         load(s.queue[s.index + 1].id)
         if (s.index + 1 == s.queue.lastIndex) extendWithRadio(s.queue[s.index + 1].id)
     }
@@ -145,6 +250,7 @@ object MusicPlayer {
         val s = _state.value
         if (index !in s.queue.indices) return
         _state.update { it.copy(index = index, status = MusicStatus.Loading, positionSeconds = 0.0, durationSeconds = 0.0, error = null) }
+        remember(_state.value.current)
         load(s.queue[index].id)
     }
 
@@ -222,7 +328,7 @@ object MusicPlayer {
                 if (s.current?.id != videoId) return@update s
                 val known = s.queue.map { it.id }.toMutableSet()
                 val extra = more.filter { it.isPlayable && known.add(it.id) }
-                s.copy(queue = s.queue + extra)
+                s.copy(queue = s.queue + extra, autoIds = s.autoIds + extra.map { it.id })
             }
         }
     }
@@ -241,7 +347,12 @@ object MusicPlayer {
             "state" -> when (obj["state"]?.jsonPrimitive?.intOrNull) {
                 YT_ENDED -> {
                     _state.update { it.copy(status = MusicStatus.Ended) }
-                    if (_state.value.hasNext) next()
+                    val s = _state.value
+                    when {
+                        s.repeat == MusicRepeat.One -> s.current?.let { load(it.id) }
+                        s.hasNext -> next()
+                        s.repeat == MusicRepeat.All && s.queue.isNotEmpty() -> playAt(0)
+                    }
                 }
                 YT_PLAYING -> {
                     if (videoActive) {

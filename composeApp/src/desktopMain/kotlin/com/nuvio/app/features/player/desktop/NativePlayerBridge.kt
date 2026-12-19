@@ -58,7 +58,7 @@ internal object NativePlayerBridge {
      */
     external fun initGtkEarly(): Boolean
 
-    /** Music window (Linux for now): YouTube's official player in a small window of its own. */
+    /** Music window: YouTube's official player in a small window of its own. */
     external fun musicOpen(
         html: String,
         baseUri: String,

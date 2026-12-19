@@ -152,7 +152,7 @@ internal fun LazyListScope.userPlaylistsContent(
             OutlinedButton(onClick = { state.addDialog = UserPlaylist.Kind.Xtream }) {
                 Text(stringResource(Res.string.playlists_add_xtream))
             }
-            if (selected != null) {
+            if (selected != null && !selected.isBuiltIn) {
                 IconButton(onClick = { UserPlaylistRepository.remove(selected.id) }) {
                     Icon(Icons.Rounded.Delete, contentDescription = stringResource(Res.string.playlists_remove))
                 }

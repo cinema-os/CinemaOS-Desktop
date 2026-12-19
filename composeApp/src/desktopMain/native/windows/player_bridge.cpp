@@ -8,6 +8,7 @@
 #include <shlobj.h>
 #include <wrl.h>
 #include <WebView2.h>
+#include <WebView2EnvironmentOptions.h>
 #include <jni.h>
 
 #include <algorithm>
@@ -3302,4 +3303,328 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_mpvCommand(JNIEnv 
     }
     player->runCommand(list);
     return 0;
+}
+
+// ---- Music window: YouTube's official embedded player -------------------
+// Songs play in YouTube's own IFrame player, in a small window of its own that stays visible
+// while it plays (the Linux and macOS bridges do the same). It lives on its own UI thread.
+// The page talks to Kotlin through chrome.webview messages; Kotlin drives it by evaluating
+// the page's cm* calls.
+namespace {
+
+constexpr UINT WM_MUSIC_SCRIPT = WM_APP + 0x4D01;
+constexpr UINT WM_MUSIC_PRESENT = WM_APP + 0x4D02;
+constexpr UINT WM_MUSIC_CLOSE = WM_APP + 0x4D03;
+const wchar_t *kMusicWindowClass = L"CinemaOSMusicWindow";
+
+std::mutex gMusicSinkMutex;
+JavaVM *gMusicVm = nullptr;
+jobject gMusicSink = nullptr;
+jmethodID gMusicMethod = nullptr;
+
+void musicDeliver(const std::string &message) {
+    std::lock_guard<std::mutex> lock(gMusicSinkMutex);
+    if (!gMusicVm || !gMusicSink || !gMusicMethod) return;
+    JNIEnv *env = nullptr;
+    bool attached = false;
+    if (gMusicVm->GetEnv((void **)&env, JNI_VERSION_1_6) != JNI_OK) {
+        if (gMusicVm->AttachCurrentThread((void **)&env, nullptr) != JNI_OK) return;
+        attached = true;
+    }
+    jstring text = newJavaStringUtf8(env, message);
+    env->CallVoidMethod(gMusicSink, gMusicMethod, text);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (text) env->DeleteLocalRef(text);
+    if (attached) gMusicVm->DetachCurrentThread();
+}
+
+void musicSetSink(JNIEnv *env, jobject sink) {
+    std::lock_guard<std::mutex> lock(gMusicSinkMutex);
+    if (gMusicSink) env->DeleteGlobalRef(gMusicSink);
+    gMusicSink = nullptr;
+    gMusicMethod = nullptr;
+    if (!sink) return;
+    env->GetJavaVM(&gMusicVm);
+    jclass sinkClass = env->GetObjectClass(sink);
+    gMusicMethod = env->GetMethodID(sinkClass, "onMusicMessage", "(Ljava/lang/String;)V");
+    env->DeleteLocalRef(sinkClass);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (gMusicMethod) gMusicSink = env->NewGlobalRef(sink);
+}
+
+/** Everything here is used only on the window's own thread. */
+struct MusicWindow {
+    HWND hwnd = nullptr;
+    std::wstring html;
+    std::wstring pageUrl;
+    bool closedByApp = false;
+    ComPtr<ICoreWebView2Environment> environment;
+    ComPtr<ICoreWebView2Controller> controller;
+    ComPtr<ICoreWebView2> webView;
+
+    void layout() {
+        if (!controller) return;
+        RECT bounds = {};
+        GetClientRect(hwnd, &bounds);
+        controller->put_Bounds(bounds);
+    }
+
+    void fail() { musicDeliver("{\"type\":\"loadError\"}"); }
+
+    /** Hands [html] back for the page's own address, so it has a normal https origin. */
+    void answerPage(ICoreWebView2WebResourceRequestedEventArgs *args) {
+        std::string body = toUtf8(html);
+        HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, body.size());
+        if (!memory) return;
+        if (void *target = GlobalLock(memory)) {
+            memcpy(target, body.data(), body.size());
+            GlobalUnlock(memory);
+        }
+        ComPtr<IStream> stream;
+        if (FAILED(CreateStreamOnHGlobal(memory, TRUE, &stream))) {
+            GlobalFree(memory);
+            return;
+        }
+        ULARGE_INTEGER size = {};
+        size.QuadPart = body.size();
+        stream->SetSize(size);
+        ComPtr<ICoreWebView2WebResourceResponse> response;
+        if (SUCCEEDED(environment->CreateWebResourceResponse(
+                stream.Get(), 200, L"OK",
+                L"Content-Type: text/html; charset=utf-8\r\n"
+                L"Referrer-Policy: strict-origin-when-cross-origin",
+                &response))) {
+            args->put_Response(response.Get());
+        }
+    }
+
+    void controllerReady(ICoreWebView2Controller *created) {
+        controller = created;
+        created->get_CoreWebView2(&webView);
+        if (!webView) return fail();
+        ComPtr<ICoreWebView2Settings> settings;
+        if (SUCCEEDED(webView->get_Settings(&settings)) && settings) {
+            settings->put_AreDefaultContextMenusEnabled(FALSE);
+            settings->put_IsStatusBarEnabled(FALSE);
+        }
+        EventRegistrationToken token = {};
+        webView->add_WebMessageReceived(
+            Callback<ICoreWebView2WebMessageReceivedEventHandler>(
+                [](ICoreWebView2 *, ICoreWebView2WebMessageReceivedEventArgs *args) -> HRESULT {
+                    PWSTR text = nullptr;
+                    if (args && SUCCEEDED(args->TryGetWebMessageAsString(&text)) && text) {
+                        musicDeliver(toUtf8(text));
+                        CoTaskMemFree(text);
+                    }
+                    return S_OK;
+                }).Get(),
+            &token);
+        // "Watch on YouTube" and the like open in the person's browser.
+        webView->add_NewWindowRequested(
+            Callback<ICoreWebView2NewWindowRequestedEventHandler>(
+                [](ICoreWebView2 *, ICoreWebView2NewWindowRequestedEventArgs *args) -> HRESULT {
+                    PWSTR uri = nullptr;
+                    if (args && SUCCEEDED(args->get_Uri(&uri)) && uri) {
+                        if (wcsncmp(uri, L"https://", 8) == 0) {
+                            ShellExecuteW(nullptr, L"open", uri, nullptr, nullptr, SW_SHOWNORMAL);
+                        }
+                        CoTaskMemFree(uri);
+                    }
+                    if (args) args->put_Handled(TRUE);
+                    return S_OK;
+                }).Get(),
+            &token);
+        webView->AddWebResourceRequestedFilter(pageUrl.c_str(), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+        webView->add_WebResourceRequested(
+            Callback<ICoreWebView2WebResourceRequestedEventHandler>(
+                [this](ICoreWebView2 *, ICoreWebView2WebResourceRequestedEventArgs *args) -> HRESULT {
+                    if (args) answerPage(args);
+                    return S_OK;
+                }).Get(),
+            &token);
+        layout();
+        webView->Navigate(pageUrl.c_str());
+    }
+
+    void start() {
+        // Autoplay: the person picks the song in the app, outside this page. Options must match
+        // for every view sharing a data directory, so the music window has one of its own.
+        auto options = Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
+        options->put_AdditionalBrowserArguments(L"--autoplay-policy=no-user-gesture-required");
+        std::wstring dataDir;
+        try {
+            dataDir = localAppDataDirectory(L"MusicWebView2");
+        } catch (const std::exception &) {
+            return fail();
+        }
+        HRESULT result = CreateCoreWebView2EnvironmentWithOptions(
+            nullptr, dataDir.c_str(), options.Get(),
+            Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
+                [this](HRESULT envResult, ICoreWebView2Environment *created) -> HRESULT {
+                    if (FAILED(envResult) || !created) {
+                        fail();
+                        return S_OK;
+                    }
+                    environment = created;
+                    HRESULT controllerCall = created->CreateCoreWebView2Controller(
+                        hwnd,
+                        Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+                            [this](HRESULT controllerResult, ICoreWebView2Controller *view) -> HRESULT {
+                                if (FAILED(controllerResult) || !view) fail();
+                                else controllerReady(view);
+                                return S_OK;
+                            }).Get());
+                    if (FAILED(controllerCall)) fail();
+                    return S_OK;
+                }).Get());
+        if (FAILED(result)) fail();
+    }
+};
+
+LRESULT CALLBACK musicWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+    auto *self = reinterpret_cast<MusicWindow *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    switch (message) {
+        case WM_SIZE:
+            if (self) self->layout();
+            return 0;
+        case WM_GETMINMAXINFO: {
+            // YouTube asks for a player of at least 200 by 200.
+            auto *info = reinterpret_cast<MINMAXINFO *>(lParam);
+            info->ptMinTrackSize.x = 300;
+            info->ptMinTrackSize.y = 260;
+            return 0;
+        }
+        case WM_MUSIC_SCRIPT: {
+            std::unique_ptr<std::wstring> script(reinterpret_cast<std::wstring *>(lParam));
+            if (self && self->webView && script) self->webView->ExecuteScript(script->c_str(), nullptr);
+            return 0;
+        }
+        case WM_MUSIC_PRESENT:
+            if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
+            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            return 0;
+        case WM_MUSIC_CLOSE:
+            if (self) self->closedByApp = true;
+            DestroyWindow(hwnd);
+            return 0;
+        case WM_DESTROY:
+            if (self) {
+                if (self->controller) self->controller->Close();
+                if (!self->closedByApp) musicDeliver("{\"type\":\"closed\"}");
+            }
+            PostQuitMessage(0);
+            return 0;
+        default:
+            return DefWindowProcW(hwnd, message, wParam, lParam);
+    }
+}
+
+std::mutex gMusicWindowMutex;
+HWND gMusicHwnd = nullptr;
+std::thread gMusicThread;
+
+void runMusicThread(std::wstring html, std::wstring pageUrl, std::wstring title, int width, int height,
+                    std::shared_ptr<std::atomic<int>> opened) {
+    if (FAILED(OleInitialize(nullptr))) {
+        opened->store(-1);
+        return;
+    }
+    static std::once_flag registered;
+    std::call_once(registered, []() {
+        WNDCLASSEXW windowClass = {};
+        windowClass.cbSize = sizeof(windowClass);
+        windowClass.lpfnWndProc = musicWindowProc;
+        windowClass.hInstance = gModule;
+        windowClass.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
+        windowClass.hbrBackground = (HBRUSH)GetStockObject(BLACK_BRUSH);
+        windowClass.lpszClassName = kMusicWindowClass;
+        RegisterClassExW(&windowClass);
+    });
+    auto window = std::make_unique<MusicWindow>();
+    window->html = std::move(html);
+    window->pageUrl = std::move(pageUrl);
+    RECT work = {};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    HWND hwnd = CreateWindowExW(
+        WS_EX_TOPMOST | WS_EX_NOACTIVATE, kMusicWindowClass, title.c_str(), WS_OVERLAPPEDWINDOW,
+        work.right - width - 24, work.bottom - height - 110, width, height,
+        nullptr, nullptr, gModule, nullptr);
+    if (!hwnd) {
+        opened->store(-1);
+        OleUninitialize();
+        return;
+    }
+    window->hwnd = hwnd;
+    SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)window.get());
+    BOOL dark = TRUE;
+    DwmSetWindowAttribute(hwnd, kDwmwaUseImmersiveDarkMode, &dark, sizeof(dark));
+    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    // Once shown, clicks in it behave like in any window.
+    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & ~(LONG_PTR)WS_EX_NOACTIVATE);
+    {
+        std::lock_guard<std::mutex> lock(gMusicWindowMutex);
+        gMusicHwnd = hwnd;
+    }
+    opened->store(1);
+    window->start();
+    MSG msg = {};
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    {
+        std::lock_guard<std::mutex> lock(gMusicWindowMutex);
+        if (gMusicHwnd == hwnd) gMusicHwnd = nullptr;
+    }
+    window.reset();
+    OleUninitialize();
+}
+
+HWND musicHwnd() {
+    std::lock_guard<std::mutex> lock(gMusicWindowMutex);
+    return gMusicHwnd;
+}
+
+void closeMusicWindow() {
+    if (HWND hwnd = musicHwnd()) PostMessageW(hwnd, WM_MUSIC_CLOSE, 0, 0);
+    if (gMusicThread.joinable()) gMusicThread.join();
+}
+
+} // namespace
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_musicOpen(
+    JNIEnv *env, jobject, jstring html, jstring baseUri, jstring title, jint width, jint height, jobject sink
+) {
+    musicSetSink(env, nullptr);
+    closeMusicWindow();
+    musicSetSink(env, sink);
+    auto opened = std::make_shared<std::atomic<int>>(0);
+    gMusicThread = std::thread(
+        runMusicThread,
+        toWide(jstringToUtf8(env, html)),
+        toWide(jstringToUtf8(env, baseUri) + "cinemaos-music-player"),
+        toWide(jstringToUtf8(env, title)),
+        (std::max)((int)width, 320), (std::max)((int)height, 260), opened);
+    for (int waited = 0; opened->load() == 0 && waited < 300; waited++) Sleep(10);
+    return opened->load() == 1 ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_musicEval(JNIEnv *env, jobject, jstring script) {
+    HWND hwnd = musicHwnd();
+    if (!hwnd) return;
+    auto *text = new std::wstring(toWide(jstringToUtf8(env, script)));
+    if (!PostMessageW(hwnd, WM_MUSIC_SCRIPT, 0, (LPARAM)text)) delete text;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_musicPresent(JNIEnv *, jobject) {
+    if (HWND hwnd = musicHwnd()) PostMessageW(hwnd, WM_MUSIC_PRESENT, 0, 0);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_musicClose(JNIEnv *env, jobject) {
+    musicSetSink(env, nullptr);
+    closeMusicWindow();
 }

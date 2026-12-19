@@ -4042,3 +4042,176 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_mpvCommand(
     });
     return 0;
 }
+
+// ---- Music window: YouTube's official embedded player -------------------
+// Songs play in YouTube's own IFrame player, in a small window of its own that stays
+// visible while it plays (the Linux bridge does the same). The page talks to Kotlin through
+// the "music" script message handler; Kotlin drives it by evaluating the page's cm* calls.
+
+static JavaVM *gMusicVm = nullptr;
+static jobject gMusicSink = nullptr;
+static jmethodID gMusicMethod = nullptr;
+static std::mutex gMusicSinkMutex;
+
+static void musicDeliver(NSString *message) {
+    std::lock_guard<std::mutex> lock(gMusicSinkMutex);
+    if (!gMusicVm || !gMusicSink || !gMusicMethod || !message) return;
+    JNIEnv *env = nullptr;
+    bool attached = false;
+    if (gMusicVm->GetEnv((void **)&env, JNI_VERSION_1_6) != JNI_OK) {
+        if (gMusicVm->AttachCurrentThread((void **)&env, nullptr) != JNI_OK) return;
+        attached = true;
+    }
+    jstring text = javaStringFromNSString(env, message);
+    env->CallVoidMethod(gMusicSink, gMusicMethod, text);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (text) env->DeleteLocalRef(text);
+    if (attached) gMusicVm->DetachCurrentThread();
+}
+
+static void musicSetSink(JNIEnv *env, jobject sink) {
+    std::lock_guard<std::mutex> lock(gMusicSinkMutex);
+    if (gMusicSink) env->DeleteGlobalRef(gMusicSink);
+    gMusicSink = nullptr;
+    gMusicMethod = nullptr;
+    if (!sink) return;
+    env->GetJavaVM(&gMusicVm);
+    jclass sinkClass = env->GetObjectClass(sink);
+    gMusicMethod = env->GetMethodID(sinkClass, "onMusicMessage", "(Ljava/lang/String;)V");
+    env->DeleteLocalRef(sinkClass);
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (gMusicMethod) gMusicSink = env->NewGlobalRef(sink);
+}
+
+@interface MusicWindowHost : NSObject <WKScriptMessageHandler, WKUIDelegate, NSWindowDelegate>
+@property(nonatomic, strong) NSWindow *window;
+@property(nonatomic, strong) WKWebView *webView;
+@end
+
+@implementation MusicWindowHost
+
+- (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
+    if ([message.body isKindOfClass:[NSString class]]) musicDeliver(message.body);
+}
+
+// "Watch on YouTube" and the like open in the person's browser, not in this small window.
+- (WKWebView *)webView:(WKWebView *)webView
+    createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
+               forNavigationAction:(WKNavigationAction *)action
+                    windowFeatures:(WKWindowFeatures *)features {
+    NSURL *url = action.request.URL;
+    if ([url.scheme isEqualToString:@"https"]) [[NSWorkspace sharedWorkspace] openURL:url];
+    return nil;
+}
+
+- (void)windowWillClose:(NSNotification *)notification {
+    [self releaseWebView];
+    self.window.delegate = nil;
+    self.window = nil;
+    musicDeliver(@"{\"type\":\"closed\"}");
+}
+
+- (void)releaseWebView {
+    [self.webView.configuration.userContentController removeScriptMessageHandlerForName:@"music"];
+    [self.webView stopLoading];
+    [self.webView loadHTMLString:@"" baseURL:nil];
+    [self.webView removeFromSuperview];
+    self.webView = nil;
+}
+
+- (void)closeQuietly {
+    self.window.delegate = nil;
+    [self releaseWebView];
+    [self.window close];
+    self.window = nil;
+}
+
+@end
+
+static MusicWindowHost *gMusicWindow = nil; // main thread only
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_musicOpen(
+    JNIEnv *env,
+    jobject /* bridge */,
+    jstring html,
+    jstring baseUri,
+    jstring title,
+    jint width,
+    jint height,
+    jobject sink
+) {
+    NSString *page = [NSString stringWithUTF8String:jstringToString(env, html).c_str()];
+    NSString *base = [NSString stringWithUTF8String:jstringToString(env, baseUri).c_str()];
+    NSString *name = [NSString stringWithUTF8String:jstringToString(env, title).c_str()];
+    if (!page || !base) return JNI_FALSE;
+    // Not while the main thread may be waiting on this lock to deliver a message.
+    musicSetSink(env, sink);
+    // YouTube asks for a player of at least 200 by 200.
+    CGFloat w = MAX((CGFloat)width, 320.0), h = MAX((CGFloat)height, 200.0);
+    runOnMainAsync(^{
+        [gMusicWindow closeQuietly];
+        MusicWindowHost *host = [MusicWindowHost new];
+        WKUserContentController *content = [WKUserContentController new];
+        [content addScriptMessageHandler:host name:@"music"];
+        WKWebViewConfiguration *configuration = [WKWebViewConfiguration new];
+        configuration.userContentController = content;
+        // The person picks the song in the app, which WebKit can't see as a click in this page.
+        configuration.mediaTypesRequiringUserActionForPlayback = WKAudiovisualMediaTypeNone;
+
+        NSRect screen = (NSApp.keyWindow.screen ?: NSScreen.mainScreen).visibleFrame;
+        NSRect frame = NSMakeRect(NSMaxX(screen) - w - 24, NSMinY(screen) + 110, w, h);
+        NSWindow *window = [[NSWindow alloc]
+            initWithContentRect:frame
+                      styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+                                NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+                        backing:NSBackingStoreBuffered
+                          defer:NO];
+        window.releasedWhenClosed = NO;
+        window.title = name ?: @"Music";
+        window.contentMinSize = NSMakeSize(240, 200);
+        window.level = NSFloatingWindowLevel;
+        window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+        window.backgroundColor = NSColor.blackColor;
+        window.delegate = host;
+
+        WKWebView *webView = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, w, h) configuration:configuration];
+        webView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        webView.UIDelegate = host;
+        [window.contentView addSubview:webView];
+        host.window = window;
+        host.webView = webView;
+        gMusicWindow = host;
+        [webView loadHTMLString:page baseURL:[NSURL URLWithString:base]];
+        // Shown without taking the keyboard from the app.
+        [window orderFrontRegardless];
+    });
+    return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_musicEval(JNIEnv *env, jobject, jstring script) {
+    NSString *js = [NSString stringWithUTF8String:jstringToString(env, script).c_str()];
+    if (!js) return;
+    runOnMainAsync(^{
+        [gMusicWindow.webView evaluateJavaScript:js completionHandler:nil];
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_musicPresent(JNIEnv *, jobject) {
+    runOnMainAsync(^{
+        NSWindow *window = gMusicWindow.window;
+        if (window.miniaturized) [window deminiaturize:nil];
+        [window orderFrontRegardless];
+    });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_musicClose(JNIEnv *env, jobject) {
+    musicSetSink(env, nullptr);
+    runOnMainAsync(^{
+        [gMusicWindow closeQuietly];
+        gMusicWindow = nil;
+    });
+}

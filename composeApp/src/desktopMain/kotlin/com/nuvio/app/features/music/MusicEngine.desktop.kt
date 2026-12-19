@@ -8,11 +8,9 @@ import com.nuvio.app.features.player.desktop.NativePlayerBridge
 
 actual object MusicEngine {
     private val log = Logger.withTag("MusicEngine")
-    private val isLinux = System.getProperty("os.name").orEmpty().lowercase().contains("linux")
 
-    /** Only the Linux player bridge has the music window so far. */
     actual val isSupported: Boolean
-        get() = isLinux && runCatching { NativePlayerBridge.ensureLoaded() }.isSuccess
+        get() = runCatching { NativePlayerBridge.ensureLoaded() }.isSuccess
 
     actual val playsInOwnWindow: Boolean = true
 
