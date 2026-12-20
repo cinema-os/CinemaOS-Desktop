@@ -6,6 +6,7 @@
 #include <d3d11.h>
 #include <dwmapi.h>
 #include <shlobj.h>
+#include <shellapi.h>
 #include <wrl.h>
 #include <WebView2.h>
 #include <WebView2EnvironmentOptions.h>
