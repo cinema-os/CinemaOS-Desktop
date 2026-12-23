@@ -369,6 +369,15 @@ fun HomeScreen(
     }
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val activeProfileId = profileState.activeProfile?.profileIndex ?: 1
+    val recommendationSeeds = remember(watchProgressUiState.entries, watchProgressUiState.hiddenContentIds) {
+        watchProgressUiState.entries.asSequence()
+            .filter { it.isCompleted && it.parentMetaId !in watchProgressUiState.hiddenContentIds }
+            .sortedByDescending { it.lastUpdatedEpochMs }
+            .distinctBy { it.parentMetaType to it.parentMetaId }
+            .take(3)
+            .map { HomeRecommendationSeed(it.parentMetaId, it.parentMetaType, it.title) }
+            .toList()
+    }
     val cwCacheGeneration by ContinueWatchingEnrichmentCache.generation.collectAsStateWithLifecycle()
 
     var nextUpItemsBySeries by remember(activeProfileId, effectiveWatchProgressSource) {
@@ -1309,6 +1318,17 @@ fun HomeScreen(
                                 onProviderClick = onProviderClick,
                                 onViewAll = onProvidersClick,
                                 modifier = Modifier.padding(bottom = 12.dp),
+                            )
+                        }
+                    }
+
+                    if (recommendationSeeds.isNotEmpty()) {
+                        item(key = "home_watch_recommendations", contentType = "catalog") {
+                            HomeWatchRecommendationsRow(
+                                profileId = activeProfileId,
+                                seeds = recommendationSeeds,
+                                sectionPadding = homeSectionPadding,
+                                onPosterClick = onPosterClick,
                             )
                         }
                     }

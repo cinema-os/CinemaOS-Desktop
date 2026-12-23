@@ -61,4 +61,9 @@
     <string name="music_added_next">Playing next</string>
     <string name="music_all_moods">All moods &amp; genres</string>
     <string name="music_added_to_library">Added to your library</string>
+    <string name="music_search_all">All</string>
+    <string name="music_search_videos">Videos</string>
+    <string name="music_search_albums">Albums</string>
+    <string name="music_search_artists">Artists</string>
+    <string name="music_search_playlists">Playlists</string>
 </resources>

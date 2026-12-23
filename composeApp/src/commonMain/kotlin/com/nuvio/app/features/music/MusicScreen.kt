@@ -129,6 +129,11 @@ import nuvio.composeapp.generated.resources.music_retry
 import nuvio.composeapp.generated.resources.music_search_failed
 import nuvio.composeapp.generated.resources.music_search_hint
 import nuvio.composeapp.generated.resources.music_shuffle
+import nuvio.composeapp.generated.resources.music_search_all
+import nuvio.composeapp.generated.resources.music_search_videos
+import nuvio.composeapp.generated.resources.music_search_albums
+import nuvio.composeapp.generated.resources.music_search_artists
+import nuvio.composeapp.generated.resources.music_search_playlists
 import nuvio.composeapp.generated.resources.music_songs
 import nuvio.composeapp.generated.resources.music_start_radio
 import nuvio.composeapp.generated.resources.music_stop
@@ -164,6 +169,10 @@ fun MusicScreen(
     var tab by remember { mutableStateOf(MusicTab.Home) }
     var query by remember { mutableStateOf("") }
     var submitted by remember { mutableStateOf("") }
+    var searchType by remember(submitted) { mutableStateOf(MusicSearchType.All) }
+    var searchReload by remember { mutableIntStateOf(0) }
+    var browseReload by remember { mutableIntStateOf(0) }
+    var moodReload by remember { mutableIntStateOf(0) }
     var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
     var homeReload by remember { mutableIntStateOf(0) }
     var home by remember { mutableStateOf<MusicLoad<List<MusicShelf>>>(MusicLoad.Loading) }
@@ -184,10 +193,10 @@ fun MusicScreen(
         home = loadOrFail { MusicCatalog.home(forceRefresh = homeReload > 0) }
         moodChips = runCatching { MusicCatalog.homeMoods() }.getOrDefault(emptyList())
     }
-    LaunchedEffect(submitted) {
+    LaunchedEffect(submitted, searchType, searchReload) {
         if (submitted.isBlank()) return@LaunchedEffect
         results = MusicLoad.Loading
-        results = loadOrFail { MusicCatalog.search(submitted) }
+        results = loadOrFail { MusicCatalog.search(submitted, searchType) }
     }
     // Search as you type: suggestions after a short pause, then the full search.
     LaunchedEffect(query) {
@@ -201,19 +210,25 @@ fun MusicScreen(
         delay(240)
         submitted = query.trim()
     }
-    LaunchedEffect(tab) {
+    LaunchedEffect(tab, browseReload) {
         if (tab == MusicTab.Browse && browse !is MusicLoad.Ready) {
             browse = MusicLoad.Loading
             browse = loadOrFail {
+                val groups = loadOrFail { MusicCatalog.moodGroups() }
+                val charts = loadOrFail { MusicCatalog.charts() }
+                val releases = loadOrFail { MusicCatalog.newReleases() }
+                if (listOf(groups, charts, releases).all { it is MusicLoad.Failed }) {
+                    throw MusicCatalogException("Music discovery is unavailable")
+                }
                 BrowseData(
-                    groups = runCatching { MusicCatalog.moodGroups() }.getOrDefault(emptyList()),
-                    charts = runCatching { MusicCatalog.charts() }.getOrDefault(emptyList()),
-                    newReleases = runCatching { MusicCatalog.newReleases() }.getOrDefault(emptyList()),
+                    groups = (groups as? MusicLoad.Ready)?.value.orEmpty(),
+                    charts = (charts as? MusicLoad.Ready)?.value.orEmpty(),
+                    newReleases = (releases as? MusicLoad.Ready)?.value.orEmpty(),
                 )
             }
         }
     }
-    LaunchedEffect(selectedMood) {
+    LaunchedEffect(selectedMood, moodReload) {
         val mood = selectedMood ?: return@LaunchedEffect
         moodShelves = MusicLoad.Loading
         moodShelves = loadOrFail { MusicCatalog.moodShelves(mood) }
@@ -267,8 +282,23 @@ fun MusicScreen(
                         }
                     }
                     openPage != null -> pageContent(openPage, pageData, openItem) { pageReload++ }
-                    submitted.isNotBlank() -> shelvesContent(results, Res.string.music_search_failed, { val q = submitted; submitted = ""; submitted = q }, openItem, emptyText = true)
-                    tab == MusicTab.Browse -> browseContent(browse, selectedMood, moodShelves, { selectedMood = it }, openItem) { browse = MusicLoad.Loading; homeReload++ }
+                    submitted.isNotBlank() -> {
+                        item(key = "search-types") {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(MusicSearchType.entries) { type ->
+                                    androidx.compose.material3.FilterChip(
+                                        selected = searchType == type,
+                                        onClick = { searchType = type },
+                                        label = { Text(stringResource(type.label())) },
+                                    )
+                                }
+                            }
+                        }
+                        shelvesContent(results, Res.string.music_search_failed, { searchReload++ }, openItem, emptyText = true)
+                    }
+                    tab == MusicTab.Browse -> browseContent(browse, selectedMood, moodShelves, { selectedMood = it }, openItem) {
+                        if (selectedMood != null) moodReload++ else browseReload++
+                    }
                     tab == MusicTab.Library -> libraryContent(likes, playlists, history, openItem)
                     else -> {
                         if (moodChips.isNotEmpty()) moodChipsRow(moodChips) { selectedMood = it; tab = MusicTab.Browse }
@@ -937,4 +967,13 @@ private fun parseMoodColor(hex: String?): Color? {
         8 -> Color(parsed)
         else -> null
     }
+}
+
+private fun MusicSearchType.label() = when (this) {
+    MusicSearchType.All -> Res.string.music_search_all
+    MusicSearchType.Songs -> Res.string.music_songs
+    MusicSearchType.Videos -> Res.string.music_search_videos
+    MusicSearchType.Albums -> Res.string.music_search_albums
+    MusicSearchType.Artists -> Res.string.music_search_artists
+    MusicSearchType.Playlists -> Res.string.music_search_playlists
 }

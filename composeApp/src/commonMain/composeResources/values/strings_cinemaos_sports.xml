@@ -7,7 +7,7 @@
     <string name="sports_row_networks">📺 24/7 TV</string>
     <string name="sports_row_replays">⏪ Replays</string>
     <string name="sports_filter_all">All</string>
-    <string name="sports_filter_football">⚽ Soccer</string>
+    <string name="sports_filter_football">⚽ Football</string>
     <string name="sports_filter_cricket">🏏 Cricket</string>
     <string name="sports_filter_basketball">🏀 Basketball</string>
     <string name="sports_filter_motorsport">🏎️ F1 &amp; Motor</string>
@@ -30,13 +30,13 @@
     <string name="sports_score_finding">Finding a stream for this game…</string>
     <string name="sports_score_no_stream">No stream for this game yet. Check Live Now closer to kick-off.</string>
     <string name="sports_score_watch">Watch</string>
-    <string name="sports_live_tv_all_channels">All channels</string>
+    <string name="sports_live_tv_all_channels">Add-on channels</string>
     <string name="sports_live_tv_favorites">Favourites</string>
     <string name="sports_live_tv_favorites_empty">Star a channel to keep it here.</string>
     <string name="sports_favorite_add">Add to favourites</string>
     <string name="sports_favorite_remove">Remove from favourites</string>
     <string name="sports_favorites_title">Favourite channels</string>
-    <string name="sports_live_tv_my_playlists">My playlists</string>
+    <string name="sports_live_tv_my_playlists">Channels &amp; playlists</string>
     <string name="playlists_add_m3u">Add M3U link</string>
     <string name="playlists_add_xtream">Add Xtream login</string>
     <string name="playlists_remove">Remove this playlist</string>

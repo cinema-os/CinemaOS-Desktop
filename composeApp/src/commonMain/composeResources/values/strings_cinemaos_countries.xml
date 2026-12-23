@@ -1,3 +1,4 @@
 <resources>
     <string name="home_country_row_title">Popular in %1$s</string>
+    <string name="home_because_you_watched">Because you watched %1$s</string>
 </resources>

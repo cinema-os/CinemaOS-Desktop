@@ -1210,6 +1210,12 @@ object TmdbMetadataService {
         }.getOrNull()
     }
 
+    internal suspend fun fetchHomeRecommendations(id: String, type: String, language: String): List<MetaPreview> {
+        val mediaType = normalizeMetaType(type)
+        val tmdbId = TmdbService.ensureTmdbId(id, mediaType)?.toIntOrNull() ?: return emptyList()
+        return fetchMoreLikeThis(tmdbId, mediaType, normalizeTmdbLanguage(language))
+    }
+
     private suspend fun fetchMoreLikeThis(
         tmdbId: Int,
         mediaType: String,

@@ -75,6 +75,7 @@ import com.nuvio.app.features.home.components.HomePosterCard
 import com.nuvio.app.features.home.components.homeSectionHorizontalPaddingForWidth
 import com.nuvio.app.features.home.stableKey
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -267,7 +268,7 @@ fun SportsScreen(
     LaunchedEffect(Unit) { SportsFavoritesRepository.ensureLoaded() }
     val favoriteEntries by SportsFavoritesRepository.entries.collectAsStateWithLifecycle()
     val favoriteKeys = remember(favoriteEntries) { favoriteEntries.mapTo(HashSet()) { "${it.type}:${it.id}" } }
-    var liveTvCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var liveTvCategory by rememberSaveable { mutableStateOf<String?>(MY_PLAYLISTS_CATEGORY) }
     val liveTvCategories = remember(networksCatalog) {
         networksCatalog?.extra
             ?.firstOrNull { it.name.equals("genre", ignoreCase = true) }
@@ -418,13 +419,21 @@ fun SportsScreen(
     }
     val findingStreamText = stringResource(Res.string.sports_score_finding)
     val noStreamText = stringResource(Res.string.sports_score_no_stream)
+    var scoreStreamJob by remember { mutableStateOf<Job?>(null) }
     fun openScore(event: SportsScoreEvent) {
-        scope.launch {
+        scoreStreamJob?.cancel()
+        scoreStreamJob = scope.launch {
             event.findStream(rows.flatMap { it.items })?.let { item ->
                 onPosterClick?.invoke(item)
                 return@launch
             }
             NuvioToastController.show(findingStreamText)
+            if (onPlayUserChannel != null) {
+                UserPlaylistRepository.findFixtureChannel(event, nowEpochMs())?.let { (playlist, channel) ->
+                    onPlayUserChannel(playlist, channel)
+                    return@launch
+                }
+            }
             val query = event.home.nameKeys().firstOrNull() ?: event.home.shortName
             for (catalogId in listOf(SportsAddon.CATALOG_LIVE, SportsAddon.CATALOG_UPCOMING)) {
                 val page = try {
@@ -474,7 +483,11 @@ fun SportsScreen(
             scope.launch {
                 isRefreshing = true
                 try {
-                    if (isLiveTv) loadLiveTvFirstPage(forceRefresh = true) else loadAll(forceRefresh = true)
+                    when {
+                        isLiveTv && showingPlaylists -> playlistsState.reloadToken++
+                        isLiveTv -> loadLiveTvFirstPage(forceRefresh = true)
+                        else -> loadAll(forceRefresh = true)
+                    }
                 } finally {
                     isRefreshing = false
                 }
