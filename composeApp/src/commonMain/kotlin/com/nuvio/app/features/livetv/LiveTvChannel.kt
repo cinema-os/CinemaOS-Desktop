@@ -1,11 +1,9 @@
 package com.nuvio.app.features.livetv
 
-/**
- * Native representation of an iPMan Live TV channel.
- *
- * The stream URL is kept as source data; playback is delegated to the existing
- * CinemaOS player pipeline rather than a browser or WebView.
- */
+import kotlinx.serialization.Serializable
+
+/** Native representation of an iPMan Live TV channel. */
+@Serializable
 data class LiveTvChannel(
     val id: String,
     val name: String,
@@ -26,8 +24,10 @@ data class LiveTvChannel(
     val backdropUrl: String? = null,
     val website: String? = null,
     val network: String? = null,
+    val playlistId: String? = null,
 )
 
+@Serializable
 data class LiveTvPlaylist(
     val id: String,
     val name: String,
@@ -37,8 +37,10 @@ data class LiveTvPlaylist(
     val isActive: Boolean = true,
 )
 
+@Serializable
 data class LiveTvCategory(
     val id: String,
     val name: String,
     val count: Int,
+    val icon: String? = null,
 )
