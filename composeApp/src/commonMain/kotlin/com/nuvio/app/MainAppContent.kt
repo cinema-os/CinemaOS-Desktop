@@ -2379,6 +2379,18 @@ internal fun MainAppContent(
                     .zIndex(20f),
             )
 
+            if (currentRoute is TabsRoute) {
+                androidx.compose.material3.Button(
+                    onClick = { navController.navigate(LiveTvRoute) },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 72.dp, end = 20.dp)
+                        .zIndex(12f),
+                ) {
+                    androidx.compose.material3.Text("LIVE TV")
+                }
+            }
+
             ControllerMainOverlay(currentRoute = currentRoute)
 
             }
