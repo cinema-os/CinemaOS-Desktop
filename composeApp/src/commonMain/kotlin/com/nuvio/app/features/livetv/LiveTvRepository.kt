@@ -47,8 +47,7 @@ object LiveTvRepository {
 
     private var loaded = false
 
-    @Synchronized
-    fun ensureLoaded() {
+        fun ensureLoaded() {
         if (loaded) return
         loaded = true
         _channels.value = decode(CHANNELS_KEY, emptyList<LiveTvChannel>()).ifEmpty { DefaultLiveTvChannels.channels }
@@ -57,8 +56,7 @@ object LiveTvRepository {
         _watchHistory.value = decode(HISTORY_KEY, emptyList<String>())
     }
 
-    @Synchronized
-    fun onProfileChanged() {
+        fun onProfileChanged() {
         loaded = false
         _channels.value = emptyList()
         _playlists.value = emptyList()
@@ -71,12 +69,11 @@ object LiveTvRepository {
      * Imports a complete M3U/M3U8 document. A playlist is only committed when at
      * least one supported stream is parsed, so malformed imports never erase data.
      */
-    @Synchronized
-    fun importPlaylist(
+        fun importPlaylist(
         content: String,
         name: String,
         sourceUrl: String? = null,
-        addedAtEpochMs: Long = System.currentTimeMillis(),
+        addedAtEpochMs: Long = kotlin.time.Clock.System.now().toEpochMilliseconds(),
     ): Boolean {
         ensureLoaded()
         val cleanName = name.trim().ifBlank { "Imported playlist" }
@@ -110,7 +107,7 @@ object LiveTvRepository {
         ensureLoaded()
         val previousSync = CinemaPrefs.getString(scopedKey(SNAPSHOT_LAST_UPDATED_KEY))
             ?.toLongOrNull() ?: 0L
-        if (!force && System.currentTimeMillis() - previousSync < SNAPSHOT_REFRESH_INTERVAL_MS) {
+        if (!force && kotlin.time.Clock.System.now().toEpochMilliseconds() - previousSync < SNAPSHOT_REFRESH_INTERVAL_MS) {
             return false
         }
 
@@ -195,8 +192,7 @@ object LiveTvRepository {
         }
     }
 
-    @Synchronized
-    fun removePlaylist(playlistId: String) {
+        fun removePlaylist(playlistId: String) {
         ensureLoaded()
         _playlists.value = _playlists.value.filterNot { it.id == playlistId }
         val removedIds = _channels.value.filter { it.playlistId == playlistId }.map { it.id }.toSet()
@@ -206,8 +202,7 @@ object LiveTvRepository {
         persist()
     }
 
-    @Synchronized
-    fun toggleFavorite(channelId: String) {
+        fun toggleFavorite(channelId: String) {
         ensureLoaded()
         _favoriteIds.value = if (channelId in _favoriteIds.value) {
             _favoriteIds.value - channelId
@@ -217,8 +212,7 @@ object LiveTvRepository {
         persist()
     }
 
-    @Synchronized
-    fun recordPlayback(channelId: String) {
+        fun recordPlayback(channelId: String) {
         ensureLoaded()
         if (_channels.value.none { it.id == channelId }) return
         _watchHistory.value = (listOf(channelId) + _watchHistory.value.filterNot { it == channelId })
