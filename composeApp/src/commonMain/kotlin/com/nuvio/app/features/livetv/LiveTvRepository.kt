@@ -128,7 +128,7 @@ object LiveTvRepository {
             val verified = snapshot.verifiedLiveChannelIds.toSet()
             val offline = snapshot.offlineChannelIds.toSet()
             val favorites = _favoriteIds.value
-            _channels.value = snapshot.channels.map { item ->
+            val snapshotChannels = snapshot.channels.map { item ->
                 LiveTvChannel(
                     id = item.id,
                     name = item.name,
@@ -148,6 +148,8 @@ object LiveTvRepository {
                     isVerifiedLive = item.id in verified,
                 )
             }
+            val importedChannels = _channels.value.filter { it.playlistId != null }
+            _channels.value = (snapshotChannels + importedChannels).distinctBy { it.id }
             CinemaPrefs.putString(scopedKey(SNAPSHOT_LAST_UPDATED_KEY), snapshot.lastUpdated.toString())
             persist()
             true
@@ -222,16 +224,19 @@ object LiveTvRepository {
 
     fun categories(): List<LiveTvCategory> {
         ensureLoaded()
-        return _channels.value.groupingBy { it.group.ifBlank { "Popular" } }
-            .eachCount()
-            .map { (name, count) ->
-                LiveTvCategory(
-                    id = name.lowercase().replace(Regex("""[^a-z0-9]+"""), "-").trim('-'),
-                    name = name,
-                    count = count,
-                )
+        val counts = mutableMapOf<String, Int>()
+        _channels.value.forEach { channel ->
+            splitCategories(channel.group).forEach { category ->
+                counts[category] = (counts[category] ?: 0) + 1
             }
-            .sortedBy { it.name.lowercase() }
+        }
+        return counts.map { (name, count) ->
+            LiveTvCategory(
+                id = name.lowercase().replace(Regex("""[^a-z0-9]+"""), "-").trim('-'),
+                name = name,
+                count = count,
+            )
+        }.sortedByDescending { it.count }.thenBy { it.name.lowercase() }
     }
 
     fun filterChannels(
@@ -244,14 +249,64 @@ object LiveTvRepository {
     ): List<LiveTvChannel> {
         ensureLoaded()
         val needle = query.trim().lowercase()
+        val normalizedCountry = country?.let(::normalizeCountry)
+        val normalizedLanguage = language?.let(::normalizeLanguage)
         return _channels.value.filter { channel ->
             (needle.isBlank() || listOf(channel.name, channel.group, channel.country.orEmpty(),
                 channel.language, channel.network.orEmpty()).any { it.lowercase().contains(needle) }) &&
-                (category.isNullOrBlank() || channel.group.equals(category, ignoreCase = true)) &&
-                (country.isNullOrBlank() || channel.country.equals(country, ignoreCase = true)) &&
-                (language.isNullOrBlank() || channel.language.equals(language, ignoreCase = true)) &&
+                (category.isNullOrBlank() || splitCategories(channel.group).any { it.equals(category, ignoreCase = true) }) &&
+                (normalizedCountry == null || normalizeCountry(channel.country.orEmpty()) == normalizedCountry) &&
+                (normalizedLanguage == null || normalizeLanguage(channel.language).contains(normalizedLanguage)) &&
                 (quality.isNullOrBlank() || channel.quality.equals(quality, ignoreCase = true)) &&
                 (!favoritesOnly || channel.id in _favoriteIds.value)
+        }.sortedWith(
+            compareBy<LiveTvChannel> { it.isOffline }
+                .thenByDescending { it.isVerifiedLive }
+                .thenByDescending { it.logoUrl?.isNotBlank() == true && it.backdropUrl?.isNotBlank() == true }
+                .thenByDescending { it.logoUrl?.isNotBlank() == true }
+                .thenByDescending { it.featured }
+                .thenBy { it.name.lowercase() },
+        )
+    }
+
+    private fun splitCategories(raw: String): List<String> {
+        val values = raw.split(Regex("[;,/]"))
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+        return values.ifEmpty { listOf("Popular") }.distinctBy { it.lowercase() }
+    }
+
+    private fun normalizeCountry(raw: String): String {
+        val value = raw.trim()
+        return when (value.lowercase()) {
+            "us", "usa", "united states of america" -> "United States"
+            "uk", "gb", "great britain" -> "United Kingdom"
+            "uae" -> "United Arab Emirates"
+            else -> value
+        }
+    }
+
+    private fun normalizeLanguage(raw: String): String {
+        val value = raw.trim()
+        val key = value.lowercase()
+        return when (key) {
+            "eng", "en" -> "English"
+            "urd", "ur" -> "Urdu"
+            "hin", "hi" -> "Hindi"
+            "ara", "ar" -> "Arabic"
+            "fra", "fre", "fr" -> "French"
+            "deu", "ger", "de" -> "German"
+            "spa", "es" -> "Spanish"
+            "ita", "it" -> "Italian"
+            "por", "pt" -> "Portuguese"
+            "tur", "tr" -> "Turkish"
+            "rus", "ru" -> "Russian"
+            "zho", "chi", "zh" -> "Chinese"
+            "jpn", "ja" -> "Japanese"
+            "kor", "ko" -> "Korean"
+            "ben", "bn" -> "Bengali"
+            "pan", "pa" -> "Punjabi"
+            else -> value
         }
     }
 
