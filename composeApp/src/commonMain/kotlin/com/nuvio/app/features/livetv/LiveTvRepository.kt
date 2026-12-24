@@ -150,7 +150,7 @@ object LiveTvRepository {
             }
             val importedChannels = _channels.value.filter { it.playlistId != null }
             _channels.value = (snapshotChannels + importedChannels).distinctBy { it.id }
-            CinemaPrefs.putString(scopedKey(SNAPSHOT_LAST_UPDATED_KEY), snapshot.lastUpdated.toString())
+            CinemaPrefs.putString(scopedKey(SNAPSHOT_LAST_UPDATED_KEY), kotlin.time.Clock.System.now().toEpochMilliseconds().toString())
             persist()
             true
         } catch (cancelled: CancellationException) {
