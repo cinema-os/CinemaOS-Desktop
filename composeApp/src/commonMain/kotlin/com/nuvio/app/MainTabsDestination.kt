@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.rounded.GridView
 import nuvio.composeapp.generated.resources.calendar_my_shows_shortcut
 import nuvio.composeapp.generated.resources.calendar_title
@@ -236,6 +237,12 @@ internal fun MainTabsDestination(
                     onClick = { selectTab(AppScreenTab.Library) },
                     drawable = Res.drawable.sidebar_library,
                     label = stringResource(Res.string.compose_nav_library),
+                ))
+                add(FloatingNavigationItem(
+                    selected = false,
+                    onClick = { tabActions.onLiveTvClick?.invoke() },
+                    icon = Icons.Filled.LiveTv,
+                    label = "Live TV",
                 ))
                 if (useDesktopTopBar && "Sports" !in hiddenPages) add(FloatingNavigationItem(
                     selected = !providerPageOpen && selectedTab == AppScreenTab.Sports,
