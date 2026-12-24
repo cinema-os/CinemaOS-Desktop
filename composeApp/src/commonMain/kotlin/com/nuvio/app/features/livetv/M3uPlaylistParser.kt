@@ -57,6 +57,7 @@ object M3uPlaylistParser {
         val tvgId: String?,
         val tvgName: String?,
         val country: String?,
+        val countryCode: String?,
         val language: String,
         val quality: String,
     )
@@ -78,7 +79,7 @@ object M3uPlaylistParser {
                 val tvgId = attrs["tvg-id"]
                 val rawCountry = attrs["tvg-country"]?.takeIf { it.isNotBlank() }
                 val countryCode = rawCountry?.takeIf { it.length in 2..3 }?.uppercase()
-                    ?: tvgId?.let { Regex("""\\.([a-z]{2})(?:@|\\.|$)""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.uppercase() }
+                    ?: tvgId?.let { Regex("""\.([a-z]{2})(?:@|\.|$)""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.uppercase() }
                 val country = resolveCountry(rawCountry, tvgId)
                 val language = attrs["tvg-language"]?.let { languageNames[it.lowercase()] ?: it }
                     ?: country?.let { countryLanguages[it.lowercase()] }
@@ -91,6 +92,7 @@ object M3uPlaylistParser {
                     tvgId = tvgId,
                     tvgName = attrs["tvg-name"],
                     country = country,
+                    countryCode = countryCode,
                     language = language,
                     quality = quality,
                 )
@@ -115,7 +117,7 @@ object M3uPlaylistParser {
                         tvgId = info.tvgId,
                         tvgName = info.tvgName,
                         country = info.country,
-                        countryCode = countryCode,
+                        countryCode = info.countryCode,
                         language = info.language,
                         quality = info.quality,
                         playlistId = playlistId,
