@@ -13,8 +13,15 @@ internal fun resolveAutoPlaybackEngine(
     contentTitle: String?,
     genres: List<String>,
     country: String?,
+    sourceUrl: String? = null,
 ): AndroidPlaybackEngine? {
     if (playbackEngineSetting != AndroidPlaybackEngine.Auto) return null
+
+    // ExoPlayer's standard Media3 stack does not ship an RTMP source; libmpv does.
+    // Keep RTMP playlists playable instead of routing them to an unsupported engine.
+    if (sourceUrl?.substringBefore('?')?.startsWith("rtmp://", ignoreCase = true) == true) {
+        return AndroidPlaybackEngine.Libmpv
+    }
 
     val streamMetadataText = buildString {
         streamFilename?.let { appendLine(it) }
