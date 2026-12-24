@@ -39,6 +39,9 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Provide optional local configuration file
+        run: touch local.properties
+
       - name: Build Android full flavor
         run: ./gradlew :androidApp:assembleFullDebug --no-daemon --stacktrace
 
