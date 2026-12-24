@@ -25,6 +25,8 @@ data class LiveTvChannel(
     val website: String? = null,
     val network: String? = null,
     val playlistId: String? = null,
+    val isOffline: Boolean = false,
+    val isVerifiedLive: Boolean = false,
 )
 
 @Serializable
@@ -43,4 +45,35 @@ data class LiveTvCategory(
     val name: String,
     val count: Int,
     val icon: String? = null,
+)
+
+
+/** iPMan's published channel catalogue snapshot format. */
+@Serializable
+data class LiveTvChannelSnapshot(
+    val version: Int = 1,
+    val lastUpdated: Long = 0L,
+    val totalChannels: Int = 0,
+    val verifiedLiveCount: Int = 0,
+    val offlineCount: Int = 0,
+    val verifiedLiveChannelIds: List<String> = emptyList(),
+    val offlineChannelIds: List<String> = emptyList(),
+    val channels: List<LiveTvSnapshotChannel> = emptyList(),
+)
+
+@Serializable
+data class LiveTvSnapshotChannel(
+    val id: String,
+    val name: String,
+    val group: String = "Popular",
+    val url: String,
+    val logo: String? = null,
+    val quality: String? = null,
+    val country: String? = null,
+    val language: String? = null,
+    val featured: Boolean = false,
+    val description: String? = null,
+    val backdrop: String? = null,
+    val website: String? = null,
+    val network: String? = null,
 )
