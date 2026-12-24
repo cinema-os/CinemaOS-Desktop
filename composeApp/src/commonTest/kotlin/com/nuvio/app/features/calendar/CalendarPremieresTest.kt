@@ -2,7 +2,6 @@ package com.nuvio.app.features.calendar
 
 import com.nuvio.app.core.time.parseEpisodeReleaseEpochMs
 import com.nuvio.app.features.library.LibraryItem
-import com.nuvio.app.features.tracking.TrackingListStatus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,7 +26,6 @@ class CalendarPremieresTest {
                 library("watched"),
                 library("dropped"),
                 library("simkl-dropped", listKeys = setOf("simkl:status:dropped")),
-                library("nuvio-dropped", status = TrackingListStatus.DROPPED),
                 library("dynamic-list", listKeys = setOf("mdblist:dynamic:1")),
                 library("movie", type = "movie"),
                 library("srv1:connection:item"),
@@ -120,7 +118,6 @@ class CalendarPremieresTest {
         releaseInfo: String? = null,
         savedAt: Long = 0L,
         listKeys: Set<String> = emptySet(),
-        status: TrackingListStatus? = null,
     ) = LibraryItem(
         id = id,
         type = type,
@@ -128,7 +125,6 @@ class CalendarPremieresTest {
         releaseInfo = releaseInfo,
         listKeys = listKeys,
         savedAtEpochMs = savedAt,
-        status = status,
     )
 
     private fun series(episodes: List<CalendarEpisode>) = CalendarSeries(
