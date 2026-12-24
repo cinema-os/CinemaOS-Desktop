@@ -6,7 +6,7 @@ package com.nuvio.app.features.livetv
  * country/language inference and quality cleanup.
  */
 object M3uPlaylistParser {
-    private val attributeRegex = Regex("""([A-Za-z0-9_-]+)="([^"]*)"""")
+    private val attributeRegex = Regex("""([A-Za-z0-9_-]+)="([^"]*)""")
     private val bracketQualityRegex = Regex(
         """\s*[\(\[\{]\s*(\d{3,4}p|\d{3,4}i|\d{1,2}k|4k|uhd|fhd|hd|sd|hevc|h\.?26[45]|raw|60fps|50fps)\s*[\)\]\}]""",
         RegexOption.IGNORE_CASE,
