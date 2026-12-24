@@ -6,7 +6,7 @@ on:
       - feat/native-live-tv-integration
   pull_request:
     branches:
-      - main
+      - cinemaos
 
 permissions:
   contents: read
