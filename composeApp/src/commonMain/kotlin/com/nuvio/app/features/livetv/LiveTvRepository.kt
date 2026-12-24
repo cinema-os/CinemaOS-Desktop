@@ -256,7 +256,8 @@ object LiveTvRepository {
                 channel.language, channel.network.orEmpty()).any { it.lowercase().contains(needle) }) &&
                 (category.isNullOrBlank() || splitCategories(channel.group).any { it.equals(category, ignoreCase = true) }) &&
                 (normalizedCountry == null || normalizeCountry(channel.country.orEmpty()) == normalizedCountry) &&
-                (normalizedLanguage == null || channel.language.split(Regex("[;,/]"))\n                    .map(::normalizeLanguage).any { it.equals(normalizedLanguage, ignoreCase = true) }) &&
+                (normalizedLanguage == null || channel.language.split(Regex("[;,/]"))
+                    .map(::normalizeLanguage).any { it.equals(normalizedLanguage, ignoreCase = true) }) &&
                 (quality.isNullOrBlank() || channel.quality.equals(quality, ignoreCase = true)) &&
                 (!favoritesOnly || channel.id in _favoriteIds.value)
         }.sortedWith(
