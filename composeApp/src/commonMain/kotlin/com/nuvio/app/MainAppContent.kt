@@ -7,6 +7,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +25,9 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -2380,35 +2387,37 @@ internal fun MainAppContent(
             )
 
             if (currentRoute is TabsRoute || currentRoute is LiveTvRoute) {
-                androidx.compose.foundation.layout.Row(
+                val cinemaTokens = MaterialTheme.nuvio
+                Surface(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = 72.dp, end = 20.dp)
                         .zIndex(12f),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
+                    shape = cinemaTokens.shapes.chip,
+                    color = cinemaTokens.colors.surfaceCard,
+                    border = BorderStroke(
+                        cinemaTokens.borders.hairline,
+                        cinemaTokens.colors.borderSubtle,
+                    ),
                 ) {
-                    if (currentRoute is TabsRoute) {
-                        androidx.compose.material3.Button(onClick = {}, enabled = false) {
-                            androidx.compose.material3.Text("CINEMA")
-                        }
-                    } else {
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = { navController.popBackStack() },
-                        ) {
-                            androidx.compose.material3.Text("CINEMA")
-                        }
-                    }
-
-                    if (currentRoute is LiveTvRoute) {
-                        androidx.compose.material3.Button(onClick = {}, enabled = false) {
-                            androidx.compose.material3.Text("LIVE TV")
-                        }
-                    } else {
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = { navController.navigate(LiveTvRoute) },
-                        ) {
-                            androidx.compose.material3.Text("LIVE TV")
-                        }
+                    Row(
+                        modifier = Modifier.padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FilterChip(
+                            selected = currentRoute is TabsRoute,
+                            onClick = {
+                                if (currentRoute !is TabsRoute) navController.popBackStack()
+                            },
+                            label = { Text("CINEMA") },
+                        )
+                        FilterChip(
+                            selected = currentRoute is LiveTvRoute,
+                            onClick = {
+                                if (currentRoute !is LiveTvRoute) navController.navigate(LiveTvRoute)
+                            },
+                            label = { Text("LIVE TV") },
+                        )
                     }
                 }
             }
