@@ -109,8 +109,8 @@ internal object NuvioExoPlayerPerformanceHelper {
         val rebufferMs = maxOf(5_000, network.bufferForPlaybackAfterRebufferMs).coerceAtMost(minMs)
         Log.i(
             TAG,
-            "stream buffer network=\${network.label} minMs=\${minMs} maxMs=\${maxMs} " +
-                "startMs=\${startMs} rebufferMs=\${rebufferMs} targetMb=\${targetBufferMb}",
+            "stream buffer network=${network.label} minMs=${minMs} maxMs=${maxMs} " +
+                "startMs=${startMs} rebufferMs=${rebufferMs} targetMb=${targetBufferMb}",
         )
         if (enabled) {
             return nativeLoadControl(
