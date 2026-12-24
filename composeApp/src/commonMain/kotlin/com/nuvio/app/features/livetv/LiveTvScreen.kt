@@ -1,6 +1,7 @@
 package com.nuvio.app.features.livetv
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,6 +13,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -43,6 +46,7 @@ fun LiveTvScreen(
     val channels by LiveTvRepository.channels.collectAsState()
     val playlists by LiveTvRepository.playlists.collectAsState()
     val favorites by LiveTvRepository.favoriteIds.collectAsState()
+    val historyIds by LiveTvRepository.watchHistory.collectAsState()
 
     var search by remember { mutableStateOf("") }
     var playlistName by remember { mutableStateOf("My playlist") }
@@ -51,18 +55,29 @@ fun LiveTvScreen(
     val scope = rememberCoroutineScope()
     var playlistText by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
+    var selectedCountry by remember { mutableStateOf<String?>(null) }
+    var selectedLanguage by remember { mutableStateOf<String?>(null) }
+    var selectedQuality by remember { mutableStateOf<String?>(null) }
+    var expandedFilter by remember { mutableStateOf<String?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var showImporter by remember { mutableStateOf(false) }
     var importMessage by remember { mutableStateOf<String?>(null) }
 
-    val visibleChannels = remember(channels, search, selectedCategory, favoritesOnly, favorites) {
+    val visibleChannels = remember(channels, search, selectedCategory, selectedCountry, selectedLanguage, selectedQuality, favoritesOnly, favorites) {
         LiveTvRepository.filterChannels(
             query = search,
             category = selectedCategory,
+            country = selectedCountry,
+            language = selectedLanguage,
+            quality = selectedQuality,
             favoritesOnly = favoritesOnly,
         )
     }
     val categories = remember(channels) { LiveTvRepository.categories() }
+    val countries = remember(channels) { listOf("All") + channels.mapNotNull { it.country }.distinct().sorted() }
+    val languages = remember(channels) { listOf("All") + channels.map { it.language }.filter { it.isNotBlank() }.distinct().sorted() }
+    val qualities = remember(channels) { listOf("All") + channels.map { it.quality }.filter { it.isNotBlank() }.distinct().sorted() }
+    val recentChannels = remember(channels, historyIds) { historyIds.mapNotNull { id -> channels.firstOrNull { it.id == id } } }
 
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp),
@@ -101,6 +116,33 @@ fun LiveTvScreen(
             TextButton(onClick = { showImporter = !showImporter }) {
                 Text(if (showImporter) "Close importer" else "Import M3U")
             }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            LiveTvFilterMenu(
+                label = "Country",
+                value = selectedCountry ?: "All",
+                options = countries,
+                expanded = expandedFilter == "country",
+                onExpand = { expandedFilter = if (expandedFilter == "country") null else "country" },
+                onSelect = { selectedCountry = it.takeUnless { value -> value == "All" }; expandedFilter = null },
+            )
+            LiveTvFilterMenu(
+                label = "Language",
+                value = selectedLanguage ?: "All",
+                options = languages,
+                expanded = expandedFilter == "language",
+                onExpand = { expandedFilter = if (expandedFilter == "language") null else "language" },
+                onSelect = { selectedLanguage = it.takeUnless { value -> value == "All" }; expandedFilter = null },
+            )
+            LiveTvFilterMenu(
+                label = "Quality",
+                value = selectedQuality ?: "All",
+                options = qualities,
+                expanded = expandedFilter == "quality",
+                onExpand = { expandedFilter = if (expandedFilter == "quality") null else "quality" },
+                onSelect = { selectedQuality = it.takeUnless { value -> value == "All" }; expandedFilter = null },
+            )
         }
 
         if (showImporter) {
@@ -177,6 +219,19 @@ fun LiveTvScreen(
             }
         }
 
+        if (recentChannels.isNotEmpty() && !favoritesOnly) {
+            Text("RECENTLY WATCHED", style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                recentChannels.take(4).forEach { channel ->
+                    TextButton(onClick = {
+                        LiveTvRepository.recordPlayback(channel.id)
+                        onPlay(channel)
+                    }) { Text(channel.name) }
+                }
+            }
+        }
+
         if (playlists.isNotEmpty()) {
             Text("PLAYLISTS", style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -227,6 +282,29 @@ fun LiveTvScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun LiveTvFilterMenu(
+    label: String,
+    value: String,
+    options: List<String>,
+    expanded: Boolean,
+    onExpand: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    Box {
+        TextButton(onClick = onExpand) { Text("$label: $value") }
+        DropdownMenu(expanded = expanded, onDismissRequest = onExpand) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option) },
+                    onClick = { onSelect(option) },
+                )
             }
         }
     }
