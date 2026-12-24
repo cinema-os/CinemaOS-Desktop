@@ -147,6 +147,7 @@ import com.nuvio.app.features.player.recordExternalPlaybackProgress
 import com.nuvio.app.features.player.ExternalPlayerPlatform
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.player.PlayerLaunchStore
+import com.nuvio.app.features.livetv.LiveTvScreen
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.SubtitleLanguageOption
 import com.nuvio.app.features.player.prepareExternalPlayerLaunch
@@ -1629,6 +1630,7 @@ internal fun MainAppContent(
                                 onMyShowsCalendarClick = { navController.navigate(CalendarRoute(myShowsCalendarTitle, openMyShows = true)) },
                                 onCalendarClick = { navController.navigate(CalendarRoute(calendarTitle)) },
                                 onMusicClick = { navController.navigate(MusicRoute) },
+                                onLiveTvClick = { navController.navigate(LiveTvRoute) },
                                 onContinueWatchingClick = onContinueWatchingClick,
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
                                 onSwitchProfile = onSwitchProfile,
@@ -1733,6 +1735,29 @@ internal fun MainAppContent(
                         onPlayManually = onPlayManually,
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                    )
+                }
+                entry<LiveTvRoute> {
+                    LiveTvScreen(
+                        modifier = Modifier.fillMaxSize(),
+                        onPlayChannel = { channel ->
+                            val launch = PlayerLaunch(
+                                profileId = activePlaybackProfileId,
+                                title = channel.name,
+                                sourceUrl = channel.url,
+                                logo = channel.logo,
+                                streamTitle = channel.name,
+                                streamSubtitle = channel.group,
+                                providerName = "Live TV",
+                                providerAddonId = "ipman-live-tv",
+                                contentType = "tv",
+                                videoId = "ipman-live:${channel.id}",
+                                parentMetaId = "ipman-live:${channel.id}",
+                                parentMetaType = "tv",
+                            )
+                            val launchId = PlayerLaunchStore.put(launch)
+                            navController.navigate(PlayerRoute(launchId = launchId, title = channel.name))
+                        },
                     )
                 }
                 entry<MusicRoute> {
