@@ -197,6 +197,7 @@ internal data class AppTabActions(
     val onProviderClick: ((com.nuvio.app.features.providers.StreamingProvider) -> Unit)? = null,
     val onCalendarClick: () -> Unit = {},
     val onMusicClick: () -> Unit = {},
+    val onLiveTvClick: (() -> Unit)? = null,
     val onMyShowsCalendarClick: () -> Unit = {},
     val onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
