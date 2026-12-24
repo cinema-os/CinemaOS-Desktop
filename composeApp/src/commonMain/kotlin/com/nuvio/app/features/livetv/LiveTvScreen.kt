@@ -202,7 +202,9 @@ internal fun LiveTvScreen(
                                         try {
                                             val count = LiveTvRepository.refreshPlaylist(playlist.id)
                                             statusMessage = "Updated $count channels."
-                                        } catch (error: Throwable) {
+                                        } catch (error: CancellationException) {
+                                            throw error
+                                        } catch (error: Exception) {
                                             statusMessage = error.message ?: "Playlist refresh failed."
                                         }
                                     }
