@@ -13,10 +13,10 @@ This branch is not a WebView wrapper. Live TV is being ported into common Kotlin
 | `src/types/iptv.ts` | `features/livetv/LiveTvChannel.kt` | Domain models ported |
 | `src/lib/m3u-parser.ts` | `features/livetv/M3uPlaylistParser.kt` | Initial M3U/M3U8 parser ported |
 | `src/context/iptv-context.tsx` | `features/livetv/LiveTvRepository.kt` | Profile-scoped channels, playlists, favorites and history implemented |
-| `src/components/main-dashboard.tsx` | `features/livetv/LiveTvScreen.kt` | Native Compose catalogue, search, category filter and playlist import implemented |
+| `src/components/main-dashboard.tsx` | `features/livetv/LiveTvScreen.kt` | Native Compose catalogue, search, filters, favorites, recent channels and URL/paste playlist import implemented; responsive canvas capped at 1,440 dp |
 | `src/components/video-player.tsx` | `LiveTvRoute` → `PlayerLaunch` → existing CinemaOS `PlayerRoute` | Native player handoff wired for live stream metadata and URL |
-| `src/lib/db.ts` | Profile-scoped `CinemaPrefs` persistence | Channel lists, playlist metadata, favorites and watch history persisted locally |
-| `scripts/sync-channels.mjs` and channel snapshot | Native-compatible channel catalogue sync | Pipeline not yet wired |
+| `src/lib/db.ts` | Profile-scoped `CinemaPrefs` persistence | Channel lists, playlist metadata, favorites and watch history persisted locally |\n| `src/components/playlist-modal.tsx` | Native Live TV import panel | URL and paste import implemented; local file picker and curated preset source catalogue remain to be ported |
+| `scripts/sync-channels.mjs` and `public/channels-snapshot.json` | `LiveTvRepository.syncChannelSnapshot()` | Native app reads the published snapshot and caches it per profile; the source-side sync/writeback pipeline remains upstream-owned |
 
 ## Non-negotiable integration rules
 
@@ -30,7 +30,7 @@ This branch is not a WebView wrapper. Live TV is being ported into common Kotlin
 
 ## Validation
 
-A dedicated `desktopTest` workflow has been added for the common Live TV domain tests. It must pass before this port is considered validated. The current parser tests cover channel metadata, country/language inference, quality cleanup and unsupported stream rejection.
+Validation workflows now cover common Live TV domain tests, an Android full-debug build, an Android TV emulator install/Leanback launcher check, and a 12-channel iPMan source smoke probe. The source probe has reached 9/12 sampled streams through manifest, variant playlist and first media segment; Red Bull TV, ABC News Live and 2GB (1080p) returned HTTP 404 at the variant playlist during the latest run. This is a source-health check, not proof of decoder playback. Responsive viewport breakpoints and Live TV-to-player launch metadata have common tests.
 
 ## Remaining work before this is a unified product
 
