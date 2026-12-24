@@ -11,10 +11,18 @@
     <uses-feature
         android:name="android.hardware.wifi"
         android:required="false" />
+    <!-- Keep touchscreen optional so the same package installs on Android TV devices. -->
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="false" />
+    <uses-feature
+        android:name="android.software.leanback"
+        android:required="false" />
 
     <application
         android:name="com.nuvio.app.NuvioApplication"
         android:allowBackup="false"
+        android:banner="@drawable/leanback_banner"
         android:enableOnBackInvokedCallback="false"
         android:icon="@mipmap/ic_launcher"
         android:largeHeap="true"
@@ -126,6 +134,10 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
 
