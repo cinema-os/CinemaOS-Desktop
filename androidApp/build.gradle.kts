@@ -219,6 +219,8 @@ dependencies {
     baselineProfile(project(":baselineprofile"))
     debugImplementation(libs.compose.uiTooling)
     androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.media3:media3-exoplayer:1.8.0")
+    androidTestImplementation("androidx.media3:media3-exoplayer-hls:1.8.0")
     androidTestImplementation("androidx.test:core:1.7.0")
     androidTestImplementation(libs.androidx.testExt.junit)
     androidTestImplementation(libs.androidx.activity.compose)
