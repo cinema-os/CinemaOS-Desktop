@@ -1740,6 +1740,7 @@ internal fun MainAppContent(
                 entry<LiveTvRoute> {
                     LiveTvScreen(
                         modifier = Modifier.fillMaxSize(),
+                        onBackToCinema = { navController.popBackStack() },
                         onPlayChannel = { channel ->
                             val launch = PlayerLaunch(
                                 profileId = activePlaybackProfileId,
