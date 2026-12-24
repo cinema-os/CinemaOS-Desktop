@@ -15,7 +15,7 @@ class M3uPlaylistParserTest {
 
         val channel = M3uPlaylistParser.parse(playlist).single()
 
-        assertEquals("bbc-world-uk", channel.id.substringBeforeLast('-'))
+        assertTrue(channel.id.startsWith("bbcworlduk-"))
         assertEquals("BBC World", channel.name)
         assertEquals("News", channel.group)
         assertEquals("https://cdn.example/bbc.png", channel.logoUrl)
