@@ -73,7 +73,7 @@ object LiveTvRepository {
         customChannels = decode(CHANNELS_KEY, emptyList())
         _playlists.value = decode(PLAYLISTS_KEY, emptyList())
         _favorites.value = decode(FAVORITES_KEY, emptySet())
-        _history.value = decode(HISTORY_KEY, emptyList()).take(MAX_HISTORY)
+        _history.value = decode(HISTORY_KEY, emptyList<LiveTvChannel>()).take(MAX_HISTORY)
         publishChannels()
     }
 
@@ -86,7 +86,7 @@ object LiveTvRepository {
         val client = createApiHttpClient()
         return try {
             val response = withTimeout(REQUEST_TIMEOUT_MS) { client.get(DEFAULT_CATALOGUE_URL) }
-            if (!response.status.isSuccess()) {
+            if (response.status.value !in 200..299) {
                 throw IllegalStateException("Channel catalogue request failed (${response.status.value}).")
             }
             val body = readBoundedResponseBody(
