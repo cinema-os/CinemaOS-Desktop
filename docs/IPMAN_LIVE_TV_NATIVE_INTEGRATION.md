@@ -34,7 +34,7 @@ A dedicated `desktopTest` workflow has been added for the common Live TV domain 
 
 ## Remaining work before this is a unified product
 
-1. Complete parity for channel snapshot sync, channel health checks, full country/language/quality filters, and source refresh.
+1. Complete channel-health checks and parity for any additional source-refresh rules beyond the published snapshot; country/language/quality filters and snapshot refresh are implemented.
 2. Add local-file M3U/M3U8 import and safe playlist URL validation/limits.
 3. Replace the temporary floating Live TV entry point with a persistent, D-pad-accessible Cinema / Live TV mode selector in the shared native navigation.
 4. Verify live HLS playback on Android TV and Android mobile, including headers, redirects, codec compatibility, buffering and player back behavior.
