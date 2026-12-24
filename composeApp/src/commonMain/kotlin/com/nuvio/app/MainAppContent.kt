@@ -1743,7 +1743,6 @@ internal fun MainAppContent(
                                 streamSubtitle = channel.country,
                                 providerName = channel.network ?: "iPMAN Live TV",
                                 contentType = "live",
-                                videoId = channel.id,
                                 parentMetaId = channel.id,
                                 parentMetaType = "live",
                                 contentLanguage = channel.language,
@@ -2400,7 +2399,7 @@ internal fun MainAppContent(
 
 private fun AppRoute?.drawsUnderVerticalBar(selectedTab: AppScreenTab): Boolean =
     when (this) {
-        is DetailRoute, is StreamRoute, is PlayerRoute -> true
+        is DetailRoute, is StreamRoute, is PlayerRoute, is LiveTvRoute -> true
         is TabsRoute -> selectedTab == AppScreenTab.Home || selectedTab == AppScreenTab.Library
         else -> false
     }
