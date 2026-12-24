@@ -3,6 +3,8 @@ package com.nuvio.app.features.livetv
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 
 class M3uPlaylistParserTest {
     @Test
@@ -65,4 +67,40 @@ class M3uPlaylistParserTest {
         assertEquals("4K", quality)
         assertTrue(M3uPlaylistParser.parse("#EXTM3U").isEmpty())
     }
+    @Test
+    fun `decodes the published iPMan channel snapshot shape`() {
+        val payload = """
+            {
+              "version": 1,
+              "lastUpdated": 1798090326269,
+              "totalChannels": 1,
+              "verifiedLiveCount": 1,
+              "offlineCount": 0,
+              "verifiedLiveChannelIds": ["redbull-tv"],
+              "offlineChannelIds": [],
+              "channels": [{
+                "id": "redbull-tv",
+                "name": "Red Bull TV",
+                "group": "Sports & Action",
+                "url": "https://stream.example/live.m3u8",
+                "logo": "https://cdn.example/logo.png",
+                "quality": "FHD",
+                "country": "Austria",
+                "language": "English",
+                "featured": true,
+                "description": "Live sports",
+                "backdrop": "https://cdn.example/backdrop.jpg"
+              }]
+            }
+        """.trimIndent()
+
+        val snapshot = Json { ignoreUnknownKeys = true }
+            .decodeFromString<LiveTvChannelSnapshot>(payload)
+
+        assertEquals(1, snapshot.totalChannels)
+        assertEquals(listOf("redbull-tv"), snapshot.verifiedLiveChannelIds)
+        assertEquals("Red Bull TV", snapshot.channels.single().name)
+        assertEquals("https://stream.example/live.m3u8", snapshot.channels.single().url)
+    }
+
 }
