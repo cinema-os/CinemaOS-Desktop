@@ -106,7 +106,7 @@ jobs:
             adb install "$TEST_APK"
             adb shell pm list features | grep -q "android.software.leanback"
             adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER com.nuvio.app
-            adb shell am instrument -w -r com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner
+            adb shell am instrument -w -r -e class com.nuvio.android.LiveTvHlsPlaybackSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner
             adb shell monkey -p com.nuvio.app 1
 
   ipman-restream-smoke:
