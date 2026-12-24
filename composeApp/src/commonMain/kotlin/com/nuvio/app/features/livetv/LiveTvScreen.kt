@@ -197,7 +197,7 @@ fun LiveTvScreen(
                     ) {
                         Text(
                             "${visibleChannels.size}",
-                            style = MaterialTheme.typography.displaySmall,
+                            style = MaterialTheme.typography.displayLarge,
                             color = tokens.colors.textPrimary,
                             fontWeight = FontWeight.Bold,
                         )
