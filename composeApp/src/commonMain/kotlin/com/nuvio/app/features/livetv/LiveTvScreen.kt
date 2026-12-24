@@ -124,8 +124,8 @@ fun LiveTvScreen(
         }
         Column(
             modifier = Modifier
-                .fillMaxWidth()
                 .widthIn(max = 1440.dp)
+                .fillMaxWidth()
                 .fillMaxHeight()
                 .align(Alignment.TopCenter)
                 .padding(horizontal = horizontalPadding, vertical = tokens.spacing.screenTop),
