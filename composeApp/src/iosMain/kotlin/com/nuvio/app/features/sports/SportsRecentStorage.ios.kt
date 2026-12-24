@@ -12,11 +12,4 @@ actual object SportsRecentStorage {
     actual fun savePayload(payload: String) {
         NSUserDefaults.standardUserDefaults.setObject(payload, forKey = ProfileScopedKey.of(payloadKey))
     }
-
-    actual fun loadExtraPayload(key: String): String? =
-        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(key))
-
-    actual fun saveExtraPayload(key: String, payload: String) {
-        NSUserDefaults.standardUserDefaults.setObject(payload, forKey = ProfileScopedKey.of(key))
-    }
 }

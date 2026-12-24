@@ -23,14 +23,4 @@ actual object SportsRecentStorage {
             ?.putString(ProfileScopedKey.of(payloadKey), payload)
             ?.apply()
     }
-
-    actual fun loadExtraPayload(key: String): String? =
-        preferences?.getString(ProfileScopedKey.of(key), null)
-
-    actual fun saveExtraPayload(key: String, payload: String) {
-        preferences
-            ?.edit()
-            ?.putString(ProfileScopedKey.of(key), payload)
-            ?.apply()
-    }
 }

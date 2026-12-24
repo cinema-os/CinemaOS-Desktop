@@ -212,8 +212,6 @@ object ProfileRepository {
         MdbListSettingsRepository.onProfileChanged()
         SearchHistoryRepository.onProfileChanged()
         com.nuvio.app.features.sports.SportsRecentRepository.onProfileChanged()
-        com.nuvio.app.features.sports.SportsFavoritesRepository.onProfileChanged()
-        com.nuvio.app.features.sports.UserPlaylistRepository.onProfileChanged()
         SearchRepository.reset()
         CollectionRepository.onProfileChanged()
         CollectionMobileSettingsRepository.onProfileChanged()

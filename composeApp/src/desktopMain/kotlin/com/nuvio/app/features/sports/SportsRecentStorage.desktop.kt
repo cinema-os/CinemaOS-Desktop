@@ -11,10 +11,4 @@ internal actual object SportsRecentStorage {
     actual fun savePayload(payload: String) {
         store.putString(payloadKey, payload)
     }
-
-    actual fun loadExtraPayload(key: String): String? = store.getString(key)
-
-    actual fun saveExtraPayload(key: String, payload: String) {
-        store.putString(key, payload)
-    }
 }
