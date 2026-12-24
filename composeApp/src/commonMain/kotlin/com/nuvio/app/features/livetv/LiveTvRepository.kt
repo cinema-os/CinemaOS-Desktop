@@ -87,7 +87,7 @@ object LiveTvRepository {
         return try {
             val response = withTimeout(REQUEST_TIMEOUT_MS) { client.get(DEFAULT_CATALOGUE_URL) }
             if (!response.status.isSuccess()) {
-                throw IllegalStateException("Channel catalogue request failed (\${response.status.value}).")
+                throw IllegalStateException("Channel catalogue request failed (${response.status.value}).")
             }
             val body = readBoundedResponseBody(
                 channel = response.bodyAsChannel(),
@@ -132,7 +132,7 @@ object LiveTvRepository {
         try {
             val response = withTimeout(REQUEST_TIMEOUT_MS) { client.get(normalizedUrl) }
             if (!response.status.isSuccess()) {
-                throw IllegalStateException("Playlist request failed (\${response.status.value}).")
+                throw IllegalStateException("Playlist request failed (${response.status.value}).")
             }
             val body = readBoundedResponseBody(
                 channel = response.bodyAsChannel(),
@@ -224,10 +224,10 @@ object LiveTvRepository {
     ): Int {
         val cleanName = name.trim().ifBlank { "My Playlist" }
         val identity = url ?: cleanName
-        val playlistId = "custom-\${identity.hashCode()}"
+        val playlistId = "custom-${identity.hashCode()}"
         val tagged = parsed.distinctBy { it.id }.map { channel ->
             channel.copy(
-                id = "\$playlistId:\${channel.id}",
+                id = "$playlistId:${channel.id}",
                 playlistId = playlistId,
             )
         }
