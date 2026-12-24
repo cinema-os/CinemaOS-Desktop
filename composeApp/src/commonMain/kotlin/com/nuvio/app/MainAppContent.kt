@@ -1714,6 +1714,7 @@ internal fun MainAppContent(
                             coroutineScope.launch {
                                 try {
                                     ProfileRepository.switchToProfile(profile.profileIndex)
+                                    LiveTvRepository.onProfileChanged()
                                     warmProfileBoundRepositories()
                                     withContext(Dispatchers.Default) {
                                         SyncManager.pullAllForProfile(profile.profileIndex)
