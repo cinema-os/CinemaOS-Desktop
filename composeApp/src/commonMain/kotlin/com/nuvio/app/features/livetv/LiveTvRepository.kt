@@ -1,6 +1,7 @@
 package com.nuvio.app.features.livetv
 
 import com.nuvio.app.core.storage.CinemaPrefs
+import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -159,16 +160,18 @@ object LiveTvRepository {
     }
 
     private fun persist() {
-        CinemaPrefs.putString(CHANNELS_KEY, json.encodeToString(_channels.value))
-        CinemaPrefs.putString(PLAYLISTS_KEY, json.encodeToString(_playlists.value))
-        CinemaPrefs.putString(FAVORITES_KEY, json.encodeToString(_favoriteIds.value))
-        CinemaPrefs.putString(HISTORY_KEY, json.encodeToString(_watchHistory.value))
+        CinemaPrefs.putString(scopedKey(CHANNELS_KEY), json.encodeToString(_channels.value))
+        CinemaPrefs.putString(scopedKey(PLAYLISTS_KEY), json.encodeToString(_playlists.value))
+        CinemaPrefs.putString(scopedKey(FAVORITES_KEY), json.encodeToString(_favoriteIds.value))
+        CinemaPrefs.putString(scopedKey(HISTORY_KEY), json.encodeToString(_watchHistory.value))
     }
 
     private inline fun <reified T> decode(key: String, fallback: T): T {
-        val payload = CinemaPrefs.getString(key)?.takeIf { it.isNotBlank() } ?: return fallback
+        val payload = CinemaPrefs.getString(scopedKey(key))?.takeIf { it.isNotBlank() } ?: return fallback
         return runCatching { json.decodeFromString<T>(payload) }.getOrDefault(fallback)
     }
+
+    private fun scopedKey(key: String): String = "profile_${ProfileRepository.activeProfileId}_$key"
 
     private fun stableId(value: String): String {
         var hash = 0
