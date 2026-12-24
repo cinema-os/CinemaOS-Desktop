@@ -40,6 +40,8 @@ internal actual object SubtitleFontStorage {
         Files.deleteIfExists(file(name))
     }
 
+    actual fun lineHeightEm(id: String): Float? = read(id)?.let(::subtitleFontLineHeightEm)
+
     actual fun fontFamily(id: String): FontFamily? =
         file(id).takeIf(Files::isRegularFile)?.let { FontFamily(Font(id, Files.readAllBytes(it))) }
 }
