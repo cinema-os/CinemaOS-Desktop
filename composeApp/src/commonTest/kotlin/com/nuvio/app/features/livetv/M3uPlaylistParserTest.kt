@@ -13,13 +13,15 @@ class M3uPlaylistParserTest {
             https://stream.example/bbc/index.m3u8
         """.trimIndent()
 
-        val channel = M3uPlaylistParser.parse(playlist).single()
+        val channel = M3uPlaylistParser.parse(playlist, playlistId = "playlist-test").single()
 
         assertTrue(channel.id.startsWith("bbcworlduk-"))
         assertEquals("BBC World", channel.name)
         assertEquals("News", channel.group)
         assertEquals("https://cdn.example/bbc.png", channel.logoUrl)
         assertEquals("United Kingdom", channel.country)
+        assertEquals("UK", channel.countryCode)
+        assertEquals("playlist-test", channel.playlistId)
         assertEquals("English", channel.language)
         assertEquals("1080P", channel.quality)
         assertEquals("https://stream.example/bbc/index.m3u8", channel.streamUrl)
