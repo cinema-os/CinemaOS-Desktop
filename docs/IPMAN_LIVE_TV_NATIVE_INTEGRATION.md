@@ -36,9 +36,9 @@ A dedicated `desktopTest` workflow has been added for the common Live TV domain 
 
 1. Complete channel-health checks and parity for any additional source-refresh rules beyond the published snapshot; country/language/quality filters and snapshot refresh are implemented.
 2. Add local-file M3U/M3U8 import and safe playlist URL validation/limits.
-3. Replace the temporary floating Live TV entry point with a persistent, D-pad-accessible Cinema / Live TV mode selector in the shared native navigation.
+3. Verify the persistent Cinema / Live TV mode selector in the shared native navigation on touch and D-pad devices.
 4. Verify live HLS playback on Android TV and Android mobile, including headers, redirects, codec compatibility, buffering and player back behavior.
 5. Add regression tests for independent mode state, playback handoff, focus navigation and profile-scoped persistence.
 6. Build and verify Android TV, Android mobile and desktop artifacts before any release switch.
 
-The native screen, repository, route and CinemaOS player handoff are implemented in this branch; the remaining list is still required before calling the unified product complete.
+The native screen, profile-aware repository, route, CinemaOS player handoff and persistent Cinema / Live TV mode switch are implemented in this branch; the remaining list is still required before calling the unified product complete.
