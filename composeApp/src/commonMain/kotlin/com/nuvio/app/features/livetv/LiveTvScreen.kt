@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import kotlinx.coroutines.launch
 
@@ -114,11 +115,17 @@ fun LiveTvScreen(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val horizontalPadding = liveTvHorizontalPadding(maxWidth)
+        val horizontalPadding = when {
+            maxWidth >= 1600.dp -> 56.dp
+            maxWidth >= 1200.dp -> 44.dp
+            maxWidth >= 840.dp -> 32.dp
+            maxWidth >= 600.dp -> 24.dp
+            else -> 16.dp
+        }
         Column(
             modifier = Modifier
-                .widthIn(max = LiveTvMaxContentWidth)
                 .fillMaxWidth()
+                .widthIn(max = 1440.dp)
                 .fillMaxHeight()
                 .align(Alignment.TopCenter)
                 .padding(horizontal = horizontalPadding, vertical = tokens.spacing.screenTop),
