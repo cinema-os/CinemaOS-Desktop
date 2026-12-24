@@ -41,7 +41,10 @@ fun LiveTvScreen(
     onPlay: (LiveTvChannel) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LaunchedEffect(Unit) { LiveTvRepository.ensureLoaded() }
+    LaunchedEffect(Unit) {
+        LiveTvRepository.ensureLoaded()
+        LiveTvRepository.syncChannelSnapshot()
+    }
 
     val channels by LiveTvRepository.channels.collectAsState()
     val playlists by LiveTvRepository.playlists.collectAsState()
