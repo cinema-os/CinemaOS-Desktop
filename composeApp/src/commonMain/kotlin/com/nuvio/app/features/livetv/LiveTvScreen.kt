@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,15 +13,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,12 +40,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 
 /**
- * Native Live TV catalogue. The playlist text importer is intentionally local-first;
- * imported streams are persisted in the CinemaOS profile store and played by the native player.
+ * Live TV is rendered as a first-class CinemaOS destination.
+ * All colours, surfaces, typography, shapes, spacing and motion derive from the
+ * shared CinemaOS theme tokens; this screen owns Live TV data, not a separate design system.
  */
 @Composable
 fun LiveTvScreen(
@@ -55,13 +68,13 @@ fun LiveTvScreen(
     val playlists by LiveTvRepository.playlists.collectAsState()
     val favorites by LiveTvRepository.favoriteIds.collectAsState()
     val historyIds by LiveTvRepository.watchHistory.collectAsState()
+    val tokens = MaterialTheme.nuvio
 
     var search by remember { mutableStateOf("") }
     var playlistName by remember { mutableStateOf("My playlist") }
     var playlistUrl by remember { mutableStateOf("") }
-    var isImporting by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     var playlistText by remember { mutableStateOf("") }
+    var isImporting by remember { mutableStateOf(false) }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var selectedCountry by remember { mutableStateOf<String?>(null) }
     var selectedLanguage by remember { mutableStateOf<String?>(null) }
@@ -70,8 +83,12 @@ fun LiveTvScreen(
     var favoritesOnly by remember { mutableStateOf(false) }
     var showImporter by remember { mutableStateOf(false) }
     var importMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
-    val visibleChannels = remember(channels, search, selectedCategory, selectedCountry, selectedLanguage, selectedQuality, favoritesOnly, favorites) {
+    val visibleChannels = remember(
+        channels, search, selectedCategory, selectedCountry, selectedLanguage,
+        selectedQuality, favoritesOnly, favorites,
+    ) {
         LiveTvRepository.filterChannels(
             query = search,
             category = selectedCategory,
@@ -82,14 +99,20 @@ fun LiveTvScreen(
         )
     }
     val categories = remember(channels) { LiveTvRepository.categories() }
-    val countries = remember(channels) { listOf("All") + channels.mapNotNull { it.country }.distinct().sorted() }
-    val languages = remember(channels) { listOf("All") + channels.map { it.language }.filter { it.isNotBlank() }.distinct().sorted() }
-    val qualities = remember(channels) { listOf("All") + channels.map { it.quality }.filter { it.isNotBlank() }.distinct().sorted() }
-    val recentChannels = remember(channels, historyIds) { historyIds.mapNotNull { id -> channels.firstOrNull { it.id == id } } }
+    val countries = remember(channels) {
+        listOf("All") + channels.mapNotNull { it.country }.distinct().sorted()
+    }
+    val languages = remember(channels) {
+        listOf("All") + channels.map { it.language }.filter { it.isNotBlank() }.distinct().sorted()
+    }
+    val qualities = remember(channels) {
+        listOf("All") + channels.map { it.quality }.filter { it.isNotBlank() }.distinct().sorted()
+    }
+    val recentChannels = remember(channels, historyIds) {
+        historyIds.mapNotNull { id -> channels.firstOrNull { it.id == id } }
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        // Keep the content canvas bounded on ultrawide displays while scaling
-        // gutters with the available viewport on phones, tablets and televisions.
         val horizontalPadding = when {
             maxWidth >= 1600.dp -> 56.dp
             maxWidth >= 1200.dp -> 44.dp
@@ -103,219 +126,369 @@ fun LiveTvScreen(
                 .widthIn(max = 1440.dp)
                 .fillMaxHeight()
                 .align(Alignment.TopCenter)
-                .padding(horizontal = horizontalPadding, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(horizontal = horizontalPadding, vertical = tokens.spacing.screenTop),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
         ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column {
-                Text("iPMAN LIVE", style = MaterialTheme.typography.headlineMedium)
+            // Shared CinemaOS page chrome: compact brand eyebrow, strong title, quiet metadata.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "CINEMAOS  /  LIVE",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tokens.colors.textMuted,
+                    )
+                    Text(
+                        "Live television",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = tokens.colors.textPrimary,
+                    )
+                    Text(
+                        "${channels.size} channels  ·  ${playlists.size} playlists",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.colors.textSecondary,
+                    )
+                }
+                TextButton(onClick = onBack) {
+                    Text("CINEMA", color = tokens.colors.textPrimary)
+                }
+            }
+
+            // CinemaOS hero surface; this is a content panel, not a competing page shell.
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = tokens.shapes.card,
+                color = tokens.colors.surfaceCard,
+                border = BorderStroke(tokens.borders.hairline, tokens.colors.borderSubtle),
+            ) {
+                Row(
+                    modifier = Modifier.padding(tokens.spacing.cardPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacing.s24),
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacing.s6),
+                    ) {
+                        Text(
+                            "THE LIVE SIGNAL",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = tokens.colors.textMuted,
+                        )
+                        Text(
+                            "Your channels.\nOne CinemaOS.",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = tokens.colors.textPrimary,
+                        )
+                        Text(
+                            "Browse live channels, return to recent viewing, or bring in your own M3U playlist.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = tokens.colors.textSecondary,
+                        )
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacing.s8),
+                    ) {
+                        Text(
+                            "${visibleChannels.size}",
+                            style = MaterialTheme.typography.displaySmall,
+                            color = tokens.colors.textPrimary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text("AVAILABLE", style = MaterialTheme.typography.labelSmall, color = tokens.colors.textMuted)
+                        Button(onClick = { showImporter = !showImporter }) {
+                            Text(if (showImporter) "Close import" else "Add playlist")
+                        }
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = tokens.shapes.compactCard,
+                label = { Text("Search channels, networks and countries") },
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(tokens.spacing.s8),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilterChip(
+                    selected = !favoritesOnly,
+                    onClick = { favoritesOnly = false },
+                    label = { Text("All channels") },
+                )
+                FilterChip(
+                    selected = favoritesOnly,
+                    onClick = { favoritesOnly = !favoritesOnly },
+                    label = { Text("Favourites") },
+                )
+                Spacer(Modifier.weight(1f))
                 Text(
-                    "${channels.size} channels · ${playlists.size} playlists",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "${visibleChannels.size} RESULTS",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.colors.textMuted,
                 )
             }
-            TextButton(onClick = onBack) { Text("CINEMA") }
-        }
 
-        OutlinedTextField(
-            value = search,
-            onValueChange = { search = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("Search channels, groups and countries") },
-        )
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = {
-                favoritesOnly = !favoritesOnly
-                selectedCategory = null
-            }) {
-                Text(if (favoritesOnly) "All channels" else "Favorites")
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(tokens.spacing.s6),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacing.s4),
+            ) {
+                LiveTvFilterMenu("Category", selectedCategory ?: "All", listOf("All") + categories.map { it.name },
+                    expandedFilter == "category", { expandedFilter = if (expandedFilter == "category") null else "category" }) {
+                    selectedCategory = it.takeUnless { value -> value == "All" }; expandedFilter = null
+                }
+                LiveTvFilterMenu("Country", selectedCountry ?: "All", countries,
+                    expandedFilter == "country", { expandedFilter = if (expandedFilter == "country") null else "country" }) {
+                    selectedCountry = it.takeUnless { value -> value == "All" }; expandedFilter = null
+                }
+                LiveTvFilterMenu("Language", selectedLanguage ?: "All", languages,
+                    expandedFilter == "language", { expandedFilter = if (expandedFilter == "language") null else "language" }) {
+                    selectedLanguage = it.takeUnless { value -> value == "All" }; expandedFilter = null
+                }
+                LiveTvFilterMenu("Quality", selectedQuality ?: "All", qualities,
+                    expandedFilter == "quality", { expandedFilter = if (expandedFilter == "quality") null else "quality" }) {
+                    selectedQuality = it.takeUnless { value -> value == "All" }; expandedFilter = null
+                }
             }
-            TextButton(onClick = { showImporter = !showImporter }) {
-                Text(if (showImporter) "Close importer" else "Import M3U")
-            }
-        }
 
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            LiveTvFilterMenu(
-                label = "Country",
-                value = selectedCountry ?: "All",
-                options = countries,
-                expanded = expandedFilter == "country",
-                onExpand = { expandedFilter = if (expandedFilter == "country") null else "country" },
-                onSelect = { selectedCountry = it.takeUnless { value -> value == "All" }; expandedFilter = null },
-            )
-            LiveTvFilterMenu(
-                label = "Language",
-                value = selectedLanguage ?: "All",
-                options = languages,
-                expanded = expandedFilter == "language",
-                onExpand = { expandedFilter = if (expandedFilter == "language") null else "language" },
-                onSelect = { selectedLanguage = it.takeUnless { value -> value == "All" }; expandedFilter = null },
-            )
-            LiveTvFilterMenu(
-                label = "Quality",
-                value = selectedQuality ?: "All",
-                options = qualities,
-                expanded = expandedFilter == "quality",
-                onExpand = { expandedFilter = if (expandedFilter == "quality") null else "quality" },
-                onSelect = { selectedQuality = it.takeUnless { value -> value == "All" }; expandedFilter = null },
-            )
-        }
-
-        if (showImporter) {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+            if (showImporter) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = tokens.shapes.card,
+                    color = tokens.colors.surface,
+                    border = BorderStroke(tokens.borders.hairline, tokens.colors.borderDefault),
                 ) {
-                    Text("Import a playlist", style = MaterialTheme.typography.titleMedium)
-                    OutlinedTextField(
-                        value = playlistName,
-                        onValueChange = { playlistName = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Playlist name") },
-                    )
-                    OutlinedTextField(
-                        value = playlistUrl,
-                        onValueChange = { playlistUrl = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        label = { Text("Playlist URL (HTTP or HTTPS)") },
-                    )
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                isImporting = true
-                                val imported = LiveTvRepository.importPlaylistFromUrl(playlistUrl, playlistName)
-                                importMessage = if (imported) "Remote playlist imported." else "Could not load a valid M3U playlist from that URL."
-                                isImporting = false
+                    Column(
+                        modifier = Modifier.padding(tokens.spacing.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacing.s10),
+                    ) {
+                        Text("Add a playlist", style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary)
+                        OutlinedTextField(
+                            value = playlistName,
+                            onValueChange = { playlistName = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Playlist name") },
+                        )
+                        OutlinedTextField(
+                            value = playlistUrl,
+                            onValueChange = { playlistUrl = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Playlist URL (HTTP or HTTPS)") },
+                        )
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    isImporting = true
+                                    val imported = LiveTvRepository.importPlaylistFromUrl(playlistUrl, playlistName)
+                                    importMessage = if (imported) "Playlist imported." else "Could not load a valid M3U playlist from that URL."
+                                    isImporting = false
+                                    if (imported) {
+                                        playlistUrl = ""
+                                        showImporter = false
+                                    }
+                                }
+                            },
+                            enabled = playlistUrl.isNotBlank() && !isImporting,
+                        ) { Text(if (isImporting) "Loading playlist…" else "Import from URL") }
+                        OutlinedTextField(
+                            value = playlistText,
+                            onValueChange = { playlistText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 3,
+                            label = { Text("Or paste M3U / M3U8 content") },
+                        )
+                        Button(
+                            onClick = {
+                                val imported = LiveTvRepository.importPlaylist(playlistText, playlistName)
+                                importMessage = if (imported) "Playlist imported." else "No supported streams found. Check the M3U content."
                                 if (imported) {
-                                    playlistUrl = ""
+                                    playlistText = ""
                                     showImporter = false
                                 }
-                            }
-                        },
-                        enabled = playlistUrl.isNotBlank() && !isImporting,
-                    ) { Text(if (isImporting) "Loading playlist…" else "Import from URL") }
-                    OutlinedTextField(
-                        value = playlistText,
-                        onValueChange = { playlistText = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 4,
-                        label = { Text("Or paste M3U / M3U8 content") },
-                    )
-                    Button(
-                        onClick = {
-                            val imported = LiveTvRepository.importPlaylist(playlistText, playlistName)
-                            importMessage = if (imported) "Playlist imported." else "No supported streams found. Check the M3U content."
-                            if (imported) {
-                                playlistText = ""
-                                showImporter = false
-                            }
-                        },
-                        enabled = playlistText.isNotBlank(),
-                    ) { Text("Import playlist") }
-                    importMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            },
+                            enabled = playlistText.isNotBlank(),
+                        ) { Text("Import playlist") }
+                        importMessage?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textSecondary)
+                        }
+                    }
                 }
             }
-        }
 
-        if (categories.isNotEmpty() && !favoritesOnly) {
-            LiveTvFilterMenu(
-                label = "Category",
-                value = selectedCategory ?: "All",
-                options = listOf("All") + categories.map { it.name },
-                expanded = expandedFilter == "category",
-                onExpand = { expandedFilter = if (expandedFilter == "category") null else "category" },
-                onSelect = { selectedCategory = it.takeUnless { value -> value == "All" }; expandedFilter = null },
-            )
-        }
-
-        if (recentChannels.isNotEmpty() && !favoritesOnly) {
-            Text("RECENTLY WATCHED", style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                recentChannels.take(4).forEach { channel ->
-                    TextButton(onClick = {
-                        LiveTvRepository.recordPlayback(channel.id)
-                        onPlay(channel)
-                    }) { Text(channel.name) }
+            if (recentChannels.isNotEmpty() && !favoritesOnly) {
+                Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.s8)) {
+                    Text("CONTINUE WATCHING", style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted)
+                    Row(horizontalArrangement = Arrangement.spacedBy(tokens.spacing.s8)) {
+                        recentChannels.take(4).forEach { channel ->
+                            FilterChip(
+                                selected = false,
+                                onClick = {
+                                    LiveTvRepository.recordPlayback(channel.id)
+                                    onPlay(channel)
+                                },
+                                label = { Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            )
+                        }
+                    }
                 }
             }
-        }
 
-        if (playlists.isNotEmpty()) {
-            Text("PLAYLISTS", style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            playlists.take(3).forEach { playlist ->
+            if (playlists.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.s6)) {
+                    Text("YOUR PLAYLISTS", style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted)
+                    playlists.take(3).forEach { playlist ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "${playlist.name}  ·  ${playlist.channelCount} channels",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = tokens.colors.textSecondary,
+                            )
+                            TextButton(onClick = { LiveTvRepository.removePlaylist(playlist.id) }) {
+                                Text("Remove", color = tokens.colors.textMuted)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (visibleChannels.isEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = tokens.shapes.card,
+                    color = tokens.colors.surfaceCard,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(tokens.spacing.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacing.s8),
+                    ) {
+                        Text(
+                            if (channels.isEmpty()) "No channels yet" else "No matching channels",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = tokens.colors.textPrimary,
+                        )
+                        Text(
+                            if (channels.isEmpty()) "Add a playlist to bring your live channels into CinemaOS."
+                            else "Try another search or clear one of the active filters.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = tokens.colors.textSecondary,
+                        )
+                    }
+                }
+            } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("${playlist.name} · ${playlist.channelCount}", style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = { LiveTvRepository.removePlaylist(playlist.id) }) { Text("Remove") }
+                    Text("CHANNEL GUIDE", style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted)
+                    Text("${visibleChannels.size} channels", style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
                 }
-            }
-        }
-
-        if (visibleChannels.isEmpty()) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(
-                if (channels.isEmpty()) "Import an M3U playlist to add your channels." else "No channels match these filters.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(visibleChannels, key = { it.id }) { channel ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(channel.name, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    listOf(
-                                        if (channel.isOffline) "OFFLINE" else if (channel.isVerifiedLive) "LIVE" else null,
-                                        channel.group,
-                                        channel.country,
-                                        channel.language,
-                                        channel.quality,
-                                    ).filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            TextButton(onClick = { LiveTvRepository.toggleFavorite(channel.id) }) {
-                                Text(if (channel.id in favorites) "★" else "☆")
-                            }
-                            Button(onClick = {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacing.s8),
+                ) {
+                    items(visibleChannels, key = { it.id }) { channel ->
+                        Card(
+                            onClick = {
                                 LiveTvRepository.recordPlayback(channel.id)
                                 onPlay(channel)
-                            }) { Text("Watch") }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = tokens.shapes.compactCard,
+                            colors = CardDefaults.cardColors(containerColor = tokens.colors.surfaceCard),
+                            border = BorderStroke(tokens.borders.hairline, tokens.colors.borderSubtle),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(tokens.spacing.cardPaddingCompact),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(tokens.spacing.s12),
+                            ) {
+                                if (!channel.logoUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = channel.logoUrl,
+                                        contentDescription = "${channel.name} logo",
+                                        modifier = Modifier.size(52.dp).clip(CircleShape),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                } else {
+                                    Surface(
+                                        modifier = Modifier.size(52.dp),
+                                        shape = CircleShape,
+                                        color = tokens.colors.surfaceElevated,
+                                        border = BorderStroke(tokens.borders.hairline, tokens.colors.borderDefault),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                channel.name.take(1).uppercase(),
+                                                style = MaterialTheme.typography.titleLarge,
+                                                color = tokens.colors.textPrimary,
+                                            )
+                                        }
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        channel.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = tokens.colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        listOf(channel.group, channel.country, channel.language, channel.quality)
+                                            .filterNotNull().filter { it.isNotBlank() }.joinToString("  ·  "),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = tokens.colors.textMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        when {
+                                            channel.isOffline -> "OFFLINE"
+                                            channel.isVerifiedLive -> "VERIFIED LIVE"
+                                            else -> "LIVE CHANNEL"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (channel.isOffline) tokens.colors.danger else tokens.colors.success,
+                                    )
+                                }
+                                TextButton(onClick = { LiveTvRepository.toggleFavorite(channel.id) }) {
+                                    Text(
+                                        if (channel.id in favorites) "★" else "☆",
+                                        color = if (channel.id in favorites) tokens.colors.accent else tokens.colors.textMuted,
+                                    )
+                                }
+                                TextButton(onClick = {
+                                    LiveTvRepository.recordPlayback(channel.id)
+                                    onPlay(channel)
+                                }) {
+                                    Text("WATCH", color = tokens.colors.textPrimary)
+                                }
+                            }
                         }
                     }
                 }
             }
         }
-        }
     }
 }
-
 
 @Composable
 private fun LiveTvFilterMenu(
@@ -326,8 +499,13 @@ private fun LiveTvFilterMenu(
     onExpand: () -> Unit,
     onSelect: (String) -> Unit,
 ) {
+    val tokens = MaterialTheme.nuvio
     Box {
-        TextButton(onClick = onExpand) { Text("$label: $value") }
+        FilterChip(
+            selected = value != "All",
+            onClick = onExpand,
+            label = { Text("$label  ·  $value", maxLines = 1) },
+        )
         DropdownMenu(expanded = expanded, onDismissRequest = onExpand) {
             options.forEach { option ->
                 DropdownMenuItem(
