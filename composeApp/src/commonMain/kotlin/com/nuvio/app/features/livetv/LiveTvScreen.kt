@@ -8,10 +8,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -49,6 +49,7 @@ internal fun LiveTvScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
     val channels = remember { mutableStateListOf<LiveTvChannel>() }
+    val favorites = remember { mutableStateListOf<String>() }
 
     val categories = remember(channels.size) {
         listOf("All") + channels.map { it.group }.distinct().sorted()
@@ -106,6 +107,7 @@ internal fun LiveTvScreen(
             Button(
                 onClick = {
                     channels.clear()
+                    favorites.clear()
                     playlistText = ""
                     searchQuery = ""
                     selectedCategory = "All"
@@ -122,8 +124,8 @@ internal fun LiveTvScreen(
                 label = { Text("Search channels, groups or countries") },
                 singleLine = true,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                categories.forEach { category ->
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(categories, key = { it }) { category ->
                     Button(
                         onClick = { selectedCategory = category },
                         enabled = selectedCategory != category,
@@ -180,7 +182,11 @@ internal fun LiveTvScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Button(onClick = {
+                                if (channel.id in favorites) favorites.remove(channel.id) else favorites.add(channel.id)
+                            }) { Text(if (channel.id in favorites) "★" else "☆") }
+                            Spacer(Modifier.width(8.dp))
                             Button(onClick = { onPlayChannel(channel) }) { Text("Play") }
                         }
                     }
