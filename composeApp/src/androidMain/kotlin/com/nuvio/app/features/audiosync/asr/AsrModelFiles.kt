@@ -10,6 +10,30 @@ object AsrModelFiles {
     data class Asset(val name: String, val size: Long, val sha256: String)
     enum class Format(val extension: String) { ORT("ort"), ONNX("onnx") }
 
+    const val TOKENS = "tokens.txt"
+    const val DOWNLOAD_MB = 74
+    const val ONNX_VERSION = "gigaspeech-2023-12-12"
+    const val ORT_VERSION = "$ONNX_VERSION-ort-v1"
+    val ORT_DOWNLOAD: String? =
+        "https://github.com/NuvioMedia/speech-models/releases/download/$ORT_VERSION/"
+    const val ONNX_DOWNLOAD =
+        "https://huggingface.co/k2-fsa/sherpa-onnx-zipformer-gigaspeech-2023-12-12/resolve/f7515a672ffb69232794aaaa44a0a360f7f25cd1/"
+    val ONNX_UPSTREAM_NAMES = mapOf(
+        "encoder.int8.onnx" to "encoder-epoch-30-avg-1.int8.onnx",
+        "decoder.int8.onnx" to "decoder-epoch-30-avg-1.int8.onnx",
+        "joiner.int8.onnx" to "joiner-epoch-30-avg-1.int8.onnx",
+        TOKENS to TOKENS,
+    )
+
+    fun providerSettings(format: Format, lowMemory: Boolean): List<String> = buildList {
+        if (format == Format.ORT) {
+            add("GraphOptimizationLevel=0")
+            add("SessionConfig.session.use_memory_mapped_ort_model=1")
+            add("SessionConfig.session.use_ort_model_bytes_for_initializers=1")
+        }
+        if (lowMemory) add("EnableCpuMemArena=0")
+    }
+
     val optimized = listOf(
         Asset("encoder.int8.ort", 72_881_256L, "c35d7f458e9c0dd87e3d0b4399cc19c5345549d0b8bc9947aec902b82afb5bb2"),
         Asset("decoder.int8.ort", 547_512L, "ec8ef35b880d1dfaf665bd790ce80b416e5334a78d45527f2049ee30a65cd60b"),
