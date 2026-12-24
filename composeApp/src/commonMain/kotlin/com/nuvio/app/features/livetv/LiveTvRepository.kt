@@ -42,7 +42,7 @@ object LiveTvRepository {
     fun ensureLoaded() {
         if (loaded) return
         loaded = true
-        _channels.value = decode(CHANNELS_KEY, emptyList<LiveTvChannel>())
+        _channels.value = decode(CHANNELS_KEY, emptyList<LiveTvChannel>()).ifEmpty { DefaultLiveTvChannels.channels }
         _playlists.value = decode(PLAYLISTS_KEY, emptyList<LiveTvPlaylist>())
         _favoriteIds.value = decode(FAVORITES_KEY, emptySet<String>())
         _watchHistory.value = decode(HISTORY_KEY, emptyList<String>())
