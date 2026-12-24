@@ -20,6 +20,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +44,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun LiveTvScreen(
     modifier: Modifier = Modifier,
+    onBackToCinema: () -> Unit,
     onPlayChannel: (LiveTvChannel) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -101,15 +103,23 @@ internal fun LiveTvScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Button(
-                onClick = {
-                    scope.launch {
-                        val loaded = LiveTvRepository.loadDefaultCatalogue(force = true)
-                        statusMessage = if (loaded) "Channel catalogue refreshed." else "Catalogue refresh failed."
-                    }
-                },
-                enabled = !isLoadingCatalogue,
-            ) { Text(if (isLoadingCatalogue) "Loading…" else "Refresh catalogue") }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(onClick = onBackToCinema) {
+                    Text("Cinema")
+                }
+                Button(
+                    onClick = {
+                        scope.launch {
+                            val loaded = LiveTvRepository.loadDefaultCatalogue(force = true)
+                            statusMessage = if (loaded) "Channel catalogue refreshed." else "Catalogue refresh failed."
+                        }
+                    },
+                    enabled = !isLoadingCatalogue,
+                ) { Text(if (isLoadingCatalogue) "Loading…" else "Refresh catalogue") }
+            }
         }
 
         if (isLoadingCatalogue) Text("Loading channel catalogue…", color = MaterialTheme.colorScheme.onSurfaceVariant)
