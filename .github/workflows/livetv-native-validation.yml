@@ -45,5 +45,8 @@ jobs:
       - name: Prepare non-secret local build configuration
         run: touch local.properties
 
+      - name: Prepare CI-only local properties
+        run: touch local.properties
+
       - name: Run Live TV domain tests
         run: ./gradlew :composeApp:desktopTest --no-daemon
