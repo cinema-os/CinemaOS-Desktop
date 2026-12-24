@@ -147,6 +147,8 @@ import com.nuvio.app.features.player.recordExternalPlaybackProgress
 import com.nuvio.app.features.player.ExternalPlayerPlatform
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.player.PlayerLaunchStore
+import com.nuvio.app.features.livetv.LiveTvScreen
+import com.nuvio.app.features.livetv.LiveTvRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.SubtitleLanguageOption
 import com.nuvio.app.features.player.prepareExternalPlayerLaunch
@@ -1723,6 +1725,31 @@ internal fun MainAppContent(
                             }
                         },
                         onAddProfileRequested = onSwitchProfile,
+                    )
+                }
+                entry<LiveTvRoute> {
+                    LiveTvScreen(
+                        onBack = { navController.popBackStack() },
+                        onPlay = { channel ->
+                            LiveTvRepository.recordPlayback(channel.id)
+                            val playerLaunch = PlayerLaunch(
+                                profileId = activePlaybackProfileId,
+                                title = channel.name,
+                                sourceUrl = channel.streamUrl,
+                                logo = channel.logoUrl,
+                                background = channel.backdropUrl,
+                                streamTitle = channel.group,
+                                streamSubtitle = channel.country,
+                                providerName = channel.network ?: "iPMAN Live TV",
+                                contentType = "live",
+                                videoId = channel.id,
+                                parentMetaId = channel.id,
+                                parentMetaType = "live",
+                                contentLanguage = channel.language,
+                            )
+                            val launchId = PlayerLaunchStore.put(playerLaunch)
+                            navController.navigate(PlayerRoute(launchId = launchId, title = channel.name))
+                        },
                     )
                 }
                 entry<DetailRoute> { route ->
