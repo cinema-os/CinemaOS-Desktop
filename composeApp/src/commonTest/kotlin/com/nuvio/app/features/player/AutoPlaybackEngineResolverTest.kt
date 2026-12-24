@@ -224,6 +224,26 @@ class AutoPlaybackEngineResolverTest {
     }
 
     @Test
+    fun rtmpSourceUrlsSelectLibmpvBecauseMedia3DoesNotProvideRtmp() {
+        assertEquals(
+            AndroidPlaybackEngine.Libmpv,
+            resolve(sourceUrl = "rtmp://stream.example.net/live/channel"),
+        )
+        assertEquals(
+            AndroidPlaybackEngine.Libmpv,
+            resolve(sourceUrl = "RTMP://stream.example.net/live/channel?token=abc"),
+        )
+    }
+
+    @Test
+    fun hlsSourceUrlsContinueToUseExoPlayer() {
+        assertEquals(
+            AndroidPlaybackEngine.ExoPlayer,
+            resolve(sourceUrl = "https://stream.example.net/live/master.m3u8"),
+        )
+    }
+
+    @Test
     fun noSignalsAtAllFallThroughToExoPlayer() {
         assertEquals(AndroidPlaybackEngine.ExoPlayer, resolve())
         assertEquals(AndroidPlaybackEngine.ExoPlayer, resolve(videoId = "", title = ""))
@@ -238,6 +258,7 @@ class AutoPlaybackEngineResolverTest {
         title: String? = null,
         genres: List<String> = emptyList(),
         country: String? = null,
+        sourceUrl: String? = null,
     ): AndroidPlaybackEngine? = resolveAutoPlaybackEngine(
         playbackEngineSetting = setting,
         videoId = videoId,
@@ -247,5 +268,6 @@ class AutoPlaybackEngineResolverTest {
         contentTitle = title,
         genres = genres,
         country = country,
+        sourceUrl = sourceUrl,
     )
 }
