@@ -162,7 +162,7 @@ object LiveTvRepository {
                 refreshed += refreshPlaylist(playlist.id)
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Throwable) {
+            } catch (_: Exception) {
                 // Keep the last good playlist data when one remote source is unavailable.
             }
         }
