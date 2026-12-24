@@ -42,3 +42,8 @@ A dedicated `desktopTest` workflow has been added for the common Live TV domain 
 6. Build and verify Android TV, Android mobile and desktop artifacts before any release switch.
 
 The native screen, profile-aware repository, route, CinemaOS player handoff and persistent Cinema / Live TV mode switch are implemented in this branch; the remaining list is still required before calling the unified product complete.
+
+
+## CinemaOS visual integration
+
+CinemaOS is the single visual source of truth for the unified app. The Live TV destination now consumes the existing `MaterialTheme.nuvio` tokens for its palette, surfaces, shapes, spacing, typography, borders and status colours. Its page hierarchy uses the same restrained dark surfaces, high-contrast type and compact pill controls as CinemaOS; channel cards use the native CinemaOS surface and focusable Material controls. The top-level Cinema / Live TV selector is also styled from those shared tokens. Live TV keeps its own domain features and data, but does not introduce a parallel visual theme.
