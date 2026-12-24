@@ -11,8 +11,6 @@ import com.nuvio.app.features.streams.cinema.MoveNerdsScraper
 import com.nuvio.app.features.streams.cinema.FourMoviesScraper
 import com.nuvio.app.features.streams.cinema.LmScriptScraper
 import com.nuvio.app.features.streams.cinema.AniZoneScraper
-import com.nuvio.app.features.streams.cinema.MovyScraper
-import com.nuvio.app.features.streams.cinema.VidRockScraper
 import com.nuvio.app.features.streams.cinema.AnimeSaltScraper
 import com.nuvio.app.features.streams.cinema.DesiFlixScraper
 import com.nuvio.app.features.streams.cinema.FourKHdHubScraper
@@ -21,23 +19,21 @@ import com.nuvio.app.features.streams.cinema.HdHubScraper
 import com.nuvio.app.features.streams.cinema.HindmoviezScraper
 import com.nuvio.app.features.streams.cinema.MovieBoxScraper
 import com.nuvio.app.features.streams.cinema.MoviesDriveScraper
-import com.nuvio.app.features.streams.cinema.Movies4uScraper
-import com.nuvio.app.features.streams.cinema.NetMovieScraper
 import com.nuvio.app.features.streams.cinema.VegaMoviesScraper
-import com.nuvio.app.features.streams.cinema.WingScraper
+import com.nuvio.app.features.streams.cinema.CncVerseScraper
 
 actual object NativeCinemaSources {
     private val http by lazy { CinemaHttp() }
 
-    /** Priority order: Movy > HdHub > Wing > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u > MoviesDrive > VidRock > Punkflix > PurStream > 111477 > MoveNerds > 4Movies > LMScript > NetMovie > DesiFlix > AnimeSalt > AniZone. */
+    /** Priority order: CNCVerse > HdHub > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > MoviesDrive > Punkflix > PurStream > 111477 > MoveNerds > 4Movies > LMScript > DesiFlix > AnimeSalt > AniZone. */
     private val scrapers: List<CinemaScraper> by lazy {
         listOf(
-            MovyScraper(http), HdHubScraper(http), MovieBoxScraper(http),
+            CncVerseScraper(http),
+            HdHubScraper(http), MovieBoxScraper(http),
             HindmoviezScraper(http), FourKHdHubScraper(http), VegaMoviesScraper(http),
-            HdHub4uScraper(http), Movies4uScraper(http), MoviesDriveScraper(http),
-            VidRockScraper(http), PunkflixScraper(http), PurStreamScraper(http), Addon111477Scraper(http),
+            HdHub4uScraper(http), MoviesDriveScraper(http),
+            PunkflixScraper(http), PurStreamScraper(http), Addon111477Scraper(http),
             MoveNerdsScraper(http), FourMoviesScraper(http), LmScriptScraper(http),
-            NetMovieScraper(http),
             DesiFlixScraper(http),
             AnimeSaltScraper(http), AniZoneScraper(http),
         )

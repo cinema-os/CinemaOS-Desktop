@@ -22,7 +22,7 @@ class VegaMoviesScraper(private val http: CinemaHttp) : CinemaScraper {
         if (!req.isMovie || !Regex("^\\d+$").matches(req.tmdbId) || breaker.open()) return emptyList()
         val brief = http.tmdbBrief("movie", req.tmdbId)
         if (brief.title.isBlank()) return emptyList()
-        val base = CinemaKit.domain(http, "vegamovies", "https://vegamoviez.cv")
+        val base = CinemaKit.domain(http, "vegamovies", "https://vegamoviez.im")
 
         val search = http.fetch(
             "$base/search.php?q=" + CinemaKit.enc(brief.title),

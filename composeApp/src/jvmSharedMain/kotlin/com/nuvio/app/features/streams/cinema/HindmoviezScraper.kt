@@ -21,7 +21,7 @@ class HindmoviezScraper(private val http: CinemaHttp) : CinemaScraper {
         val type = if (req.isMovie) "movie" else "tv"
         val brief = http.tmdbBrief(type, req.tmdbId)
         if (brief.title.isBlank()) return emptyList()
-        val base = CinemaKit.domain(http, "hindmoviez", "https://v5.hindmovie.im")
+        val base = CinemaKit.domain(http, "hindmoviez", "https://hindmovie.vin")
 
         val search = http.fetch(
             "$base/?s=" + CinemaKit.enc(brief.title),

@@ -21,7 +21,7 @@ class HdHub4uScraper(private val http: CinemaHttp) : CinemaScraper {
         if (!req.isMovie || !Regex("^\\d+$").matches(req.tmdbId) || breaker.open()) return emptyList()
         val brief = http.tmdbBrief("movie", req.tmdbId)
         if (brief.title.isBlank()) return emptyList()
-        val base = CinemaKit.domain(http, "HDHUB4u", "https://new17.hdhub4u.cl")
+        val base = CinemaKit.domain(http, "hdhub4u", "https://new19.hdhub4u.cl")
 
         val searchUrl = "https://search.pingora.fyi/collections/post/documents/search?q=" + CinemaKit.enc(brief.title) +
             "&query_by=post_title,category&query_by_weights=4,2&sort_by=sort_by_date:desc&limit=8" +

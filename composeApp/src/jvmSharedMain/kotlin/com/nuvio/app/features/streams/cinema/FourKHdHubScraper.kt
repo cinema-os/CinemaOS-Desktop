@@ -20,7 +20,7 @@ class FourKHdHubScraper(private val http: CinemaHttp) : CinemaScraper {
         val type = if (req.isMovie) "movie" else "tv"
         val brief = http.tmdbBrief(type, req.tmdbId)
         if (brief.title.isBlank()) return emptyList()
-        val base = CinemaKit.domain(http, "4khdhub", "https://4khdhub.one")
+        val base = CinemaKit.domain(http, "4khdhub", "https://4khdhub.lol")
 
         val search = http.fetch(
             "$base/?s=" + CinemaKit.enc(brief.title),
