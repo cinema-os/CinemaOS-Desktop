@@ -22,9 +22,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 /**
  * Native Live TV catalogue. The playlist text importer is intentionally local-first;
@@ -44,6 +46,9 @@ fun LiveTvScreen(
 
     var search by remember { mutableStateOf("") }
     var playlistName by remember { mutableStateOf("My playlist") }
+    var playlistUrl by remember { mutableStateOf("") }
+    var isImporting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var playlistText by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var favoritesOnly by remember { mutableStateOf(false) }
@@ -113,11 +118,33 @@ fun LiveTvScreen(
                         label = { Text("Playlist name") },
                     )
                     OutlinedTextField(
+                        value = playlistUrl,
+                        onValueChange = { playlistUrl = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Playlist URL (HTTP or HTTPS)") },
+                    )
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                isImporting = true
+                                val imported = LiveTvRepository.importPlaylistFromUrl(playlistUrl, playlistName)
+                                importMessage = if (imported) "Remote playlist imported." else "Could not load a valid M3U playlist from that URL."
+                                isImporting = false
+                                if (imported) {
+                                    playlistUrl = ""
+                                    showImporter = false
+                                }
+                            }
+                        },
+                        enabled = playlistUrl.isNotBlank() && !isImporting,
+                    ) { Text(if (isImporting) "Loading playlist…" else "Import from URL") }
+                    OutlinedTextField(
                         value = playlistText,
                         onValueChange = { playlistText = it },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 4,
-                        label = { Text("Paste M3U / M3U8 content") },
+                        label = { Text("Or paste M3U / M3U8 content") },
                     )
                     Button(
                         onClick = {
