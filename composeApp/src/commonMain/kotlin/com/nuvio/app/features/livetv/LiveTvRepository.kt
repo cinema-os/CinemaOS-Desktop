@@ -23,6 +23,9 @@ object LiveTvRepository {
     private const val PLAYLISTS_KEY = "ipman_live_tv_playlists_v1"
     private const val FAVORITES_KEY = "ipman_live_tv_favorites_v1"
     private const val HISTORY_KEY = "ipman_live_tv_history_v1"
+    private const val SNAPSHOT_LAST_UPDATED_KEY = "ipman_live_tv_snapshot_last_updated_v1"
+    private const val SNAPSHOT_URL = "https://raw.githubusercontent.com/remRADAR/iPMan/main/public/channels-snapshot.json"
+    private const val SNAPSHOT_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000L
     private const val MAX_HISTORY = 100
 
     private val json = Json {
@@ -96,6 +99,68 @@ object LiveTvRepository {
             .sortedByDescending { it.addedAtEpochMs }
         persist()
         return true
+    }
+
+    /**
+     * Refreshes the native catalogue from iPMan's published channel snapshot.
+     * The source dataset is ~2 MB and contains the full channel directory, including
+     * verified-live/offline annotations. A successful snapshot is cached per profile.
+     */
+    suspend fun syncChannelSnapshot(force: Boolean = false): Boolean {
+        ensureLoaded()
+        val previousSync = CinemaPrefs.getString(scopedKey(SNAPSHOT_LAST_UPDATED_KEY))
+            ?.toLongOrNull() ?: 0L
+        if (!force && System.currentTimeMillis() - previousSync < SNAPSHOT_REFRESH_INTERVAL_MS) {
+            return false
+        }
+
+        val client = HttpClient {
+            expectSuccess = true
+            install(HttpTimeout) {
+                requestTimeoutMillis = 45_000
+                connectTimeoutMillis = 15_000
+                socketTimeoutMillis = 45_000
+            }
+        }
+        return try {
+            val body = client.get(SNAPSHOT_URL).bodyAsText()
+            if (body.isBlank() || body.length > 20_000_000) return false
+            val snapshot = json.decodeFromString<LiveTvChannelSnapshot>(body)
+            if (snapshot.channels.isEmpty()) return false
+
+            val verified = snapshot.verifiedLiveChannelIds.toSet()
+            val offline = snapshot.offlineChannelIds.toSet()
+            val favorites = _favoriteIds.value
+            _channels.value = snapshot.channels.map { item ->
+                LiveTvChannel(
+                    id = item.id,
+                    name = item.name,
+                    streamUrl = item.url,
+                    group = item.group,
+                    logoUrl = item.logo,
+                    country = item.country,
+                    language = item.language ?: "English",
+                    quality = item.quality ?: "HD",
+                    isFavorite = item.id in favorites,
+                    featured = item.featured,
+                    description = item.description,
+                    backdropUrl = item.backdrop,
+                    website = item.website,
+                    network = item.network,
+                    isOffline = item.id in offline,
+                    isVerifiedLive = item.id in verified,
+                )
+            }
+            CinemaPrefs.putString(scopedKey(SNAPSHOT_LAST_UPDATED_KEY), snapshot.lastUpdated.toString())
+            persist()
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            false
+        } finally {
+            client.close()
+        }
     }
 
     /** Fetches and imports a remote M3U/M3U8 URL using the current platform's native Ktor engine. */
