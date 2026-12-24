@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.party.partyMediaKey
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.nuvio.app.features.details.MetaDetailsUiState
@@ -218,20 +219,25 @@ internal fun PlayerScreenModalHosts(
         onDismiss = onQualityPanelDismissed,
     )
 
-    PlayerSourcesPanel(
-        visible = showSourcesPanel,
+    WithPartySources(
+        contentKey = partyMediaKey(parentMetaType, parentMetaId, activeSeasonNumber, activeEpisodeNumber),
         streamsUiState = sourceStreamsState,
-        contentTitle = contentTitle,
-        currentSeason = activeSeasonNumber,
-        currentEpisode = activeEpisodeNumber,
-        currentEpisodeTitle = activeEpisodeTitle,
-        currentStream = currentStream,
-        onFilterSelected = onSourceFilterSelected,
-        onStreamSelected = onSourceStreamSelected,
-        onReload = onReloadSources,
-        onDownloadStream = onDownloadSourceStream,
-        onDismiss = onSourcesPanelDismissed,
-    )
+    ) { shownSources ->
+        PlayerSourcesPanel(
+            visible = showSourcesPanel,
+            streamsUiState = shownSources,
+            contentTitle = contentTitle,
+            currentSeason = activeSeasonNumber,
+            currentEpisode = activeEpisodeNumber,
+            currentEpisodeTitle = activeEpisodeTitle,
+            currentStream = currentStream,
+            onFilterSelected = onSourceFilterSelected,
+            onStreamSelected = onSourceStreamSelected,
+            onReload = onReloadSources,
+            onDownloadStream = onDownloadSourceStream,
+            onDismiss = onSourcesPanelDismissed,
+        )
+    }
 
     if (isSeries) {
         PlayerEpisodesPanel(

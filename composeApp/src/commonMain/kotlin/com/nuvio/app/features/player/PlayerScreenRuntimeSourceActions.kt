@@ -337,6 +337,28 @@ internal fun PlayerScreenRuntime.switchToP2pEpisodeStream(
     applyEpisodeStreamMetadata(stream, episode, resume)
 }
 
+/** For people who use an external player: the first pick goes to it, and the panel stays open. */
+private fun PlayerScreenRuntime.openFirstSourceExternally(stream: StreamItem, url: String, saveForReuse: Boolean): Boolean {
+    val openExternal = args.onOpenInExternalPlayer ?: return false
+    // External players cannot be handed ClearKey keys, and server links need the built-in player.
+    if (!playerSettingsUiState.externalPlayerEnabled || stream.serverTarget != null) return false
+    if (stream.behaviorHints.clearKeys != null) return false
+    val videoId = activeVideoId
+    if (saveForReuse && playerSettingsUiState.streamReuseLastLinkEnabled && videoId != null) {
+        saveDirectStreamForReuse(stream, url, videoId, activeSeasonNumber, activeEpisodeNumber)
+    }
+    openExternal(
+        ExternalPlayerPlaybackRequest(
+            sourceUrl = url,
+            title = title,
+            streamTitle = stream.streamLabel,
+            sourceHeaders = sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request),
+            resumePositionMs = activeInitialPositionMs.coerceAtLeast(0L),
+        ),
+    )
+    return true
+}
+
 internal fun PlayerScreenRuntime.switchToSource(
     stream: StreamItem,
     saveForReuse: Boolean = true,
@@ -374,6 +396,9 @@ internal fun PlayerScreenRuntime.switchToSource(
     }
     if (openExternalSourceUrl(stream)) return
     val url = stream.playableDirectUrl ?: return
+    // Nothing is playing yet when the player was opened only to choose a source.
+    val isFirstSource = activeSourceUrl.isBlank() && activeTorrentInfoHash == null
+    if (isFirstSource && openFirstSourceExternally(stream, url, saveForReuse)) return
     val sourceIdentityKey = stream.playerSourceIdentityKey()
     if (url == activeSourceUrl) {
         val sameHeaders = sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request) == activeSourceHeaders &&
@@ -417,7 +442,7 @@ internal fun PlayerScreenRuntime.switchToSource(
     currentStreamFilename = stream.behaviorHints.filename
     currentStreamInfoHash = stream.infoHash
     activeInitialPositionMs = currentPositionMs
-    activeInitialProgressFraction = null
+    if (!isFirstSource) activeInitialProgressFraction = null
     showSourcesPanel = false
     showQualityPanel = false
     controlsVisible = true

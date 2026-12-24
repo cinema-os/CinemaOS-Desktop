@@ -490,7 +490,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         themeBorderDefaultColor = themeColors.borderDefault.toCssColorString(),
         themeDangerColor = themeColors.danger.toCssColorString(),
         isPlaying = playbackSnapshot.isPlaying,
-        isLoading = playbackSnapshot.isLoading,
+        // The spinner stays up while a replacement is searched for, even if the failed source stopped loading.
+        isLoading = playbackSnapshot.isLoading || (isDesktop && errorMessage == null && isReplacingSource),
         isLocked = playerControlsLocked,
         lockedOverlayVisible = lockedOverlayVisible,
         controlsVisible = controlsVisible && !playerControlsLocked,
@@ -2435,6 +2436,8 @@ private fun PlayerScreenRuntime.RenderPlayerModals(displayedPositionMs: Long) {
             showSourcesPanel = false
             PlayerStreamsRepository.stopSourcesLoading()
             controlsVisible = true
+            // Closed without ever choosing a source: there is nothing to go back to in the player.
+            if (args.openSourcesOnStart && activeSourceUrl.isBlank() && activeTorrentInfoHash == null) requestBack()
         },
         isSeries = isSeries,
         showEpisodesPanel = showEpisodesPanel,
@@ -2590,13 +2593,24 @@ private fun PlayerScreenRuntime.updateAlwaysOnSubtitleLanguage(language: String?
     }
 }
 
+/** True while the app is looking for another source to replace one that failed or stalled. */
+private val PlayerScreenRuntime.isReplacingSource: Boolean
+    get() = sourceFallbackJob?.isActive == true || usenetFallbackJob?.isActive == true
+
 /** One short line under the loading spinner: what the player is doing right now. Empty once frames show. */
 private fun PlayerScreenRuntime.desktopLoadStatus(): String {
-    if (!isDesktop || errorMessage != null) return ""
-    val loading = playbackSnapshot.isLoading || !initialLoadCompleted
-    if (!loading || activeSourceUrl.isBlank()) return ""
-    sourceStartNote?.takeIf { sourceStartNoteUrl == activeSourceUrl }?.let { return it }
-    if (initialLoadCompleted && !playbackSnapshot.isOpening) return "Buffering…"
+    if (!isDesktop || errorMessage != null || activeSourceUrl.isBlank()) return ""
+    val replacing = isReplacingSource
+    if (!replacing && initialLoadCompleted && !playbackSnapshot.isLoading) return ""
+    // A note about a failure or switch is over once that source has shown its first picture.
+    val note = sourceStartNote?.takeIf { sourceStartNoteUrl == activeSourceUrl }
+    if (note != null && (replacing || !initialLoadCompleted)) return note
+    if (replacing) return "Source failed – trying another…"
+    if (credentialRefreshJob?.isActive == true) return "Refreshing the link…"
+    if (!initialLoadCompleted && stallRetriedSourceKey == sourcePlaybackKey) return "Stream stalled – reconnecting…"
+    // Opened but no picture yet, or a pause in the middle of playback, is buffering; before that, connecting.
+    val opened = playbackSnapshotKey == activePlaybackKey && !playbackSnapshot.isOpening
+    if (initialLoadCompleted || opened) return "Buffering…"
     val name = activeProviderName.ifBlank { activeStreamTitle }.trim()
     return if (name.isBlank()) "Connecting…" else "Connecting to $name…"
 }

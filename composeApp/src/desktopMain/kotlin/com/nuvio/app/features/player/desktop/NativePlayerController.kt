@@ -693,6 +693,7 @@ internal class NativePlayerController(
                                 "initialPositionMs=${pending.initialPositionMs}"
                         }
                         applyRememberedVolume()
+                        applyPictureSettings()
                         updateControls(controlsState)
                         setResizeMode(rememberedResizeMode)
                         if (currentNowPlayingTitle.isNotEmpty() || currentArtworkUrl.isNotEmpty()) {
@@ -823,6 +824,36 @@ internal class NativePlayerController(
         }
     }
 
+    /** What each mpv option was before the picture panel changed it, for the player in [pictureHandle]. */
+    private var pictureHandle = 0L
+    private val pictureDefaults = mutableMapOf<String, String>()
+    private var pictureCheckedAtMs = 0L
+
+    /** Sends the picture choices to mpv, and puts back the options that are automatic again. */
+    @Synchronized
+    private fun applyPictureSettings() {
+        val current = handle.takeIf { it != 0L } ?: return
+        if (pictureHandle != current) {
+            pictureHandle = current
+            pictureDefaults.clear()
+        }
+        val overrides = DesktopPictureSettings.overrides()
+        DesktopPictureSettings.options.forEach { option ->
+            val chosen = overrides[option]
+            if (chosen == null && option !in pictureDefaults) return@forEach
+            val active = NativePlayerBridge.stringProperty(current, option)
+            val target = if (chosen != null) {
+                pictureDefaults.getOrPut(option) { active }
+                chosen
+            } else {
+                pictureDefaults.remove(option).orEmpty()
+            }
+            if (active != target && NativePlayerBridge.mpvCommand(current, arrayOf("set", option, target)) < 0) {
+                log.w { "mpv rejected picture option=$option" }
+            }
+        }
+    }
+
     @Synchronized
     fun updateControls(state: PlayerControlsState) {
         host.setControlsVisible(state.controlsVisible)
@@ -841,6 +872,12 @@ internal class NativePlayerController(
         )
         currentVolumeLevel = stateWithVolume.volumeLevel ?: currentVolumeLevel
         controlsState = stateWithVolume
+        // The native HDR handling sets tone mapping again when the video changes; keep the choice.
+        val now = System.currentTimeMillis()
+        if (now - pictureCheckedAtMs >= 2_000L) {
+            pictureCheckedAtMs = now
+            if (DesktopPictureSettings.overrides().isNotEmpty()) applyPictureSettings()
+        }
         val isFullscreen = isDesktopAppFullscreen(SwingUtilities.getWindowAncestor(host))
         val structureKey = NativeControlsStructureKey(
             state = stateWithVolume.nativeControlsStructureKey(),
@@ -959,6 +996,12 @@ internal class NativePlayerController(
     private fun handlePlayerEvent(type: String, value: Double) {
         if (type.shouldLogNativeControlEvent()) {
             log.d { "event received handle=$handle type=$type value=$value" }
+        }
+        if (DesktopPictureSettings.handle(type, value)) {
+            applyPictureSettings()
+            lastSentControlsStructureKey = null
+            updateControls(controlsState)
+            return
         }
         when (type) {
             "cursorActivity" -> host.noteCursorActivity()
@@ -2258,6 +2301,8 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRea
         appendJsonField("showSubmitIntro", showSubmitIntro)
         append(',')
         appendJsonField("showVideoSettings", showVideoSettings)
+        append(',')
+        append("\"picture\":").append(DesktopPictureSettings.toJson())
         append(',')
         appendJsonField("showSources", showSources)
         append(',')

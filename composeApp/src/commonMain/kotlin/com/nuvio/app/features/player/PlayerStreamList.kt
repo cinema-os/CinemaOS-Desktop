@@ -135,6 +135,7 @@ internal fun PlayerStreamList(
                         partyLabel = if (index == currentStreamIndex) null else highlight(stream),
                         onClick = { onStreamSelected(stream) },
                         onDownload = onDownloadStream?.let { download -> { download(stream) } },
+                        providerLabel = stream.addonName,
                     )
                 }
                 if (streamsUiState.isAnyLoading) {

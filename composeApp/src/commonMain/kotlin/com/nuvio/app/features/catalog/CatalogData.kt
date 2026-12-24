@@ -1,5 +1,12 @@
 package com.nuvio.app.features.catalog
 
+import com.nuvio.app.features.sports.SportsBridge
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import com.nuvio.app.features.addons.AddonCatalog
 import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.addons.fetchAddonResponseText
@@ -69,6 +76,12 @@ private suspend fun deduplicatedHttpGetText(
     return deferred.await()
 }
 
+private const val BRIDGE_EVENT_CACHE_MS = 45_000L
+private const val BRIDGE_CHANNEL_CACHE_MS = 10 * 60_000L
+
+private val bridgeCacheMutex = Mutex()
+private val bridgeCache = mutableMapOf<String, Pair<TimeMark, List<MetaPreview>>>()
+
 suspend fun fetchCatalogPage(
     manifestUrl: String,
     type: String,
@@ -78,6 +91,102 @@ suspend fun fetchCatalogPage(
     skip: Int? = null,
     maxItems: Int? = null,
     forceRefresh: Boolean = false,
+): CatalogPage {
+    val bridgeUrl = SportsAddon.BRIDGE_MANIFEST_URL
+    val merged = bridgeUrl != null && genre.isNullOrBlank() &&
+        manifestUrl.equals(SportsAddon.MANIFEST_URL, ignoreCase = true) &&
+        SportsBridge.sourcesFor(catalogId).isNotEmpty()
+    return if (merged) {
+        fetchSportsCatalogPage(bridgeUrl!!, type, catalogId, search, skip ?: 0, maxItems, forceRefresh)
+    } else {
+        fetchAddonCatalogPage(manifestUrl, type, catalogId, genre, search, skip, maxItems, forceRefresh)
+    }
+}
+
+/** The main sports add-on's page with the bridge add-on's matching items mixed in. */
+private suspend fun fetchSportsCatalogPage(
+    bridgeUrl: String,
+    type: String,
+    catalogId: String,
+    search: String?,
+    skip: Int,
+    maxItems: Int?,
+    forceRefresh: Boolean,
+): CatalogPage = coroutineScope {
+    val isChannels = catalogId == SportsAddon.CATALOG_NETWORKS
+    val main = async {
+        runCatchingCancellable {
+            fetchAddonCatalogPage(SportsAddon.MANIFEST_URL, type, catalogId, null, search, skip, null, forceRefresh)
+        }
+    }
+    // Only channels are paged; events and highlights all belong to the first page.
+    val bridge = if (skip == 0 || isChannels) {
+        SportsBridge.sourcesFor(catalogId).map { source ->
+            async {
+                runCatchingCancellable {
+                    cachedBridgeItems(
+                        url = buildCatalogUrl(bridgeUrl, SportsBridge.CATALOG_TYPE, source, null, search, null),
+                        maxAgeMs = if (isChannels) BRIDGE_CHANNEL_CACHE_MS else BRIDGE_EVENT_CACHE_MS,
+                        forceRefresh = forceRefresh,
+                    )
+                }
+            }
+        }
+    } else {
+        emptyList()
+    }
+
+    val mainResult = main.await()
+    val bridgeResults = bridge.awaitAll()
+    if (mainResult.isFailure && bridgeResults.all { it.isFailure }) {
+        throw mainResult.exceptionOrNull()!!
+    }
+
+    val mainItems = mainResult.getOrNull()?.items.orEmpty()
+    val all = SportsBridge.arrange(catalogId, bridgeResults.flatMap { it.getOrNull().orEmpty() })
+    val bridgeItems = if (isChannels) all.drop(skip).take(SportsBridge.CHANNEL_PAGE_SIZE) else all
+    val items = SportsBridge.interleave(mainItems, bridgeItems).distinctBy { it.stableKey() }
+    // Small requests are row previews; full pages keep everything so paging skips nothing.
+    val limit = maxItems?.takeIf { it < SportsBridge.CHANNEL_PAGE_SIZE }
+    val step = maxOf(mainResult.getOrNull()?.rawItemCount ?: 0, bridgeItems.size)
+    val hasUnshown = limit != null && items.size > limit
+    CatalogPage(
+        items = if (limit != null) items.take(limit) else items,
+        rawItemCount = step,
+        nextSkip = if (step > 0 || hasUnshown) skip + step else null,
+    )
+}
+
+private suspend fun cachedBridgeItems(url: String, maxAgeMs: Long, forceRefresh: Boolean): List<MetaPreview> {
+    val cached = bridgeCacheMutex.withLock { bridgeCache[url] }
+    if (!forceRefresh && cached != null && cached.first.elapsedNow().inWholeMilliseconds < maxAgeMs) {
+        return cached.second
+    }
+    val items = HomeCatalogParser.parseCatalogResponse(deduplicatedHttpGetText(url, forceRefresh))
+        .items
+        .map { it.withoutSportsBranding() }
+    bridgeCacheMutex.withLock { bridgeCache[url] = TimeSource.Monotonic.markNow() to items }
+    return items
+}
+
+private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
+    try {
+        Result.success(block())
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Throwable) {
+        Result.failure(error)
+    }
+
+private suspend fun fetchAddonCatalogPage(
+    manifestUrl: String,
+    type: String,
+    catalogId: String,
+    genre: String?,
+    search: String?,
+    skip: Int?,
+    maxItems: Int?,
+    forceRefresh: Boolean,
 ): CatalogPage {
     val url = buildCatalogUrl(
         manifestUrl = manifestUrl,

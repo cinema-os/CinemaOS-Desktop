@@ -82,4 +82,5 @@ internal fun StreamItem.withoutSportsBranding(): StreamItem =
 /** Streams that only open an external page (the addon's donation link) are not playable in the app. */
 internal fun List<StreamItem>.sanitizeSportsStreams(): List<StreamItem> =
     filterNot { stream -> stream.url.isNullOrBlank() && !stream.externalUrl.isNullOrBlank() && stream.infoHash == null }
+        .filterNot { stream -> stream.title.orEmpty().contains("support the project", ignoreCase = true) }
         .map { it.withoutSportsBranding() }

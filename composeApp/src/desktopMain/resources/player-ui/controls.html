@@ -332,6 +332,55 @@
         <svg class="player-toast-icon" id="playerToastIcon" aria-hidden="true" hidden><use id="playerToastIconUse" href="#icon-speed"></use></svg>
         <span class="player-toast-text" id="playerToastText"></span>
       </section>
+      <section class="modal-layer player-rail-modal" id="pictureModal" aria-label="Picture settings" hidden>
+        <div class="track-panel picture-rail-panel">
+          <div class="track-header-row">
+            <div class="track-title">Picture</div>
+            <div class="panel-actions">
+              <button class="panel-button" id="pictureResetButton" type="button">Reset</button>
+              <button class="panel-button" id="pictureCloseButton" type="button">Close</button>
+            </div>
+          </div>
+          <div class="picture-list">
+          <div class="picture-row">
+            <div class="picture-label">Tone mapping<span>How HDR is fitted to your screen</span></div>
+            <div class="source-segments" data-picture="toneMapping"><button class="source-segment" type="button" data-value="0">Auto</button><button class="source-segment" type="button" data-value="1">BT.2390</button><button class="source-segment" type="button" data-value="2">Mobius</button><button class="source-segment" type="button" data-value="3">Reinhard</button><button class="source-segment" type="button" data-value="4">Hable</button><button class="source-segment" type="button" data-value="5">Clip</button></div>
+          </div>
+          <div class="picture-row">
+            <div class="picture-label">HDR peak detection<span>Measures brightness when the file does not say</span></div>
+            <div class="source-segments" data-picture="hdrPeak"><button class="source-segment" type="button" data-value="0">Auto</button><button class="source-segment" type="button" data-value="1">On</button><button class="source-segment" type="button" data-value="2">Off</button></div>
+          </div>
+          <div class="picture-row">
+            <div class="picture-label">Debanding<span>Smooths colour steps, at some cost</span></div>
+            <div class="source-segments" data-picture="deband"><button class="source-segment" type="button" data-value="0">Auto</button><button class="source-segment" type="button" data-value="1">On</button><button class="source-segment" type="button" data-value="2">Off</button></div>
+          </div>
+          <div class="picture-row">
+            <div class="picture-label">Smooth motion<span>Frame interpolation; not on every setup</span></div>
+            <div class="source-segments" data-picture="smooth"><button class="source-segment" type="button" data-value="0">Auto</button><button class="source-segment" type="button" data-value="1">On</button><button class="source-segment" type="button" data-value="2">Off</button></div>
+          </div>
+          <label class="picture-row">
+            <span class="picture-label">Brightness</span>
+            <input type="range" min="-50" max="50" step="1" value="0" data-picture="brightness" aria-label="Brightness">
+            <output data-picture-value="brightness">0</output>
+          </label>
+          <label class="picture-row">
+            <span class="picture-label">Contrast</span>
+            <input type="range" min="-50" max="50" step="1" value="0" data-picture="contrast" aria-label="Contrast">
+            <output data-picture-value="contrast">0</output>
+          </label>
+          <label class="picture-row">
+            <span class="picture-label">Saturation</span>
+            <input type="range" min="-50" max="50" step="1" value="0" data-picture="saturation" aria-label="Saturation">
+            <output data-picture-value="saturation">0</output>
+          </label>
+          <label class="picture-row">
+            <span class="picture-label">Gamma</span>
+            <input type="range" min="-50" max="50" step="1" value="0" data-picture="gamma" aria-label="Gamma">
+            <output data-picture-value="gamma">0</output>
+          </label>
+          </div>
+        </div>
+      </section>
       <section class="modal-layer player-rail-modal" id="speedModal" aria-label="Playback speed" hidden>
         <div class="track-panel audio-rail-panel">
           <div class="track-header" id="speedPanelTitle">Playback Speed</div>
@@ -480,8 +529,8 @@
         </div>
         <div class="subtitle-sync-status" id="subtitleSyncStatus" hidden></div>
       </section>
-      <section class="modal-layer player-side-modal" id="sourceModal" aria-label="Sources" hidden>
-        <div class="track-panel player-side-panel">
+      <section class="modal-layer player-rail-modal" id="sourceModal" aria-label="Sources" hidden>
+        <div class="track-panel sources-rail-panel">
           <div class="track-header-row">
             <div class="track-title" id="sourcePanelTitle">Sources</div>
             <div class="panel-actions">
@@ -490,8 +539,12 @@
             </div>
           </div>
           <div class="panel-context" id="sourceContextLabel"></div>
+          <div class="source-tools">
+            <div class="source-segments" id="sourceViewSegments"></div>
+            <div class="source-segments" id="sourceQualitySegments"></div>
+          </div>
           <div class="source-columns">
-            <div class="filter-row source-provider-column" id="sourceFilterList"></div>
+            <div class="source-provider-column" id="sourceFilterList"></div>
             <div class="track-list" id="sourceList"></div>
           </div>
         </div>

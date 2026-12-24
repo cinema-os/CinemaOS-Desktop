@@ -3950,75 +3950,119 @@ svg {
   gap: 6px;
 }
 
-/* ---- CinemaOS: phone-style sources panel (PlayerSourcesPanel / PlayerSourceCard) ---- */
-#sourceModal.player-side-modal { justify-content: center; background: rgba(0, 0, 0, .72); }
-#sourceModal.player-side-modal .player-side-panel {
-  width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-  box-sizing: border-box;
-  overflow: hidden;
-  border-radius: 0;
-  padding: 28px 44px;
-  background: transparent;
-  box-shadow: none;
+/* ---- CinemaOS: sources panel, opening over the video like Audio and Subtitles ---- */
+#sourceModal .sources-rail-panel {
+  width: min(920px, calc(100vw - clamp(56px, 8vw, 104px))) !important;
+  height: min(660px, 100%);
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  overflow: hidden;
 }
-#sourceModal .source-columns { flex: 1 1 auto; min-height: 0; display: flex; gap: 8px; margin-top: 12px; }
+#sourceModal .track-header-row { padding: 0; }
+#sourceModal .track-title { font-size: 28px; }
+#sourceModal .source-tools { display: flex; flex-wrap: wrap; gap: 8px; flex: 0 0 auto; }
+.source-segments { display: flex; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .08); }
+.source-segments[hidden] { display: none; }
+.source-segment {
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 14px;
+  background: transparent;
+  color: rgba(255, 255, 255, .82);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.source-segment.active { background: #fff; color: #0c0d11; }
+#sourceModal .source-columns { flex: 1 1 auto; min-height: 0; display: flex; gap: 12px; }
 #sourceModal .source-provider-column {
-  flex: 0 0 230px;
+  flex: 0 0 210px;
+  display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: 4px 0;
-  margin: 0;
 }
-@media (max-width: 720px) { #sourceModal .source-provider-column { flex-basis: 112px; } }
-#sourceModal .source-provider-column .filter-chip {
+@media (max-width: 720px) { #sourceModal .source-provider-column { flex-basis: 150px; } }
+#sourceModal .source-group {
   width: 100%;
-  justify-content: flex-start;
-  text-align: left;
-  padding: 12px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
   border: 0;
   border-radius: 12px;
   background: transparent;
-  color: rgba(255, 255, 255, .7);
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: block;
+  color: #fff;
+  text-align: left;
 }
-#sourceModal .source-provider-column .filter-chip.selected,
-#sourceModal .source-provider-column .filter-chip.selected:hover:not(:disabled) {
-  background: rgba(255, 255, 255, .1) !important;
+#sourceModal .source-group.selected,
+#sourceModal .source-group.selected:hover:not(:disabled) {
+  background: rgba(255, 255, 255, .14) !important;
   color: #fff !important;
+}
+.source-group-icon {
+  flex: 0 0 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 999px;
+  color: #0c0d11;
+  font-size: 13px;
   font-weight: 700;
 }
-#sourceModal #sourceList { flex: 1 1 auto; min-width: 0; overflow-x: hidden; position: relative; }
+.source-group-icon svg { width: 100%; height: 100%; }
+.source-group-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.source-group-count { flex: 0 0 auto; font-size: 12px; color: rgba(255, 255, 255, .6); }
+#sourceModal #sourceList {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: none;
+  padding: 0;
+  overflow-x: hidden;
+  position: relative;
+}
 #sourceModal .source-virtual-row { box-sizing: border-box; padding-right: 8px; }
 .source-card {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 68px;
-  padding: 12px 10px 12px 14px;
-  border: 1px solid rgba(255, 255, 255, .08);
+  gap: 12px;
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-bottom-color: rgba(255, 255, 255, .07);
   border-radius: 14px;
-  background: rgba(255, 255, 255, .06);
+  background: transparent;
   text-align: left;
 }
-.source-card.selected {
-  border-color: color-mix(in srgb, var(--theme-accent) 55%, transparent);
-  background: color-mix(in srgb, var(--theme-accent) 12%, transparent);
+#sourceModal .track-row.source-card { align-items: center; padding: 10px 12px; background: transparent; box-shadow: none; }
+#sourceModal .track-row.source-card:hover:not(:disabled),
+#sourceModal .track-row.source-card:focus-visible { background: rgba(255, 255, 255, .1); }
+#sourceModal .track-row.source-card.selected,
+#sourceModal .track-row.source-card.selected:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--theme-accent) 16%, transparent);
 }
-.source-card-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.source-card .stream-name { font-size: 14px; font-weight: 700; -webkit-line-clamp: 2; }
+.source-quality-tile {
+  flex: 0 0 62px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .09);
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff;
+}
+.source-card-copy { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.source-card .stream-name { font-size: 15px; font-weight: 700; -webkit-line-clamp: 2; }
 .source-card .status-chip { background: none; padding: 0; margin-left: 8px; color: var(--theme-accent); font-size: 11px; font-weight: 700; }
-.source-card .stream-subtitle { font-size: 12px; line-height: 17px; color: #fff; }
-.source-card .stream-subtitle.secondary { font-size: 10.5px; line-height: 14px; color: rgba(255, 255, 255, .6); }
+.source-about { font-size: 12px; line-height: 16px; color: rgba(255, 255, 255, .7); }
+.source-card .stream-subtitle.secondary { font-size: 11px; line-height: 14px; color: rgba(255, 255, 255, .55); }
 .source-chip-row { display: flex; flex-wrap: wrap; gap: 5px; }
 .source-chip {
   height: 22px;
@@ -4045,21 +4089,37 @@ svg {
 .source-chip.logo-ddp img, .source-chip.logo-truehd img { height: 21px; }
 .source-chip.addon-badge { border: 0; padding: 0; }
 .source-chip.addon-badge img { height: 18px; }
-.source-trailing { flex: 0 0 64px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.source-quality {
-  padding: 3px 8px;
-  border-radius: 7px;
-  border: 1px solid color-mix(in srgb, var(--theme-accent) 60%, transparent);
-  background: color-mix(in srgb, var(--theme-accent) 16%, transparent);
-  font-size: 12px;
-  line-height: 14px;
-  font-weight: 900;
-  letter-spacing: .3px;
+.source-size { flex: 0 0 auto; font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, .65); white-space: nowrap; }
+.source-play {
+  flex: 0 0 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .1);
   color: #fff;
-  white-space: nowrap;
 }
-.source-card.selected .source-quality { background: var(--theme-accent); }
-.source-size { font-size: 11px; line-height: 13px; font-weight: 600; color: rgba(255, 255, 255, .6); white-space: nowrap; }
+.source-play svg { width: 18px; height: 18px; }
+.source-card.selected .source-play { background: var(--theme-accent); }
+
+/* ---- CinemaOS: picture settings ---- */
+#pictureModal .picture-rail-panel {
+  width: min(640px, calc(100vw - clamp(56px, 8vw, 104px))) !important;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+#pictureModal .track-header-row { padding: 0; }
+#pictureModal .track-title { font-size: 28px; }
+.picture-list { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-right: 8px; }
+.picture-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.picture-label { flex: 0 0 auto; min-width: 96px; display: flex; flex-direction: column; font-size: 14px; font-weight: 700; color: #fff; }
+.picture-label span { font-size: 11px; font-weight: 400; color: rgba(255, 255, 255, .55); }
+.picture-row input[type="range"] { flex: 1 1 180px; accent-color: var(--theme-accent); }
+.picture-row output { flex: 0 0 32px; text-align: right; font-size: 13px; color: rgba(255, 255, 255, .7); }
 
 /* Top-bar tools are icon-only (label kept for state, shown as tooltip). */
 .header-actions .header-button > span { display: none; }

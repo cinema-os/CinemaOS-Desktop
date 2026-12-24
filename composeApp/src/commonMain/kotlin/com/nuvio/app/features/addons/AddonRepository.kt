@@ -571,7 +571,7 @@ private fun ManagedAddon?.toPendingAddon(
     }
 
 /** Built-in addon manifest URLs: always installed, never persisted locally or synced to the account. */
-private val BUILT_IN_ADDON_URLS = listOf(SportsAddon.MANIFEST_URL)
+private val BUILT_IN_ADDON_URLS = listOfNotNull(SportsAddon.MANIFEST_URL, SportsAddon.BRIDGE_MANIFEST_URL)
 
 private fun isBuiltInAddonUrl(url: String): Boolean =
     BUILT_IN_ADDON_URLS.any { it.equals(url, ignoreCase = true) }

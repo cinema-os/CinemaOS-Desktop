@@ -192,7 +192,7 @@ fun SportsScreen(
     onMusicClick: (() -> Unit)? = null,
 ) {
     val addonsState by AddonRepository.uiState.collectAsStateWithLifecycle()
-    val sportsAddon = remember(addonsState.addons) { addonsState.addons.firstOrNull { it.isSportsAddon() } }
+    val sportsAddon = remember(addonsState.addons) { addonsState.addons.firstOrNull { it.isPrimarySportsAddon() } }
     val manifestUrl = sportsAddon?.manifestUrl ?: SportsAddon.MANIFEST_URL
     val availableCatalogs = remember(sportsAddon?.manifest) {
         sportsAddon?.manifest?.catalogs?.associateBy { it.id }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -236,6 +236,7 @@ internal fun PlayerSourceCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onDownload: (() -> Unit)? = null,
+    providerLabel: String? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     val info = remember(stream) { stream.parsedInfo() }
@@ -252,9 +253,11 @@ internal fun PlayerSourceCard(
                 shape,
             )
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp),
+            .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        SourceQualityTile(qualityLabel = info.qualityLabel, format = stream.containerLabel())
+        Spacer(Modifier.width(12.dp))
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -292,6 +295,16 @@ internal fun PlayerSourceCard(
                     )
                 }
             }
+            if (!providerLabel.isNullOrBlank()) {
+                Text(
+                    text = providerLabel,
+                    color = tokens.colors.textSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             val subtitleLines = stream.streamSubtitle.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }
             subtitleLines.firstOrNull()?.let { subtitle ->
                 Text(
@@ -319,76 +332,77 @@ internal fun PlayerSourceCard(
             val formatInfo = remember(info) { info.copy(qualityLabel = null, sizeLabel = null) }
             StreamInfoChipRow(info = formatInfo, modifier = Modifier.fillMaxWidth())
         }
-        Spacer(Modifier.width(10.dp))
-        SourceTrailingInfo(
-            qualityLabel = info.qualityLabel,
-            sizeLabel = info.sizeLabel,
-            highlighted = isCurrent,
-        )
-        if (onDownload != null) {
-            Spacer(Modifier.width(6.dp))
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(28.dp)
-                    .background(tokens.colors.borderSubtle),
+        info.sizeLabel?.let { size ->
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = size,
+                color = tokens.colors.textSecondary,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
             )
-            Spacer(Modifier.width(6.dp))
+        }
+        if (onDownload != null) {
+            Spacer(Modifier.width(8.dp))
             if (enabled) {
                 SourceDownloadButton(onClick = onDownload)
             } else {
                 Spacer(Modifier.size(DownloadButtonSize))
             }
         }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(if (isCurrent) accent else Color.White.copy(alpha = 0.1f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = null,
+                tint = if (isCurrent) MaterialTheme.colorScheme.onPrimary else tokens.colors.textPrimary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
-/** Resolution pill over the file size, centred in a fixed-width column. */
+private fun StreamItem.containerLabel(): String? {
+    val link = playableDirectUrl?.substringBefore('?')?.lowercase() ?: return null
+    return when {
+        ".m3u8" in link || "/hls" in link -> "HLS"
+        ".mpd" in link -> "DASH"
+        ".mkv" in link -> "MKV"
+        else -> "MP4"
+    }
+}
+
+/** Resolution over the container, leading the row so links compare at a glance. */
 @Composable
-private fun SourceTrailingInfo(
-    qualityLabel: String?,
-    sizeLabel: String?,
-    highlighted: Boolean,
-) {
+private fun SourceQualityTile(qualityLabel: String?, format: String?) {
     val tokens = MaterialTheme.nuvio
-    val accent = MaterialTheme.colorScheme.primary
     Column(
-        modifier = Modifier.width(TrailingInfoWidth),
+        modifier = Modifier
+            .width(TrailingInfoWidth)
+            .heightIn(min = 46.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.White.copy(alpha = 0.09f))
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.Center,
     ) {
-        if (qualityLabel != null) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(if (highlighted) accent else accent.copy(alpha = 0.16f))
-                    .border(BorderStroke(1.dp, accent.copy(alpha = 0.6f)), RoundedCornerShape(7.dp))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = qualityLabel,
-                    color = if (highlighted) MaterialTheme.colorScheme.onPrimary else tokens.colors.textPrimary,
-                    fontSize = 12.sp,
-                    lineHeight = 14.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 0.3.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
-        if (sizeLabel != null) {
-            Text(
-                text = sizeLabel,
-                color = tokens.colors.textSecondary,
-                fontSize = 11.sp,
-                lineHeight = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
-                textAlign = TextAlign.Center,
-            )
+        Text(
+            text = qualityLabel ?: "Auto",
+            color = tokens.colors.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Black,
+            maxLines = 1,
+            softWrap = false,
+        )
+        if (format != null) {
+            Text(text = format, color = tokens.colors.textSecondary, fontSize = 10.sp, maxLines = 1)
         }
     }
 }

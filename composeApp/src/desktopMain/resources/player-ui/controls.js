@@ -178,6 +178,11 @@ const sourceReloadButton = document.getElementById("sourceReloadButton");
 const sourceCloseButton = document.getElementById("sourceCloseButton");
 const sourceContextLabel = document.getElementById("sourceContextLabel");
 const sourceFilterList = document.getElementById("sourceFilterList");
+const pictureModal = document.getElementById("pictureModal");
+const pictureChoices = Array.from(pictureModal.querySelectorAll(".source-segments[data-picture]"));
+const pictureSliders = Array.from(pictureModal.querySelectorAll("input[data-picture]"));
+const sourceViewSegments = document.getElementById("sourceViewSegments");
+const sourceQualitySegments = document.getElementById("sourceQualitySegments");
 const sourceList = document.getElementById("sourceList");
 const episodesModal = document.getElementById("episodesModal");
 const episodeListView = document.getElementById("episodeListView");
@@ -431,6 +436,13 @@ let activeModal = "";
 let pressedButton = null;
 let focusedActionCommand = "";
 let sourceFilterId = "";
+// The Sources panel groups links by language (the default) or by provider.
+let sourceView = "languages";
+// null until one is picked: the playing link's language, else the one with most links.
+let sourceLanguage = null;
+// The language the rows are listed under, which may not have been picked by hand.
+let shownSourceLanguage = "";
+let sourceQuality = "";
 let sourceVirtualKey = "";
 let sourceVirtualItems = [];
 let sourceVirtualHeights = [];
@@ -1175,6 +1187,7 @@ const modalByName = {
   subtitles: subtitleModal,
   speed: speedModal,
   sources: sourceModal,
+  picture: pictureModal,
   episodes: episodesModal,
   chapters: chaptersModal,
   streamInfo: streamInfoModal,
@@ -1956,6 +1969,9 @@ const sourceKeyForItems = items => {
   const last = items[items.length - 1] || {};
   return [
     sourceFilterId || "",
+    sourceView,
+    shownSourceLanguage,
+    sourceQuality,
     items.length,
     first.index == null ? "" : first.index,
     first.label || "",
@@ -2025,8 +2041,9 @@ const buildSourceChip = token => {
   return chip;
 };
 
-// Phone-style source card (PlayerSourceCard): name + playing tag, subtitle lines,
-// format chips with brand logos, and a trailing column with the quality pill over the size.
+const languagesOf = item => (Array.isArray(item.languages) ? item.languages : []);
+
+// One link: quality tile, name, where it comes from, format badges, size and a play mark.
 const buildSourceRow = (item, onSelect) => {
   const row = document.createElement("button");
   row.type = "button";
@@ -2037,36 +2054,37 @@ const buildSourceRow = (item, onSelect) => {
     onSelect(item);
   });
 
+  const addText = (parent, className, text) => {
+    const element = document.createElement("span");
+    element.className = className;
+    element.textContent = text;
+    parent.appendChild(element);
+    return element;
+  };
+
+  addText(row, "source-quality-tile", item.quality || "Auto");
+
   const copy = document.createElement("span");
   copy.className = "track-copy source-card-copy";
 
   const top = document.createElement("span");
   top.className = "track-row-top";
-  const name = document.createElement("span");
-  name.className = "stream-name";
-  name.textContent = item.label || "Stream";
-  top.appendChild(name);
+  addText(top, "stream-name", item.label || "Stream");
   if (item.isCurrent) {
-    const chip = document.createElement("span");
-    chip.className = "status-chip";
-    chip.textContent = item.isLoading ? "Loading…" : (state.playingLabel || "Playing");
-    top.appendChild(chip);
+    addText(top, "status-chip", item.isLoading ? "Loading…" : (state.playingLabel || "Playing"));
   }
   copy.appendChild(top);
 
+  const shown = shownSourceLanguage && shownSourceLanguage !== AllSourceLanguages ? shownSourceLanguage : null;
+  const others = languagesOf(item).filter(language => language !== shown);
+  const about = [
+    item.addonName,
+    others.length > 0 ? `${shown ? "also " : ""}${others.join(", ")}` : "",
+  ].filter(Boolean).join(" · ");
+  if (about) addText(copy, "source-about", about);
+
   const lines = String(item.subtitle || "").split("\n").map(line => line.trim()).filter(Boolean);
-  if (lines.length > 0) {
-    const subtitle = document.createElement("span");
-    subtitle.className = "stream-subtitle";
-    subtitle.textContent = lines[0];
-    copy.appendChild(subtitle);
-  }
-  if (lines.length > 1) {
-    const extra = document.createElement("span");
-    extra.className = "stream-subtitle secondary";
-    extra.textContent = lines.slice(1).join(" ");
-    copy.appendChild(extra);
-  }
+  if (lines.length > 0) addText(copy, "stream-subtitle secondary", lines.join(" "));
 
   const chips = Array.isArray(item.chips) ? item.chips : [];
   const badges = Array.isArray(item.badges) ? item.badges.filter(b => b && b.imageURL) : [];
@@ -2088,23 +2106,12 @@ const buildSourceRow = (item, onSelect) => {
   }
   row.appendChild(copy);
 
-  if (item.quality || item.formattedSize) {
-    const trailing = document.createElement("span");
-    trailing.className = "source-trailing";
-    if (item.quality) {
-      const pill = document.createElement("span");
-      pill.className = "source-quality";
-      pill.textContent = item.quality;
-      trailing.appendChild(pill);
-    }
-    if (item.formattedSize) {
-      const size = document.createElement("span");
-      size.className = "source-size";
-      size.textContent = item.formattedSize;
-      trailing.appendChild(size);
-    }
-    row.appendChild(trailing);
-  }
+  if (item.formattedSize) addText(row, "source-size", item.formattedSize);
+  const play = document.createElement("span");
+  play.className = "source-play";
+  play.setAttribute("aria-hidden", "true");
+  play.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+  row.appendChild(play);
   return row;
 };
 
@@ -2163,10 +2170,94 @@ const requestSourceVirtualRender = () => {
 };
 
 
+const AllSourceLanguages = "*";
+
+// Flags are drawn, not emoji: Windows has no flag emoji.
+const flagStripes = (colors, vertical) => colors.map((color, index) => {
+  const size = 30 / colors.length;
+  return vertical
+    ? `<rect x="${index * size}" width="${size}" height="30" fill="${color}"/>`
+    : `<rect y="${index * size}" width="30" height="${size}" fill="${color}"/>`;
+}).join("");
+const flagOfIndia = flagStripes(["#FF9933", "#fff", "#138808"]) +
+  '<circle cx="15" cy="15" r="3.6" fill="none" stroke="#000080" stroke-width="1.1"/>';
+const languageFlags = {
+  English: '<rect width="30" height="30" fill="#012169"/><path d="M0 0L30 30M30 0L0 30" stroke="#fff" stroke-width="6"/><path d="M0 0L30 30M30 0L0 30" stroke="#C8102E" stroke-width="2.4"/><path d="M15 0V30M0 15H30" stroke="#fff" stroke-width="10"/><path d="M15 0V30M0 15H30" stroke="#C8102E" stroke-width="6"/>',
+  Spanish: flagStripes(["#AA151B", "#F1BF00", "#AA151B"]),
+  Portuguese: '<rect width="30" height="30" fill="#DA291C"/><rect width="12" height="30" fill="#046A38"/><circle cx="12" cy="15" r="5" fill="#FFE900"/>',
+  French: flagStripes(["#0055A4", "#fff", "#EF4135"], true),
+  German: flagStripes(["#000", "#DD0000", "#FFCE00"]),
+  Italian: flagStripes(["#009246", "#fff", "#CE2B37"], true),
+  Japanese: '<rect width="30" height="30" fill="#fff"/><circle cx="15" cy="15" r="7" fill="#BC002D"/>',
+  Korean: '<rect width="30" height="30" fill="#fff"/><circle cx="15" cy="15" r="7" fill="#0047A0"/><path d="M8 15a7 7 0 0 1 14 0z" fill="#CD2E3A"/>',
+  Chinese: '<rect width="30" height="30" fill="#DE2910"/><circle cx="10" cy="11" r="4" fill="#FFDE00"/>',
+  Russian: flagStripes(["#fff", "#0039A6", "#D52B1E"]),
+  Arabic: '<rect width="30" height="30" fill="#006C35"/><rect x="7" y="17" width="16" height="2.4" fill="#fff"/>',
+  Turkish: '<rect width="30" height="30" fill="#E30A17"/><circle cx="12" cy="15" r="6" fill="#fff"/><circle cx="14" cy="15" r="4.8" fill="#E30A17"/>',
+};
+["Hindi", "Tamil", "Telugu", "Malayalam", "Kannada", "Bengali", "Marathi", "Punjabi"]
+  .forEach(language => { languageFlags[language] = flagOfIndia; });
+const globeIcon = '<rect width="30" height="30" fill="#3a3f4b"/><g fill="none" stroke="#fff" stroke-width="1.4"><circle cx="15" cy="15" r="8.5"/><ellipse cx="15" cy="15" rx="3.8" ry="8.5"/><path d="M6.5 15h17"/></g>';
+const providerColors = ["#FF5A5F", "#4DA3FF", "#B98CFF", "#3DD6C6", "#FFB347"];
+
+// Languages present in the links, the one with most links first.
+const sourceLanguagesByCount = items => {
+  const counts = new Map();
+  items.forEach(item => languagesOf(item).forEach(language => {
+    counts.set(language, (counts.get(language) || 0) + 1);
+  }));
+  return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+};
+
+const appendSourceGroup = (group, selected, onSelect) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = `filter-chip source-group${selected ? " selected" : ""}`;
+  button.setAttribute("aria-pressed", String(selected));
+  const icon = document.createElement("span");
+  icon.className = "source-group-icon";
+  icon.setAttribute("aria-hidden", "true");
+  if (group.flag) {
+    icon.innerHTML = `<svg viewBox="0 0 30 30">${group.flag}</svg>`;
+  } else {
+    icon.textContent = group.initial;
+    icon.style.background = group.color;
+  }
+  const label = document.createElement("span");
+  label.className = "source-group-label";
+  label.textContent = group.label;
+  const count = document.createElement("span");
+  count.className = "source-group-count";
+  count.textContent = group.status || String(group.count);
+  button.append(icon, label, count);
+  button.addEventListener("click", event => {
+    event.stopPropagation();
+    onSelect(group.id);
+  });
+  sourceFilterList.appendChild(button);
+};
+
+const renderSourceSegments = (container, options, selected, onSelect) => {
+  container.textContent = "";
+  options.forEach(([value, label]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `source-segment${value === selected ? " active" : ""}`;
+    button.setAttribute("aria-pressed", String(value === selected));
+    button.textContent = label;
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      onSelect(value);
+    });
+    container.appendChild(button);
+  });
+};
+
 // Opens the Sources panel on the group of the link that is playing.
 const openSourcesPanel = () => {
   const current = normalizeItems(state.sourceItems).find(item => item.isCurrent);
   sourceFilterId = current ? String(current.filterId || "") : "";
+  sourceLanguage = null;
   if (sourceList) sourceList.scrollTop = 0;
   openPlayerModal("sources");
   send("sources", 0);
@@ -2176,31 +2267,104 @@ const renderSourceModal = (modalOpened = false) => {
   sourcePanelTitle.textContent = state.sourcesPanelTitle || "Sources";
   sourceReloadButton.textContent = state.reloadLabel || "Reload";
   sourceCloseButton.textContent = state.panelCloseLabel || "Close";
-  sourceContextLabel.textContent = state.episodeText || state.title || "";
+
+  const all = normalizeItems(state.sourceItems);
+  sourceContextLabel.textContent = [
+    state.episodeText || state.title || "",
+    all.length > 0 ? `${all.length} links` : "",
+  ].filter(Boolean).join(" · ");
   sourceContextLabel.hidden = !sourceContextLabel.textContent;
 
-  const filters = normalizeItems(state.sourceFilters);
-  if (sourceFilterId && !filters.some(filter => String(filter.id || "") === sourceFilterId)) {
-    sourceFilterId = "";
-  }
-  renderFilterRow(sourceFilterList, filters, sourceFilterId, id => {
-    sourceFilterId = id;
+  const languages = sourceLanguagesByCount(all);
+  const byLanguage = sourceView === "languages" && languages.length > 0;
+  const rerender = () => {
     sourceList.scrollTop = 0;
     renderSourceModal(true);
+  };
+
+  sourceViewSegments.hidden = languages.length === 0;
+  renderSourceSegments(sourceViewSegments, [["languages", "Languages"], ["providers", "Providers"]], sourceView, value => {
+    sourceView = value;
+    rerender();
   });
+  renderSourceSegments(
+    sourceQualitySegments,
+    [["", state.allFilterLabel || "All"], ["4K", "4K"], ["1080p", "1080p"], ["720p", "720p"]],
+    sourceQuality,
+    value => {
+      sourceQuality = value;
+      rerender();
+    },
+  );
+
+  sourceFilterList.textContent = "";
+  let language = sourceLanguage;
+  if (byLanguage) {
+    const known = language === AllSourceLanguages || languages.some(([name]) => name === language);
+    if (!known) {
+      const playing = all.find(item => item.isCurrent);
+      language = (playing && languagesOf(playing)[0]) || languages[0][0];
+      // Kept once the links have arrived, so the list does not jump as more come in.
+      if (playing) sourceLanguage = language;
+    }
+    const pick = id => {
+      sourceLanguage = id;
+      rerender();
+    };
+    languages.forEach(([name, count]) => {
+      appendSourceGroup({ id: name, label: name, count, flag: languageFlags[name] || globeIcon }, language === name, pick);
+    });
+    appendSourceGroup(
+      { id: AllSourceLanguages, label: "All languages", count: all.length, flag: globeIcon },
+      language === AllSourceLanguages,
+      pick,
+    );
+  } else {
+    const filters = normalizeItems(state.sourceFilters);
+    if (sourceFilterId && !filters.some(filter => String(filter.id || "") === sourceFilterId)) {
+      sourceFilterId = "";
+    }
+    filters.forEach((filter, index) => {
+      const id = String(filter.id ?? "");
+      const label = filter.label || state.allFilterLabel || "All";
+      appendSourceGroup(
+        {
+          id,
+          label,
+          initial: id ? label.slice(0, 1).toUpperCase() : "∗",
+          color: id ? providerColors[index % providerColors.length] : "#fff",
+          count: id ? all.filter(item => String(item.filterId || "") === id).length : all.length,
+          status: filter.isLoading ? "…" : (filter.hasError ? "!" : ""),
+        },
+        id === sourceFilterId,
+        selected => {
+          sourceFilterId = selected;
+          rerender();
+        },
+      );
+    });
+  }
 
   if (!modalOpened || !sourceVirtualSpacer) {
     window.requestAnimationFrame(() => {
-      scrollChildIntoContainer(sourceFilterList, sourceFilterList.querySelector(".filter-chip.selected"), "y");
+      scrollChildIntoContainer(sourceFilterList, sourceFilterList.querySelector(".source-group.selected"), "y");
     });
   }
 
   sourceList.textContent = "";
   sourceList.classList.remove("virtualized");
-  let items = normalizeItems(state.sourceItems);
-  if (sourceFilterId) {
+  let items = all;
+  if (byLanguage) {
+    if (language !== AllSourceLanguages) {
+      items = items.filter(item => languagesOf(item).includes(language));
+    }
+  } else if (sourceFilterId) {
     items = items.filter(item => String(item.filterId || "") === sourceFilterId);
   }
+  if (sourceQuality) {
+    items = items.filter(item => item.quality === sourceQuality);
+  }
+  shownSourceLanguage = byLanguage ? language : "";
   // The link that is playing goes first.
   const currentIndex = items.findIndex(item => item.isCurrent);
   if (currentIndex > 0) items = [items[currentIndex], ...items.slice(0, currentIndex), ...items.slice(currentIndex + 1)];
@@ -2761,6 +2925,7 @@ const renderActiveModal = (modalOpened = false) => {
   if (activeModal === "audio") renderAudioTrackList();
   if (activeModal === "subtitles") renderSubtitleModal();
   if (activeModal === "speed") renderSpeedOptionList();
+  if (activeModal === "picture") renderPictureModal();
   if (activeModal === "sources") renderSourceModal(modalOpened);
   if (activeModal === "episodes") renderEpisodesModal(modalOpened);
   if (activeModal === "chapters") renderChaptersModal(modalOpened);
@@ -3581,6 +3746,10 @@ document.querySelectorAll("[data-command]").forEach(button => {
       openPlayerModal("speed");
       return;
     }
+    if (command === "videoSettings") {
+      openPlayerModal("picture");
+      return;
+    }
     if (command === "sources") {
       openSourcesPanel();
       return;
@@ -3769,6 +3938,53 @@ subtitleStyleReset.addEventListener("click", event => {
   event.stopPropagation();
   clearPendingCustomSubtitleStyling();
   send("subtitleStyleReset", 0);
+});
+
+// Picture settings: the app applies them to mpv, remembers them and sends them back in the state.
+const renderPictureModal = () => {
+  const picture = state.picture || {};
+  pictureChoices.forEach(group => {
+    const chosen = Number(picture[group.dataset.picture]) || 0;
+    group.querySelectorAll(".source-segment").forEach(button => {
+      const active = Number(button.dataset.value) === chosen;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+  });
+  pictureSliders.forEach(slider => {
+    // Not while it is being dragged, or the thumb would jump back.
+    if (slider !== document.activeElement) slider.value = String(Number(picture[slider.dataset.picture]) || 0);
+    pictureModal.querySelector(`[data-picture-value="${slider.dataset.picture}"]`).textContent = slider.value;
+  });
+};
+
+const changePicture = (name, value) => {
+  state.picture = { ...(state.picture || {}), [name]: value };
+  send(`picture.${name}`, value);
+  renderPictureModal();
+};
+
+pictureChoices.forEach(group => {
+  group.querySelectorAll(".source-segment").forEach(button => {
+    button.addEventListener("click", event => {
+      event.stopPropagation();
+      changePicture(group.dataset.picture, Number(button.dataset.value));
+    });
+  });
+});
+pictureSliders.forEach(slider => {
+  slider.addEventListener("input", () => changePicture(slider.dataset.picture, Number(slider.value)));
+  slider.addEventListener("change", () => slider.blur());
+});
+document.getElementById("pictureResetButton").addEventListener("click", event => {
+  event.stopPropagation();
+  state.picture = {};
+  send("picture.reset", 0);
+  renderPictureModal();
+});
+document.getElementById("pictureCloseButton").addEventListener("click", event => {
+  event.stopPropagation();
+  closePlayerModal();
 });
 
 sourceReloadButton.addEventListener("click", event => {

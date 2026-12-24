@@ -29,6 +29,8 @@ env:
   UPSTREAM_LFS_URL: https://github.com/NuvioMedia/NuvioDesktop.git
   # Optional repository secrets; builds work without them.
   TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+  SPORTS_ADDON_URL: ${{ secrets.SPORTS_ADDON_URL }}
+  SPORTS_BRIDGE_ADDON_URL: ${{ secrets.SPORTS_BRIDGE_ADDON_URL }}
   # Without these the app is built with an empty backend URL/key and account sign-in fails.
   NUVIO_SUPABASE_URL: ${{ secrets.NUVIO_SUPABASE_URL }}
   NUVIO_SUPABASE_ANON_KEY: ${{ secrets.NUVIO_SUPABASE_ANON_KEY }}

@@ -12,6 +12,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nuvio.app.features.sports.isSportsReplayId
 import com.nuvio.app.features.sports.isSportsVideoId
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.player_live_badge
@@ -36,7 +37,7 @@ internal fun isLiveSportsContent(
     if (ids.none(::isSportsVideoId)) return false
     if (parentMetaType.equals("series", ignoreCase = true) || contentType.equals("series", ignoreCase = true)) return false
     if (seasonNumber != null && episodeNumber != null) return false
-    if (ids.any { it.contains("replay", ignoreCase = true) }) return false
+    if (ids.any(::isSportsReplayId)) return false
     return true
 }
 

@@ -70,6 +70,12 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
     @get:Input
     abstract val tmdbApiKey: Property<String>
 
+    @get:Input
+    abstract val sportsAddonUrl: Property<String>
+
+    @get:Input
+    abstract val sportsBridgeAddonUrl: Property<String>
+
     @TaskAction
     fun generate() {
         val props = Properties()
@@ -170,6 +176,20 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |
                 |object MdbListConfig {
                 |    const val CLIENT_ID = "${props.getProperty("MDBLIST_CLIENT_ID", "")}" 
+                |}
+                """.trimMargin()
+            )
+        }
+
+        outDir.resolve("com/nuvio/app/features/sports").apply {
+            mkdirs()
+            resolve("SportsAddonConfig.kt").writeText(
+                """
+                |package com.nuvio.app.features.sports
+                |
+                |object SportsAddonConfig {
+                |    const val ADDON_URL = "${sportsAddonUrl.get()}"
+                |    const val BRIDGE_ADDON_URL = "${sportsBridgeAddonUrl.get()}"
                 |}
                 """.trimMargin()
             )
@@ -581,6 +601,8 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
     sentryDsn.set(runtimeConfigValue("SENTRY_DSN"))
     sentryDesktopDsn.set(runtimeConfigValue("SENTRY_DESKTOP_DSN"))
     tmdbApiKey.set(runtimeConfigValue("TMDB_API_KEY"))
+    sportsAddonUrl.set(runtimeConfigValue("SPORTS_ADDON_URL"))
+    sportsBridgeAddonUrl.set(runtimeConfigValue("SPORTS_BRIDGE_ADDON_URL"))
     sentryEnvironment.set(
         when {
             requestedGradleTasks.any { "benchmark" in it } -> "benchmark"

@@ -49,7 +49,8 @@ object SportsRecentRepository {
             name = name,
             poster = poster?.takeIf { it.isNotBlank() },
             logo = logo?.takeIf { it.isNotBlank() },
-            addonBaseUrl = SportsAddon.MANIFEST_URL.removeSuffix("/manifest.json"),
+            addonBaseUrl = (SportsAddon.BRIDGE_MANIFEST_URL?.takeIf { id.startsWith(SportsAddon.BRIDGE_ID_PREFIX) }
+                ?: SportsAddon.MANIFEST_URL).substringBefore('?').removeSuffix("/manifest.json"),
             watchedAtMs = nowMs,
         )
         update((listOf(entry) + _entries.value.filterNot { it.id == id && it.type == type }).take(MAX_ENTRIES))

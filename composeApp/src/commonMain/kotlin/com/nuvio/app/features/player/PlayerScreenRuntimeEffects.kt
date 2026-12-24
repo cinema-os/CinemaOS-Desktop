@@ -217,7 +217,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             if (!retried) {
                 reopenStalledSource()
             } else {
-                showErrorUnlessSourceFallback("Source stalled")
+                showErrorUnlessSourceFallback("The stream stalled. Try a different source.")
             }
             return@LaunchedEffect
         }
