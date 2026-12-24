@@ -5,6 +5,10 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -91,6 +95,36 @@ object LiveTvRepository {
             .sortedByDescending { it.addedAtEpochMs }
         persist()
         return true
+    }
+
+    /** Fetches and imports a remote M3U/M3U8 URL using the current platform's native Ktor engine. */
+    suspend fun importPlaylistFromUrl(url: String, name: String): Boolean {
+        val normalizedUrl = url.trim()
+        if (!normalizedUrl.startsWith("https://", ignoreCase = true) &&
+            !normalizedUrl.startsWith("http://", ignoreCase = true)
+        ) return false
+
+        val client = HttpClient {
+            expectSuccess = true
+            install(HttpTimeout) {
+                requestTimeoutMillis = 25_000
+                connectTimeoutMillis = 10_000
+                socketTimeoutMillis = 25_000
+            }
+        }
+        return try {
+            val response = client.get(normalizedUrl)
+            val body = response.bodyAsText()
+            if (body.isBlank() || body.length > 25_000_000) {
+                false
+            } else {
+                importPlaylist(body, name, normalizedUrl)
+            }
+        } catch (_: Throwable) {
+            false
+        } finally {
+            client.close()
+        }
     }
 
     @Synchronized
