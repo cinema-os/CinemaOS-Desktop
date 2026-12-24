@@ -208,18 +208,14 @@ fun LiveTvScreen(
         }
 
         if (categories.isNotEmpty() && !favoritesOnly) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TextButton(onClick = { selectedCategory = null }) { Text("All") }
-                categories.take(5).forEach { category ->
-                    TextButton(onClick = {
-                        selectedCategory = if (selectedCategory == category.name) null else category.name
-                    }) {
-                        Text(
-                            if (selectedCategory == category.name) "${category.name} · ${category.count}" else category.name
-                        )
-                    }
-                }
-            }
+            LiveTvFilterMenu(
+                label = "Category",
+                value = selectedCategory ?: "All",
+                options = listOf("All") + categories.map { it.name },
+                expanded = expandedFilter == "category",
+                onExpand = { expandedFilter = if (expandedFilter == "category") null else "category" },
+                onSelect = { selectedCategory = it.takeUnless { value -> value == "All" }; expandedFilter = null },
+            )
         }
 
         if (recentChannels.isNotEmpty() && !favoritesOnly) {
@@ -269,8 +265,13 @@ fun LiveTvScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(channel.name, style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    listOf(channel.group, channel.country, channel.language, channel.quality)
-                                        .filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
+                                    listOf(
+                                        if (channel.isOffline) "OFFLINE" else if (channel.isVerifiedLive) "LIVE" else null,
+                                        channel.group,
+                                        channel.country,
+                                        channel.language,
+                                        channel.quality,
+                                    ).filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
