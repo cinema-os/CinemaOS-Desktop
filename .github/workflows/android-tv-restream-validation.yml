@@ -1,0 +1,116 @@
+name: Android TV and iPMan Restream Validation
+
+on:
+  push:
+    branches:
+      - integration/ipman-live-tv
+    paths:
+      - "androidApp/**"
+      - "composeApp/**"
+      - "gradle/**"
+      - "gradlew"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - "scripts/verify-ipman-streams.mjs"
+      - ".github/workflows/android-tv-restream-validation.yml"
+  pull_request:
+    branches:
+      - cinemaos
+    paths:
+      - "androidApp/**"
+      - "composeApp/**"
+      - "gradle/**"
+      - "gradlew"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - "scripts/verify-ipman-streams.mjs"
+      - ".github/workflows/android-tv-restream-validation.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  android-tv-build:
+    name: Build Android TV package
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 37 SDK
+        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Prepare non-secret local build configuration
+        run: touch local.properties
+
+      - name: Assemble full Android debug package
+        run: ./gradlew :androidApp:assembleFullDebug --stacktrace
+
+      - name: Publish installable APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipman-cinemaos-android-tv-debug
+          path: androidApp/build/outputs/apk/full/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  android-tv-emulator:
+    name: Install and resolve Android TV launcher
+    needs: android-tv-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download Android TV package
+        uses: actions/download-artifact@v4
+        with:
+          name: ipman-cinemaos-android-tv-debug
+          path: apk
+
+      - name: Boot Android TV emulator and verify install
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: tv_1080p
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim
+          script: |
+            APK="$(find apk -maxdepth 1 -name '*.apk' -print -quit)"
+            test -n "$APK"
+            adb install "$APK"
+            adb shell pm list features | grep -q "android.software.leanback"
+            adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER com.nuviodebug.com
+            adb shell monkey -p com.nuviodebug.com 1
+
+  ipman-restream-smoke:
+    name: Probe original iPMan stream sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Probe source manifests and first media segments
+        run: node scripts/verify-ipman-streams.mjs
