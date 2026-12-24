@@ -1,0 +1,66 @@
+package com.nuvio.app.features.livetv
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class M3uPlaylistParserTest {
+    @Test
+    fun `parses channel metadata and stream url`() {
+        val playlist = """
+            #EXTM3U
+            #EXTINF:-1 tvg-id="bbc.world.uk" tvg-name="BBC World" tvg-logo="https://cdn.example/bbc.png" group-title="News",BBC World [1080p]
+            https://stream.example/bbc/index.m3u8
+        """.trimIndent()
+
+        val channel = M3uPlaylistParser.parse(playlist).single()
+
+        assertEquals("bbc-world-uk", channel.id.substringBeforeLast('-'))
+        assertEquals("BBC World", channel.name)
+        assertEquals("News", channel.group)
+        assertEquals("https://cdn.example/bbc.png", channel.logoUrl)
+        assertEquals("United Kingdom", channel.country)
+        assertEquals("English", channel.language)
+        assertEquals("1080P", channel.quality)
+        assertEquals("https://stream.example/bbc/index.m3u8", channel.streamUrl)
+    }
+
+    @Test
+    fun `infers country and language from tvg id`() {
+        val playlist = """
+            #EXTM3U
+            #EXTINF:-1 tvg-id="channel.pk@SD",Geo News
+            https://stream.example/geo.m3u8
+        """.trimIndent()
+
+        val channel = M3uPlaylistParser.parse(playlist).single()
+
+        assertEquals("Pakistan", channel.country)
+        assertEquals("Urdu", channel.language)
+    }
+
+    @Test
+    fun `ignores comments and unsupported stream protocols`() {
+        val playlist = """
+            #EXTM3U
+            #EXTINF:-1 group-title="News",Unsupported
+            udp://239.0.0.1:1234
+            #EXTINF:-1 group-title="News",Valid
+            https://stream.example/live.m3u8
+        """.trimIndent()
+
+        val channels = M3uPlaylistParser.parse(playlist)
+
+        assertEquals(1, channels.size)
+        assertEquals("Valid", channels.single().name)
+    }
+
+    @Test
+    fun `cleans quality tags and blocked labels`() {
+        val (name, quality) = M3uPlaylistParser.cleanNameAndQuality("Example TV (4K) [not 24/7]")
+
+        assertEquals("Example TV", name)
+        assertEquals("4K", quality)
+        assertTrue(M3uPlaylistParser.parse("#EXTM3U").isEmpty())
+    }
+}
