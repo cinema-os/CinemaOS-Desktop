@@ -12,10 +12,10 @@ This branch is not a WebView wrapper. Live TV is being ported into common Kotlin
 | --- | --- | --- |
 | `src/types/iptv.ts` | `features/livetv/LiveTvChannel.kt` | Domain models ported |
 | `src/lib/m3u-parser.ts` | `features/livetv/M3uPlaylistParser.kt` | Initial M3U/M3U8 parser ported |
-| `src/context/iptv-context.tsx` | Native Live TV repository/state holder | Not yet ported |
-| `src/components/main-dashboard.tsx` | Native Live TV Compose screen | Not yet ported |
-| `src/components/video-player.tsx` | Existing CinemaOS player integration | Adapter not yet wired |
-| `src/lib/db.ts` | Native playlist/channel persistence | Not yet ported |
+| `src/context/iptv-context.tsx` | `features/livetv/LiveTvRepository.kt` | Profile-scoped channels, playlists, favorites and history implemented |
+| `src/components/main-dashboard.tsx` | `features/livetv/LiveTvScreen.kt` | Native Compose catalogue, search, category filter and playlist import implemented |
+| `src/components/video-player.tsx` | `LiveTvRoute` → `PlayerLaunch` → existing CinemaOS `PlayerRoute` | Native player handoff wired for live stream metadata and URL |
+| `src/lib/db.ts` | Profile-scoped `CinemaPrefs` persistence | Channel lists, playlist metadata, favorites and watch history persisted locally |
 | `scripts/sync-channels.mjs` and channel snapshot | Native-compatible channel catalogue sync | Pipeline not yet wired |
 
 ## Non-negotiable integration rules
@@ -34,12 +34,11 @@ A dedicated `desktopTest` workflow has been added for the common Live TV domain 
 
 ## Remaining work before this is a unified product
 
-1. Add native playlist import (URL and local M3U/M3U8), validation and persistence.
-2. Port channel snapshot sync, channel health, categories, search, filters, favorites and history.
-3. Build the Live TV Compose catalogue and detail/player entry points using CinemaOS tokens.
-4. Connect channel playback to the existing native player with HLS/HTTP/RTMP support where supported by the platform and player.
-5. Add a persistent Cinema / Live TV mode selector to the shared native navigation.
-6. Add regression tests for independent mode state, playback handoff, focus navigation and persistence.
-7. Build and verify Android TV, Android mobile and desktop artifacts before any release switch.
+1. Complete parity for channel snapshot sync, channel health checks, full country/language/quality filters, and source refresh.
+2. Add local-file M3U/M3U8 import and safe playlist URL validation/limits.
+3. Replace the temporary floating Live TV entry point with a persistent, D-pad-accessible Cinema / Live TV mode selector in the shared native navigation.
+4. Verify live HLS playback on Android TV and Android mobile, including headers, redirects, codec compatibility, buffering and player back behavior.
+5. Add regression tests for independent mode state, playback handoff, focus navigation and profile-scoped persistence.
+6. Build and verify Android TV, Android mobile and desktop artifacts before any release switch.
 
-This file records the migration boundary and verified implementation state; it does not claim the remaining items are complete.
+The native screen, repository, route and CinemaOS player handoff are implemented in this branch; the remaining list is still required before calling the unified product complete.
