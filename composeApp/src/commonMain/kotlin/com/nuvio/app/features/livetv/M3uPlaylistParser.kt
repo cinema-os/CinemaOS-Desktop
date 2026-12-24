@@ -58,9 +58,9 @@ object M3uPlaylistParser {
         "bn" to "Bengali", "pan" to "Punjabi", "pa" to "Punjabi",
     )
 
-    private val attributeRegex = Regex("""([\\w-]+)\s*=\s*"([^"]*)""")
-    private val resolutionRegex = Regex("""[\\(\\[\\{]\\s*(\\d{3,4}p|\\d{3,4}i|\\d{1,2}k|4k|uhd|fhd|hd|sd|hevc|h\\.?26[45]|raw|60fps|50fps)\\s*[\\)\\]\\}]""", RegexOption.IGNORE_CASE)
-    private val trailingResolutionRegex = Regex("""\\s+(\\d{3,4}p|\\d{3,4}i|4k|uhd|fhd|hd)$""", RegexOption.IGNORE_CASE)
+    private val attributeRegex = Regex("""([\w-]+)\s*=\s*"([^"]*)""")
+    private val resolutionRegex = Regex("""[\(\[\{]\s*(\d{3,4}p|\d{3,4}i|\d{1,2}k|4k|uhd|fhd|hd|sd|hevc|h\.?26[45]|raw|60fps|50fps)\s*[\)\]\}]""", RegexOption.IGNORE_CASE)
+    private val trailingResolutionRegex = Regex("""\s+(\d{3,4}p|\d{3,4}i|4k|uhd|fhd|hd)$""", RegexOption.IGNORE_CASE)
 
     fun parse(content: String): List<LiveTvChannel> {
         val channels = mutableListOf<LiveTvChannel>()
@@ -114,7 +114,7 @@ object M3uPlaylistParser {
         val rawName = line.substringAfterLast(',', "Live Channel").trim().ifBlank { "Live Channel" }
         val rawCountry = attrs["tvg-country"]?.trim().orEmpty()
         val tvgId = attrs["tvg-id"]?.takeIf(String::isNotBlank)
-        val countryFromId = tvgId?.let { Regex("""\\.([a-z]{2})(?:@|\\.|$)""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1) }
+        val countryFromId = tvgId?.let { Regex("""\.([a-z]{2})(?:@|\.|$)""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1) }
         val countryCode = (rawCountry.ifBlank { countryFromId.orEmpty() }).lowercase()
         val country = if (countryCode.isBlank()) null else countryNames[countryCode] ?: rawCountry.ifBlank { countryCode.uppercase() }
         val rawLanguage = attrs["tvg-language"]?.trim().orEmpty()
@@ -157,16 +157,16 @@ object M3uPlaylistParser {
             else -> "HD"
         }
         name = name
-            .replace(Regex("""\\[\\s*not\\s*24/7\\s*\\]|\\(\\s*not\\s*24/7\\s*\\)""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\\[\\s*geo[- ]?blocked\\s*\\]|\\(\\s*geo[- ]?blocked\\s*\\)""", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("""\\s*\\(\\s*\\)|\\s*\\[\\s*\\]|\\s*\\{\\s*\\}"""), "")
-            .replace(Regex("""\\s{2,}"""), " ")
+            .replace(Regex("""\[\s*not\s*24/7\s*\]|\(\s*not\s*24/7\s*\)""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\[\s*geo[- ]?blocked\s*\]|\(\s*geo[- ]?blocked\s*\)""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s*\(\s*\)|\s*\[\s*\]|\s*\{\s*\}"""), "")
+            .replace(Regex("""\s{2,}"""), " ")
             .trim()
         return (name.ifBlank { rawName }) to resolved
     }
 
     private fun slug(value: String): String = value.lowercase().trim()
-        .replace(Regex("""[^\\w\\s-]"""), "")
-        .replace(Regex("""[\\s_-]+"""), "-")
+        .replace(Regex("""[^\w\s-]"""), "")
+        .replace(Regex("""[\s_-]+"""), "-")
         .trim('-')
 }
