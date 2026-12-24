@@ -46,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.nuvio
 import kotlinx.coroutines.launch
 
 /**
@@ -167,11 +169,11 @@ fun LiveTvScreen(
                 Row(
                     modifier = Modifier.padding(tokens.spacing.cardPadding),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(tokens.spacing.s24),
+                    horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s24),
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(tokens.spacing.s6),
+                        verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
                     ) {
                         Text(
                             "THE LIVE SIGNAL",
@@ -191,7 +193,7 @@ fun LiveTvScreen(
                     }
                     Column(
                         horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(tokens.spacing.s8),
+                        verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                     ) {
                         Text(
                             "${visibleChannels.size}",
@@ -218,7 +220,7 @@ fun LiveTvScreen(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(tokens.spacing.s8),
+                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FilterChip(
@@ -241,8 +243,8 @@ fun LiveTvScreen(
 
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(tokens.spacing.s6),
-                verticalArrangement = Arrangement.spacedBy(tokens.spacing.s4),
+                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6),
+                verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4),
             ) {
                 LiveTvFilterMenu("Category", selectedCategory ?: "All", listOf("All") + categories.map { it.name },
                     expandedFilter == "category", { expandedFilter = if (expandedFilter == "category") null else "category" }) {
@@ -271,7 +273,7 @@ fun LiveTvScreen(
                 ) {
                     Column(
                         modifier = Modifier.padding(tokens.spacing.cardPadding),
-                        verticalArrangement = Arrangement.spacedBy(tokens.spacing.s10),
+                        verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s10),
                     ) {
                         Text("Add a playlist", style = MaterialTheme.typography.titleLarge, color = tokens.colors.textPrimary)
                         OutlinedTextField(
@@ -329,9 +331,9 @@ fun LiveTvScreen(
             }
 
             if (recentChannels.isNotEmpty() && !favoritesOnly) {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.s8)) {
+                Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
                     Text("CONTINUE WATCHING", style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted)
-                    Row(horizontalArrangement = Arrangement.spacedBy(tokens.spacing.s8)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
                         recentChannels.take(4).forEach { channel ->
                             FilterChip(
                                 selected = false,
@@ -347,7 +349,7 @@ fun LiveTvScreen(
             }
 
             if (playlists.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.spacing.s6)) {
+                Column(verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s6)) {
                     Text("YOUR PLAYLISTS", style = MaterialTheme.typography.labelMedium, color = tokens.colors.textMuted)
                     playlists.take(3).forEach { playlist ->
                         Row(
@@ -376,7 +378,7 @@ fun LiveTvScreen(
                 ) {
                     Column(
                         modifier = Modifier.padding(tokens.spacing.cardPadding),
-                        verticalArrangement = Arrangement.spacedBy(tokens.spacing.s8),
+                        verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                     ) {
                         Text(
                             if (channels.isEmpty()) "No channels yet" else "No matching channels",
@@ -402,7 +404,7 @@ fun LiveTvScreen(
                 }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(tokens.spacing.s8),
+                    verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                 ) {
                     items(visibleChannels, key = { it.id }) { channel ->
                         Card(
@@ -418,7 +420,7 @@ fun LiveTvScreen(
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(tokens.spacing.cardPaddingCompact),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(tokens.spacing.s12),
+                                horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
                             ) {
                                 if (!channel.logoUrl.isNullOrBlank()) {
                                     AsyncImage(
