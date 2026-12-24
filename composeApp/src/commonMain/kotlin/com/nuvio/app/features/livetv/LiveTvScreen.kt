@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
@@ -144,7 +145,9 @@ internal fun LiveTvScreen(
                                 val count = LiveTvRepository.loadPlaylistUrl(playlistUrl, playlistName)
                                 statusMessage = "Imported $count channels."
                                 playlistUrl = ""
-                            } catch (error: Throwable) {
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
                                 statusMessage = error.message ?: "Playlist import failed."
                             }
                         }
