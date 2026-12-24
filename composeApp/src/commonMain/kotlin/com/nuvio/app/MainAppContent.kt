@@ -2379,15 +2379,37 @@ internal fun MainAppContent(
                     .zIndex(20f),
             )
 
-            if (currentRoute is TabsRoute) {
-                androidx.compose.material3.Button(
-                    onClick = { navController.navigate(LiveTvRoute) },
+            if (currentRoute is TabsRoute || currentRoute is LiveTvRoute) {
+                androidx.compose.foundation.layout.Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(top = 72.dp, end = 20.dp)
                         .zIndex(12f),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
                 ) {
-                    androidx.compose.material3.Text("LIVE TV")
+                    if (currentRoute is TabsRoute) {
+                        androidx.compose.material3.Button(onClick = {}, enabled = false) {
+                            androidx.compose.material3.Text("CINEMA")
+                        }
+                    } else {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { navController.popBackStack() },
+                        ) {
+                            androidx.compose.material3.Text("CINEMA")
+                        }
+                    }
+
+                    if (currentRoute is LiveTvRoute) {
+                        androidx.compose.material3.Button(onClick = {}, enabled = false) {
+                            androidx.compose.material3.Text("LIVE TV")
+                        }
+                    } else {
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { navController.navigate(LiveTvRoute) },
+                        ) {
+                            androidx.compose.material3.Text("LIVE TV")
+                        }
+                    }
                 }
             }
 
