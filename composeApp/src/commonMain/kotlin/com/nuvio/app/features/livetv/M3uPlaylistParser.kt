@@ -61,7 +61,7 @@ object M3uPlaylistParser {
         val quality: String,
     )
 
-    fun parse(content: String): List<LiveTvChannel> {
+    fun parse(content: String, playlistId: String? = null): List<LiveTvChannel> {
         val channels = mutableListOf<LiveTvChannel>()
         var pending: PendingChannel? = null
 
@@ -76,7 +76,10 @@ object M3uPlaylistParser {
                     .ifBlank { attrs["tvg-name"] ?: "Live Channel" }
                 val group = attrs["group-title"]?.takeIf { it.isNotBlank() } ?: "Popular"
                 val tvgId = attrs["tvg-id"]
-                val country = resolveCountry(attrs["tvg-country"], tvgId)
+                val rawCountry = attrs["tvg-country"]?.takeIf { it.isNotBlank() }
+                val countryCode = rawCountry?.takeIf { it.length in 2..3 }?.uppercase()
+                    ?: tvgId?.let { Regex("""\\.([a-z]{2})(?:@|\\.|$)""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.uppercase() }
+                val country = resolveCountry(rawCountry, tvgId)
                 val language = attrs["tvg-language"]?.let { languageNames[it.lowercase()] ?: it }
                     ?: country?.let { countryLanguages[it.lowercase()] }
                     ?: "English"
@@ -112,8 +115,10 @@ object M3uPlaylistParser {
                         tvgId = info.tvgId,
                         tvgName = info.tvgName,
                         country = info.country,
+                        countryCode = countryCode,
                         language = info.language,
                         quality = info.quality,
+                        playlistId = playlistId,
                         description = "Live broadcast stream on ${info.group} network.",
                     )
                 }
