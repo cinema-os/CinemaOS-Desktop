@@ -109,6 +109,37 @@ jobs:
             adb shell am instrument -w -r -e class com.nuvio.android.LiveTvHlsPlaybackSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner
             adb shell monkey -p com.nuvio.app 1
 
+  android-mobile-emulator:
+    name: Install and test Android mobile shell
+    needs: android-tv-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download Android package and instrumentation tests
+        uses: actions/download-artifact@v4
+        with:
+          name: ipman-cinemaos-android-tv-debug
+          path: apk
+
+      - name: Boot Android phone emulator and verify native HLS playback
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim
+          script: |
+            APK="$(find apk -maxdepth 1 -name 'androidApp-full-debug.apk' -print -quit)"
+            TEST_APK="$(find apk -maxdepth 1 -name '*androidTest.apk' -print -quit)"
+            test -n "$APK"
+            test -n "$TEST_APK"
+            adb install "$APK"
+            adb install "$TEST_APK"
+            adb shell am instrument -w -r -e class com.nuvio.android.LiveTvHlsPlaybackSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner
+            adb shell monkey -p com.nuvio.app 1
+
   ipman-restream-smoke:
     name: Probe original iPMan stream sources
     runs-on: ubuntu-latest
