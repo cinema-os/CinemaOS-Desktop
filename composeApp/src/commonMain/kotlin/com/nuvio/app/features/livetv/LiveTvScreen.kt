@@ -2,13 +2,16 @@ package com.nuvio.app.features.livetv
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
@@ -82,10 +85,25 @@ fun LiveTvScreen(
     val qualities = remember(channels) { listOf("All") + channels.map { it.quality }.filter { it.isNotBlank() }.distinct().sorted() }
     val recentChannels = remember(channels, historyIds) { historyIds.mapNotNull { id -> channels.firstOrNull { it.id == id } } }
 
-    Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // Keep the content canvas bounded on ultrawide displays while scaling
+        // gutters with the available viewport on phones, tablets and televisions.
+        val horizontalPadding = when {
+            maxWidth >= 1600.dp -> 56.dp
+            maxWidth >= 1200.dp -> 44.dp
+            maxWidth >= 840.dp -> 32.dp
+            maxWidth >= 600.dp -> 24.dp
+            else -> 16.dp
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 1440.dp)
+                .fillMaxHeight()
+                .align(Alignment.TopCenter)
+                .padding(horizontal = horizontalPadding, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -121,7 +139,11 @@ fun LiveTvScreen(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
             LiveTvFilterMenu(
                 label = "Country",
                 value = selectedCountry ?: "All",
@@ -287,6 +309,7 @@ fun LiveTvScreen(
                     }
                 }
             }
+        }
         }
     }
 }
