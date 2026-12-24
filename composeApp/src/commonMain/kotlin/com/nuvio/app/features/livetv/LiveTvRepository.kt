@@ -103,7 +103,7 @@ object LiveTvRepository {
             true
         } catch (error: CancellationException) {
             throw error
-        } catch (error: Throwable) {
+        } catch (error: Exception) {
             _catalogueError.value = error.message ?: "Unable to load the channel catalogue."
             false
         } finally {
@@ -131,7 +131,7 @@ object LiveTvRepository {
         val client = createApiHttpClient()
         try {
             val response = withTimeout(REQUEST_TIMEOUT_MS) { client.get(normalizedUrl) }
-            if (!response.status.isSuccess()) {
+            if (response.status.value !in 200..299) {
                 throw IllegalStateException("Playlist request failed (${response.status.value}).")
             }
             val body = readBoundedResponseBody(
