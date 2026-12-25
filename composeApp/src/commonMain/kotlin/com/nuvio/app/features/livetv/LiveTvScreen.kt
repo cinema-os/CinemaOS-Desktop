@@ -328,11 +328,6 @@ fun LiveTvScreen(
                                         showImporter = false
                                     }
                                 }
-                                importMessage = if (imported) "Playlist imported." else "No supported streams found. Check the M3U content."
-                                if (imported) {
-                                    playlistText = ""
-                                    showImporter = false
-                                }
                             },
                             enabled = playlistText.isNotBlank(),
                         ) { Text("Import playlist") }
