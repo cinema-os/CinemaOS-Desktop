@@ -100,8 +100,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim
           script: |
-            APK="$(find apk -maxdepth 1 -name 'androidApp-full-debug.apk' -print -quit)"
-            TEST_APK="$(find apk -maxdepth 1 -name '*androidTest.apk' -print -quit)"
+            APK="$(find apk -name 'androidApp-full-debug.apk' -print -quit)"
+            TEST_APK="$(find apk -name '*androidTest.apk' -print -quit)"
             test -n "$APK"
             test -n "$TEST_APK"
             adb install "$APK"
@@ -135,8 +135,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim
           script: |
-            APK="$(find apk -maxdepth 1 -name 'androidApp-full-debug.apk' -print -quit)"
-            TEST_APK="$(find apk -maxdepth 1 -name '*androidTest.apk' -print -quit)"
+            APK="$(find apk -name 'androidApp-full-debug.apk' -print -quit)"
+            TEST_APK="$(find apk -name '*androidTest.apk' -print -quit)"
             test -n "$APK"
             test -n "$TEST_APK"
             adb install "$APK"
