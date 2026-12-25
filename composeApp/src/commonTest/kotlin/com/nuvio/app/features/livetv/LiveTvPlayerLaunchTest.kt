@@ -16,12 +16,14 @@ class LiveTvPlayerLaunchTest {
             country = "Qatar",
             language = "English",
             network = "Al Jazeera",
+            sourceHeaders = mapOf("User-Agent" to "RADAR Player/1.0"),
         )
 
         val launch = channel.toPlayerLaunch(profileId = 7)
 
         assertEquals(7, launch.profileId)
         assertEquals(channel.streamUrl, launch.sourceUrl)
+        assertEquals(channel.sourceHeaders, launch.sourceHeaders)
         assertEquals(channel.name, launch.title)
         assertEquals(channel.logoUrl, launch.logo)
         assertEquals(channel.backdropUrl, launch.background)
