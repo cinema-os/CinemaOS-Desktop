@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
@@ -78,7 +80,7 @@ object LiveTvRepository {
         ensureLoaded()
         val cleanName = name.trim().ifBlank { "Imported playlist" }
         val playlistId = "playlist-${stableId(sourceUrl ?: cleanName + addedAtEpochMs)}"
-        val parsed = M3uPlaylistParser.parse(content, playlistId)
+        val parsed = withContext(Dispatchers.Default) { M3uPlaylistParser.parse(content, playlistId) }
         if (parsed.isEmpty()) return false
 
         val nextChannels = (_channels.value.filterNot { it.playlistId == playlistId } + parsed)
@@ -94,7 +96,8 @@ object LiveTvRepository {
         _channels.value = nextChannels
         _playlists.value = (_playlists.value.filterNot { it.id == playlistId } + playlist)
             .sortedByDescending { it.addedAtEpochMs }
-        persist()
+        persistChannels()
+        persistPlaylists()
         return true
     }
 
@@ -151,7 +154,7 @@ object LiveTvRepository {
             val importedChannels = _channels.value.filter { it.playlistId != null }
             _channels.value = (snapshotChannels + importedChannels).distinctBy { it.id }
             CinemaPrefs.putString(scopedKey(SNAPSHOT_LAST_UPDATED_KEY), kotlin.time.Clock.System.now().toEpochMilliseconds().toString())
-            persist()
+            persistChannels()
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -201,7 +204,10 @@ object LiveTvRepository {
         _channels.value = _channels.value.filterNot { it.playlistId == playlistId }
         _favoriteIds.value = _favoriteIds.value - removedIds
         _watchHistory.value = _watchHistory.value.filterNot { it in removedIds }
-        persist()
+        persistChannels()
+        persistPlaylists()
+        persistFavorites()
+        persistHistory()
     }
 
         fun toggleFavorite(channelId: String) {
@@ -211,7 +217,7 @@ object LiveTvRepository {
         } else {
             _favoriteIds.value + channelId
         }
-        persist()
+        persistFavorites()
     }
 
         fun recordPlayback(channelId: String) {
@@ -219,7 +225,7 @@ object LiveTvRepository {
         if (_channels.value.none { it.id == channelId }) return
         _watchHistory.value = (listOf(channelId) + _watchHistory.value.filterNot { it == channelId })
             .take(MAX_HISTORY)
-        persist()
+        persistHistory()
     }
 
     fun categories(): List<LiveTvCategory> {
@@ -311,10 +317,21 @@ object LiveTvRepository {
         }
     }
 
-    private fun persist() {
+    // Keep the large channel catalogue out of hot-path preference writes. Playback and
+    // favourites update only their small state records, avoiding multi-megabyte re-encoding.
+    private fun persistChannels() {
         CinemaPrefs.putString(scopedKey(CHANNELS_KEY), json.encodeToString(_channels.value))
+    }
+
+    private fun persistPlaylists() {
         CinemaPrefs.putString(scopedKey(PLAYLISTS_KEY), json.encodeToString(_playlists.value))
+    }
+
+    private fun persistFavorites() {
         CinemaPrefs.putString(scopedKey(FAVORITES_KEY), json.encodeToString(_favoriteIds.value))
+    }
+
+    private fun persistHistory() {
         CinemaPrefs.putString(scopedKey(HISTORY_KEY), json.encodeToString(_watchHistory.value))
     }
 
