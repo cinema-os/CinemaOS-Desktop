@@ -30,6 +30,23 @@ class M3uPlaylistParserTest {
     }
 
     @Test
+    fun `same stream in separate playlists keeps independent channel ownership`() {
+        val playlist = """
+            #EXTM3U
+            #EXTINF:-1 tvg-id="bbc.world.uk" group-title="News",BBC World
+            https://stream.example/bbc/index.m3u8
+        """.trimIndent()
+
+        val first = M3uPlaylistParser.parse(playlist, playlistId = "playlist-one").single()
+        val second = M3uPlaylistParser.parse(playlist, playlistId = "playlist-two").single()
+
+        assertTrue(first.id != second.id)
+        assertEquals("playlist-one", first.playlistId)
+        assertEquals("playlist-two", second.playlistId)
+        assertEquals(first.streamUrl, second.streamUrl)
+    }
+
+    @Test
     fun `infers country and language from tvg id`() {
         val playlist = """
             #EXTM3U
