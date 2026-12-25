@@ -108,8 +108,11 @@ object M3uPlaylistParser {
                             .joinToString("-") { slug(it) }
                     }.ifBlank { "channel" }
                     val hash = stableHash(line)
+                    // Channel IDs are playlist-scoped: the same stream may legitimately belong
+                    // to more than one imported playlist, and removing one must not orphan another.
+                    val playlistPrefix = playlistId?.let { "${slug(it)}-" }.orEmpty()
                     channels += LiveTvChannel(
-                        id = "$base-$hash",
+                        id = "$playlistPrefix$base-$hash",
                         name = info.name,
                         streamUrl = line,
                         group = info.group,
