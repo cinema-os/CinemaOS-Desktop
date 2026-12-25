@@ -47,6 +47,7 @@ class NativePlayerControllerTeardownTest {
 
         controller.attach(
             sourceUrl = "https://example.invalid/video.mp4",
+            sourceLabel = "test-source",
             sourceHeaders = emptyMap(),
             playWhenReady = true,
             initialPositionMs = 0L,
@@ -108,6 +109,7 @@ class NativePlayerControllerTeardownTest {
 
         controller.attach(
             sourceUrl = sourceA,
+            sourceLabel = "test-source",
             sourceHeaders = emptyMap(),
             playWhenReady = true,
             initialPositionMs = 0L,
@@ -120,6 +122,7 @@ class NativePlayerControllerTeardownTest {
         controller.dispose()
         controller.attach(
             sourceUrl = sourceB,
+            sourceLabel = "test-source",
             sourceHeaders = emptyMap(),
             playWhenReady = true,
             initialPositionMs = 0L,
@@ -169,6 +172,7 @@ class NativePlayerControllerTeardownTest {
         controller.addCreateInFlightForTest(oldCreate)
         controller.attach(
             sourceUrl = "https://example.invalid/replacement.m3u8",
+            sourceLabel = "test-source",
             sourceHeaders = emptyMap(),
             playWhenReady = true,
             initialPositionMs = 0L,
@@ -229,6 +233,7 @@ class NativePlayerControllerTeardownTest {
 
         controller.attach(
             sourceUrl = "https://example.invalid/waiting.mp4",
+            sourceLabel = "test-source",
             sourceHeaders = emptyMap(),
             playWhenReady = true,
             initialPositionMs = 0L,
@@ -246,6 +251,7 @@ class NativePlayerControllerTeardownTest {
 
         controller.attach(
             sourceUrl = "https://example.invalid/replacement.mp4",
+            sourceLabel = "test-source",
             sourceHeaders = emptyMap(),
             playWhenReady = true,
             initialPositionMs = 0L,
@@ -288,6 +294,7 @@ class NativePlayerControllerTeardownTest {
 
         controller.attach(
             sourceUrl = "https://example.invalid/replacement.mp4",
+            sourceLabel = "test-source",
             sourceHeaders = emptyMap(),
             playWhenReady = true,
             initialPositionMs = 0L,
@@ -325,6 +332,7 @@ class NativePlayerControllerTeardownTest {
         )
         controller.attach(
             sourceUrl = "https://example.invalid/queued.mp4",
+            sourceLabel = "test-source",
             sourceHeaders = emptyMap(),
             playWhenReady = true,
             initialPositionMs = 0L,
@@ -351,6 +359,7 @@ class NativePlayerControllerTeardownTest {
         assertTrue(releaseCompleted.await(2, TimeUnit.SECONDS))
         controller.attach(
             sourceUrl = "https://example.invalid/late.mp4",
+            sourceLabel = "test-source",
             sourceHeaders = emptyMap(),
             playWhenReady = true,
             initialPositionMs = 0L,
@@ -420,6 +429,7 @@ class NativePlayerControllerTeardownTest {
         )
         controller.attach(
             sourceUrl = "https://example.invalid/pending.m3u8",
+            sourceLabel = "test-source",
             sourceHeaders = emptyMap(),
             playWhenReady = true,
             initialPositionMs = 0L,
@@ -466,6 +476,7 @@ class NativePlayerControllerTeardownTest {
         controller.disposeInFlightForTest()?.join(2_000L)
         controller.attach(
             sourceUrl = "https://example.invalid/replacement.m3u8",
+            sourceLabel = "test-source",
             sourceHeaders = emptyMap(),
             playWhenReady = true,
             initialPositionMs = 0L,

@@ -7,6 +7,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +24,9 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -36,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
@@ -147,6 +154,9 @@ import com.nuvio.app.features.player.recordExternalPlaybackProgress
 import com.nuvio.app.features.player.ExternalPlayerPlatform
 import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.player.PlayerLaunchStore
+import com.nuvio.app.features.livetv.LiveTvScreen
+import com.nuvio.app.features.livetv.LiveTvRepository
+import com.nuvio.app.features.livetv.toPlayerLaunch
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.SubtitleLanguageOption
 import com.nuvio.app.features.player.prepareExternalPlayerLaunch
@@ -207,11 +217,11 @@ import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import com.nuvio.app.core.ui.AppPresenceState
 import com.nuvio.app.core.ui.PresenceSnapshot
+import com.nuvio.app.core.ui.isBackButtonPress
 import androidx.compose.ui.ExperimentalComposeUiApi
 import com.nuvio.app.features.player.dispatchNavigationBack
 import com.nuvio.app.core.ui.PlatformEscapeShortcut
@@ -1379,7 +1389,7 @@ internal fun MainAppContent(
                                 val event = awaitPointerEvent()
                                 if (event.type == PointerEventType.Press) {
                                     if (!event.changes.any { it.isConsumed }) {
-                                        if (event.button == PointerButton.Back) {
+                                        if (event.isBackButtonPress()) {
                                             event.changes.forEach { it.consume() }
                                             if (isDesktop) {
                                                 mouseBackInput.backCompleted()
@@ -1712,6 +1722,7 @@ internal fun MainAppContent(
                             coroutineScope.launch {
                                 try {
                                     ProfileRepository.switchToProfile(profile.profileIndex)
+                                    LiveTvRepository.onProfileChanged()
                                     warmProfileBoundRepositories()
                                     withContext(Dispatchers.Default) {
                                         SyncManager.pullAllForProfile(profile.profileIndex)
@@ -1723,6 +1734,17 @@ internal fun MainAppContent(
                             }
                         },
                         onAddProfileRequested = onSwitchProfile,
+                    )
+                }
+                entry<LiveTvRoute> {
+                    LiveTvScreen(
+                        onBack = { navController.popBackStack() },
+                        onPlay = { channel ->
+                            LiveTvRepository.recordPlayback(channel.id)
+                            val playerLaunch = channel.toPlayerLaunch(activePlaybackProfileId)
+                            val launchId = PlayerLaunchStore.put(playerLaunch)
+                            navController.navigate(PlayerRoute(launchId = launchId, title = channel.name))
+                        },
                     )
                 }
                 entry<DetailRoute> { route ->
@@ -2352,6 +2374,42 @@ internal fun MainAppContent(
                     .zIndex(20f),
             )
 
+            if (currentRoute is TabsRoute || currentRoute is LiveTvRoute) {
+                val cinemaTokens = MaterialTheme.nuvio
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 72.dp, end = 20.dp)
+                        .zIndex(12f),
+                    shape = cinemaTokens.shapes.chip,
+                    color = cinemaTokens.colors.surfaceCard,
+                    border = BorderStroke(
+                        cinemaTokens.borders.hairline,
+                        cinemaTokens.colors.borderSubtle,
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        FilterChip(
+                            selected = currentRoute is TabsRoute,
+                            onClick = {
+                                if (currentRoute !is TabsRoute) navController.popBackStack()
+                            },
+                            label = { Text("CINEMA") },
+                        )
+                        FilterChip(
+                            selected = currentRoute is LiveTvRoute,
+                            onClick = {
+                                if (currentRoute !is LiveTvRoute) navController.navigate(LiveTvRoute)
+                            },
+                            label = { Text("LIVE TV") },
+                        )
+                    }
+                }
+            }
+
             ControllerMainOverlay(currentRoute = currentRoute)
 
             }
@@ -2360,7 +2418,7 @@ internal fun MainAppContent(
 
 private fun AppRoute?.drawsUnderVerticalBar(selectedTab: AppScreenTab): Boolean =
     when (this) {
-        is DetailRoute, is StreamRoute, is PlayerRoute -> true
+        is DetailRoute, is StreamRoute, is PlayerRoute, is LiveTvRoute -> true
         is TabsRoute -> selectedTab == AppScreenTab.Home || selectedTab == AppScreenTab.Library
         else -> false
     }

@@ -43,12 +43,12 @@ internal fun isLiveSportsContent(
 
 /**
  * True when the engine itself reports a live stream: Media3's live flag, or a stream that keeps
- * playing with no duration (libmpv on Android and iOS reports 0 for live HLS/TS).
+ * playing with no duration (libmpv on Android and iOS reports 0 for live HLS/TS/RTMP).
  */
 internal fun PlayerPlaybackSnapshot.reportsLiveStream(sourceUrl: String = ""): Boolean =
     isLive || (
         // A progressive file (MKV/MP4) can also report no duration, and treating it as live disables
-        // seeking, so the duration heuristic is limited to HLS / MPEG-TS style links.
+        // seeking, so the duration heuristic is limited to HLS, RTMP and MPEG-TS style links.
         isLiveStyleUrl(sourceUrl) &&
         !isLoading && !isOpening && !isEnded &&
             durationMs <= 0L &&
@@ -57,7 +57,7 @@ internal fun PlayerPlaybackSnapshot.reportsLiveStream(sourceUrl: String = ""): B
 
 private fun isLiveStyleUrl(url: String): Boolean {
     val path = url.substringBefore('?').substringBefore('#').lowercase()
-    return path.endsWith(".m3u8") || path.endsWith(".m3u") || path.endsWith(".ts") || path.contains(".m3u8")
+    return path.startsWith("rtmp://") || path.endsWith(".m3u8") || path.endsWith(".m3u") || path.endsWith(".ts") || path.contains(".m3u8")
 }
 
 /**
