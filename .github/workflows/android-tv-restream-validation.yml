@@ -100,7 +100,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim
           script: |
-            APK="$(find apk -name 'androidApp-full-debug.apk' -print -quit)"
+            APK="$(find apk -name '*.apk' ! -name '*androidTest*' -print -quit)"
             TEST_APK="$(find apk -name '*androidTest.apk' -print -quit)"
             test -n "$APK"
             test -n "$TEST_APK"
@@ -135,7 +135,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim
           script: |
-            APK="$(find apk -name 'androidApp-full-debug.apk' -print -quit)"
+            APK="$(find apk -name '*.apk' ! -name '*androidTest*' -print -quit)"
             TEST_APK="$(find apk -name '*androidTest.apk' -print -quit)"
             test -n "$APK"
             test -n "$TEST_APK"
