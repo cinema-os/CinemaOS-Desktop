@@ -22,8 +22,6 @@ import androidx.compose.ui.input.pointer.isForwardPressed
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import com.nuvio.app.core.ui.isBackButtonPress
-import com.nuvio.app.core.ui.isForwardButtonPress
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -165,9 +163,6 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.type == PointerEventType.Press) {
-                            if (event.isBackButtonPress()) {
-                                event.changes.forEach { it.consume() }
-                            } else if (event.isForwardButtonPress()) {
                             if (event.buttons.isBackPressed) {
                                 event.changes.forEach { it.consume() }
                             } else if (event.buttons.isForwardPressed) {
