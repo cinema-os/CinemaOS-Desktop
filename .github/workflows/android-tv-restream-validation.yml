@@ -82,7 +82,7 @@ jobs:
     name: Install and resolve Android TV launcher
     needs: android-tv-build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Download Android TV package
         uses: actions/download-artifact@v4
@@ -93,35 +93,49 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install emulator and system image
+      - name: Install cmdline-tools, emulator, and system image
         run: |
+          set -e
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          if [ ! -f "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -o /tmp/cmdline-tools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools
+            mv /tmp/cmdline-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+          fi
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager --licenses > /dev/null
           sdkmanager "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64"
 
       - name: Create TV AVD
         run: |
+          set -e
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo "no" | avdmanager create avd -n test -k "system-images;android-35;google_apis;x86_64" -d "tv_1080p" --force
+          ls -la "$ANDROID_AVD_HOME"
 
       - name: Boot emulator and run TV validation
         env:
           ANDROID_I_WANT_MY_TCG: yes
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
         run: |
           set -e
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -accel off -gpu swiftshader_indirect &
+          emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -accel off -gpu swiftshader_indirect -no-metrics &
           EMULATOR_PID=$!
           trap "kill $EMULATOR_PID 2>/dev/null; adb emu kill 2>/dev/null" EXIT
 
           echo "Waiting for emulator to boot..."
-          for i in $(seq 1 90); do
+          for i in $(seq 1 120); do
             if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then
               echo "Emulator booted."
               break
             fi
-            if [ $i -eq 90 ]; then
+            if [ $i -eq 120 ]; then
               echo "Timeout waiting for emulator to boot."
               exit 1
             fi
@@ -129,12 +143,12 @@ jobs:
           done
 
           # Wait for input service to be ready (TCG needs extra time)
-          for i in $(seq 1 30); do
+          for i in $(seq 1 60); do
             if adb shell input keyevent 82 2>/dev/null; then
               echo "Input service ready."
               break
             fi
-            if [ $i -eq 30 ]; then
+            if [ $i -eq 60 ]; then
               echo "Input service not ready after boot."
               exit 1
             fi
@@ -160,7 +174,7 @@ jobs:
     name: Install and test Android mobile shell
     needs: android-tv-build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Download Android package and instrumentation tests
         uses: actions/download-artifact@v4
@@ -171,35 +185,49 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install emulator and system image
+      - name: Install cmdline-tools, emulator, and system image
         run: |
+          set -e
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          if [ ! -f "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -o /tmp/cmdline-tools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools
+            mv /tmp/cmdline-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
+          fi
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          yes | sdkmanager --licenses > /dev/null
           sdkmanager "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64"
 
       - name: Create mobile AVD
         run: |
+          set -e
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo "no" | avdmanager create avd -n test -k "system-images;android-35;google_apis;x86_64" -d "pixel_6" --force
+          ls -la "$ANDROID_AVD_HOME"
 
       - name: Boot emulator and run mobile validation
         env:
           ANDROID_I_WANT_MY_TCG: yes
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
         run: |
           set -e
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -accel off -gpu swiftshader_indirect &
+          emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -accel off -gpu swiftshader_indirect -no-metrics &
           EMULATOR_PID=$!
           trap "kill $EMULATOR_PID 2>/dev/null; adb emu kill 2>/dev/null" EXIT
 
           echo "Waiting for emulator to boot..."
-          for i in $(seq 1 90); do
+          for i in $(seq 1 120); do
             if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then
               echo "Emulator booted."
               break
             fi
-            if [ $i -eq 90 ]; then
+            if [ $i -eq 120 ]; then
               echo "Timeout waiting for emulator to boot."
               exit 1
             fi
@@ -207,12 +235,12 @@ jobs:
           done
 
           # Wait for input service to be ready (TCG needs extra time)
-          for i in $(seq 1 30); do
+          for i in $(seq 1 60); do
             if adb shell input keyevent 82 2>/dev/null; then
               echo "Input service ready."
               break
             fi
-            if [ $i -eq 30 ]; then
+            if [ $i -eq 60 ]; then
               echo "Input service not ready after boot."
               exit 1
             fi
