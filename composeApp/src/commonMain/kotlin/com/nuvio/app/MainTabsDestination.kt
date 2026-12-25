@@ -243,6 +243,12 @@ internal fun MainTabsDestination(
                     icon = Icons.Filled.Sensors,
                     label = stringResource(Res.string.compose_nav_sports),
                 ))
+                if (useDesktopTopBar && "Music" !in hiddenPages) add(FloatingNavigationItem(
+                    selected = false,
+                    onClick = { tabActions.onMusicClick() },
+                    icon = Icons.Filled.MusicNote,
+                    label = stringResource(Res.string.music_title),
+                ))
                 if (useDesktopTopBar) {
                     val providersLabel = stringResource(Res.string.providers_row_title)
                     val calendarLabel = stringResource(Res.string.calendar_title)

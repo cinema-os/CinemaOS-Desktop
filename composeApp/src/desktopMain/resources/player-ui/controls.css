@@ -3961,6 +3961,8 @@ svg {
 }
 #sourceModal .track-header-row { padding: 0; }
 #sourceModal .track-title { font-size: 28px; }
+/* Without this the title line shrinks and is sliced when the list is long. */
+#sourceModal .panel-context { flex: 0 0 auto; }
 #sourceModal .source-tools { display: flex; flex-wrap: wrap; gap: 8px; flex: 0 0 auto; }
 .source-segments { display: flex; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .08); }
 .source-segments[hidden] { display: none; }
