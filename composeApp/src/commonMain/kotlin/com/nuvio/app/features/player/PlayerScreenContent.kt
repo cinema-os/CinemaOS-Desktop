@@ -17,8 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.isBackPressed
-import androidx.compose.ui.input.pointer.isForwardPressed
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -168,9 +166,6 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
                             if (event.isBackButtonPress()) {
                                 event.changes.forEach { it.consume() }
                             } else if (event.isForwardButtonPress()) {
-                            if (event.buttons.isBackPressed) {
-                                event.changes.forEach { it.consume() }
-                            } else if (event.buttons.isForwardPressed) {
                                 event.changes.forEach { it.consume() }
                             }
                         }
