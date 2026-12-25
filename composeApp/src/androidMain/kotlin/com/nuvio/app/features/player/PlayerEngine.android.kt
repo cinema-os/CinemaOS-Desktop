@@ -1903,8 +1903,15 @@ private class NuvioLibmpvView(
         mpv.setOptionString("ytdl", "no").logIfMpvError("ytdl")
         mpv.setOptionString("tls-verify", "yes")
         mpv.setOptionString("tls-ca-file", "${context.filesDir.path}/cacert.pem")
+        // Explicit network cache policy: tolerate short throughput drops without allowing
+        // unbounded memory growth. The forward cache gets priority; a smaller back cache
+        // preserves useful rewind without starving packet prefetch on low-memory TV boxes.
+        mpv.setOptionString("cache", "yes").logIfMpvError("cache")
+        mpv.setOptionString("cache-secs", "30").logIfMpvError("cache-secs")
+        mpv.setOptionString("cache-pause", "yes").logIfMpvError("cache-pause")
+        mpv.setOptionString("cache-pause-wait", "4").logIfMpvError("cache-pause-wait")
         mpv.setOptionString("demuxer-max-bytes", "${libmpvCacheBytes()}").logIfMpvError("demuxer-max-bytes")
-        mpv.setOptionString("demuxer-max-back-bytes", "${libmpvCacheBytes()}").logIfMpvError("demuxer-max-back-bytes")
+        mpv.setOptionString("demuxer-max-back-bytes", "${libmpvBackCacheBytes()}").logIfMpvError("demuxer-max-back-bytes")
         // Room above 100% for the player's amplification (+10 dB is about 316%).
         mpv.setOptionString("volume-max", "$LIBMPV_MAX_VOLUME_PERCENT").logIfMpvError("volume-max")
         mpv.setOptionString("vd-lavc-film-grain", "cpu")
@@ -2526,6 +2533,9 @@ private const val LIBMPV_MAX_VOLUME_PERCENT = 400
 
 private fun libmpvCacheBytes(): Int =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) 64 * 1024 * 1024 else 32 * 1024 * 1024
+
+private fun libmpvBackCacheBytes(): Int =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) 16 * 1024 * 1024 else 8 * 1024 * 1024
 
 private fun Int.logIfMpvError(option: String) {
     if (this < 0) Log.w(TAG, "libmpv option failed: $option status=$this")
