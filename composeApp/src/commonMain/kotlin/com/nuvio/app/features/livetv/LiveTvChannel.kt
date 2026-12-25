@@ -8,6 +8,7 @@ data class LiveTvChannel(
     val id: String,
     val name: String,
     val streamUrl: String,
+    val sourceHeaders: Map<String, String> = emptyMap(),
     val group: String = "Popular",
     val logoUrl: String? = null,
     val tvgId: String? = null,
