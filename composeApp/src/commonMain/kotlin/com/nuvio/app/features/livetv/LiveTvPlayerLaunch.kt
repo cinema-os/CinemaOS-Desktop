@@ -7,6 +7,7 @@ internal fun LiveTvChannel.toPlayerLaunch(profileId: Int): PlayerLaunch = Player
     profileId = profileId,
     title = name,
     sourceUrl = streamUrl,
+    sourceHeaders = sourceHeaders,
     logo = logoUrl,
     background = backdropUrl,
     streamTitle = group,
