@@ -14,15 +14,9 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import com.nuvio.app.core.network.createApiHttpClient
 import com.nuvio.app.core.network.readBoundedResponseBody
-import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.sports.SportsRecentStorage
-import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpHeaders
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -33,20 +27,7 @@ import kotlinx.serialization.json.Json
  * Profile-local Live TV state. The repository deliberately uses CinemaOS' existing
  * preference storage so imported playlists, favorites and history survive app restarts.
  */
-object LiveTvRepository {
-    private const val CHANNELS_KEY = "ipman_live_tv_channels_v1"
-    private const val PLAYLISTS_KEY = "ipman_live_tv_playlists_v1"
-    private const val FAVORITES_KEY = "ipman_live_tv_favorites_v1"
-    private const val HISTORY_KEY = "ipman_live_tv_history_v1"
-    private const val SNAPSHOT_LAST_UPDATED_KEY = "ipman_live_tv_snapshot_last_updated_v1"
-    private const val SNAPSHOT_URL = "https://raw.githubusercontent.com/remRADAR/iPMan/main/public/channels-snapshot.json"
-    private const val SNAPSHOT_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000L
-    private const val MAX_HISTORY = 100
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+/**
  * Profile-scoped Live TV state. Playlist URLs and parsed channel URLs stay on-device;
  * this repository does not upload them or include them in account sync.
  */
@@ -55,6 +36,9 @@ object LiveTvRepository {
     private const val PLAYLISTS_KEY = "livetv_playlists_v1"
     private const val FAVORITES_KEY = "livetv_favorites_v1"
     private const val HISTORY_KEY = "livetv_history_v1"
+    private const val SNAPSHOT_LAST_UPDATED_KEY = "ipman_live_tv_snapshot_last_updated_v1"
+    private const val SNAPSHOT_URL = "https://raw.githubusercontent.com/remRADAR/iPMan/main/public/channels-snapshot.json"
+    private const val SNAPSHOT_REFRESH_INTERVAL_MS = 6 * 60 * 60 * 1000L
     private const val DEFAULT_CATALOGUE_URL =
         "https://raw.githubusercontent.com/remRADAR/iPMan/main/public/channels-snapshot.json"
     private const val MAX_HISTORY = 50
@@ -490,14 +474,14 @@ object LiveTvRepository {
     suspend fun refreshPlaylist(playlistId: String): Int {
         ensureLoaded()
         val playlist = _playlists.value.firstOrNull { it.id == playlistId } ?: return 0
-        val url = playlist.url ?: return 0
+        val url = playlist.sourceUrl ?: return 0
         return loadPlaylistUrl(url, playlist.name)
     }
 
     suspend fun refreshAllPlaylists(): Int {
         ensureLoaded()
         var refreshed = 0
-        _playlists.value.filter { it.isActive && !it.url.isNullOrBlank() }.forEach { playlist ->
+        _playlists.value.filter { it.isActive && !it.sourceUrl.isNullOrBlank() }.forEach { playlist ->
             try {
                 refreshed += refreshPlaylist(playlist.id)
             } catch (error: CancellationException) {
@@ -578,7 +562,7 @@ object LiveTvRepository {
                 LiveTvPlaylist(
                     id = playlistId,
                     name = cleanName,
-                    url = url,
+                    sourceUrl = url,
                     channelCount = tagged.size,
                     addedAtEpochMs = previous?.addedAtEpochMs ?: 0L,
                     isActive = true,

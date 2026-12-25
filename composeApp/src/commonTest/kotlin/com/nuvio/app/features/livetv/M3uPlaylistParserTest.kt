@@ -91,7 +91,7 @@ class M3uPlaylistParserTest {
         assertEquals("United Kingdom", channel.country)
         assertEquals("English", channel.language)
         assertEquals("1080P", channel.quality)
-        assertEquals("https://cdn.example/logo.png", channel.logo)
+        assertEquals("https://cdn.example/logo.png", channel.logoUrl)
         assertTrue(channel.id.startsWith("bbc-uk-"))
     }
 

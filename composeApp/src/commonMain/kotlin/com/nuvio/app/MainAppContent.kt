@@ -1768,8 +1768,8 @@ internal fun MainAppContent(
                             val launch = PlayerLaunch(
                                 profileId = activePlaybackProfileId,
                                 title = channel.name,
-                                sourceUrl = channel.url,
-                                logo = channel.logo,
+                                sourceUrl = channel.streamUrl,
+                                logo = channel.logoUrl,
                                 streamTitle = channel.name,
                                 streamSubtitle = channel.group,
                                 providerName = "Live TV",

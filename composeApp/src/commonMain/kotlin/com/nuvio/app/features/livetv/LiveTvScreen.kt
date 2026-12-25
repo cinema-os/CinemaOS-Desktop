@@ -246,7 +246,7 @@ internal fun LiveTvScreen(
                                             statusMessage = error.message ?: "Playlist refresh failed."
                                         }
                                     }
-                                }, enabled = !isSyncingPlaylists && !playlist.url.isNullOrBlank()) { Text("Refresh") }
+                                }, enabled = !isSyncingPlaylists && !playlist.sourceUrl.isNullOrBlank()) { Text("Refresh") }
                                 Button(onClick = { LiveTvRepository.removePlaylist(playlist.id) }) { Text("Remove") }
                             }
                         }
