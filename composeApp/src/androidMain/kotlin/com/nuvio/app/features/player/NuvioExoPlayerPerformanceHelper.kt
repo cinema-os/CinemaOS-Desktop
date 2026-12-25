@@ -2,7 +2,6 @@ package com.nuvio.app.features.player
 
 import android.app.ActivityManager
 import android.content.Context
-import android.net.ConnectivityManager
 import android.os.Build
 import android.util.Log
 import androidx.media3.common.NuvioEngineConfig
@@ -97,34 +96,21 @@ internal object NuvioExoPlayerPerformanceHelper {
             profile.forwardMb.coerceAtMost((Runtime.getRuntime().maxMemory() / (4L * 1024L * 1024L)).toInt())
                 .coerceAtLeast(16)
         }
-        // Device memory sets the hard cache budget; the active network's advertised
-        // downstream capacity only tunes how much media we try to stage before playback.
-        // ExoPlayer's live bandwidth meter and adaptive track selector continue to react to
-        // real segment throughput while playing.
-        val network = networkBufferTuning(context)
-        val minMs = maxOf(if (profile.lowMemory) 15_000 else 30_000, network.minBufferMs)
-        val maxMs = maxOf(if (profile.lowMemory) 30_000 else 90_000, network.maxBufferMs)
-            .coerceAtLeast(minMs)
-        val startMs = maxOf(BUFFER_FOR_PLAYBACK_MS, network.bufferForPlaybackMs).coerceAtMost(minMs)
-        val rebufferMs = maxOf(5_000, network.bufferForPlaybackAfterRebufferMs).coerceAtMost(minMs)
-        Log.i(
-            TAG,
-            "stream buffer network=${network.label} minMs=${minMs} maxMs=${maxMs} " +
-                "startMs=${startMs} rebufferMs=${rebufferMs} targetMb=${targetBufferMb}",
-        )
+        val minMs = if (profile.lowMemory) 15_000 else 30_000
+        val maxMs = if (profile.lowMemory) 30_000 else 90_000
         if (enabled) {
             return nativeLoadControl(
                 targetBufferMb = targetBufferMb,
                 minBufferMs = minMs,
                 maxBufferMs = maxMs,
-                bufferForPlaybackMs = startMs,
-                bufferForPlaybackAfterRebufferMs = rebufferMs,
+                bufferForPlaybackMs = BUFFER_FOR_PLAYBACK_MS,
+                bufferForPlaybackAfterRebufferMs = 5_000,
                 backBufferMs = 0,
             )
         }
         return DefaultLoadControl.Builder()
             .setTargetBufferBytes(targetBufferMb * 1024 * 1024)
-            .setBufferDurationsMs(minMs, maxMs, startMs, rebufferMs)
+            .setBufferDurationsMs(minMs, maxMs, BUFFER_FOR_PLAYBACK_MS, 5_000)
             // The memory budget must win for high bitrate files on small heaps.
             .setPrioritizeTimeOverSizeThresholds(false)
             .setBackBuffer(0, false)
@@ -137,34 +123,6 @@ internal object NuvioExoPlayerPerformanceHelper {
             ramMb = deviceRamBytes(context) / (1024L * 1024L),
             lowRamDevice = manager?.isLowRamDevice ?: false,
         )
-    }
-
-    private data class NetworkBufferTuning(
-        val label: String,
-        val minBufferMs: Int,
-        val maxBufferMs: Int,
-        val bufferForPlaybackMs: Int,
-        val bufferForPlaybackAfterRebufferMs: Int,
-    )
-
-    /**
-     * Android's link estimate is only a starting hint (Wi-Fi link rate is not internet
-     * throughput). The adaptive track selector remains authoritative once segment samples arrive.
-     */
-    private fun networkBufferTuning(context: Context): NetworkBufferTuning {
-        val downstreamKbps = runCatching {
-            val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-                ?: return@runCatching null
-            val network = manager.activeNetwork ?: return@runCatching null
-            manager.getNetworkCapabilities(network)?.linkDownstreamBandwidthKbps?.takeIf { it > 0 }
-        }.getOrNull()
-
-        return when {
-            downstreamKbps == null -> NetworkBufferTuning("unknown", 0, 0, 0, 0)
-            downstreamKbps < 1_000 -> NetworkBufferTuning("constrained", 30_000, 60_000, 3_500, 10_000)
-            downstreamKbps < 3_000 -> NetworkBufferTuning("limited", 20_000, 45_000, 3_000, 7_500)
-            else -> NetworkBufferTuning("normal", 0, 0, 0, 0)
-        }
     }
 
     /**

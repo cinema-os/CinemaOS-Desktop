@@ -17,11 +17,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.isBackPressed
-import androidx.compose.ui.input.pointer.isForwardPressed
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import com.nuvio.app.core.ui.isBackButtonPress
+import com.nuvio.app.core.ui.isForwardButtonPress
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -163,9 +163,9 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         if (event.type == PointerEventType.Press) {
-                            if (event.buttons.isBackPressed) {
+                            if (event.isBackButtonPress()) {
                                 event.changes.forEach { it.consume() }
-                            } else if (event.buttons.isForwardPressed) {
+                            } else if (event.isForwardButtonPress()) {
                                 event.changes.forEach { it.consume() }
                             }
                         }

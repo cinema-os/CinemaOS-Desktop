@@ -381,7 +381,7 @@ private fun HomePosterHoverPreviewActiveHost(
                     modifier = Modifier
                         .platformTouchScroll()
                         .hoverable(previewInteractionSource)
-                        .pointerInput(onPreviewDismissedByScrollChange, onPopupMountedChange) {
+                        .pointerInput(Unit) {
                             awaitPointerEventScope {
                                 while (true) {
                                     val event = awaitPointerEvent()
