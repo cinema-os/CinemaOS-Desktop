@@ -125,13 +125,17 @@ object LiveTvRepository {
         return try {
             val body = client.get(SNAPSHOT_URL).bodyAsText()
             if (body.isBlank() || body.length > 20_000_000) return false
-            val snapshot = json.decodeFromString<LiveTvChannelSnapshot>(body)
+            // Decode and normalize the large channel directory away from the UI dispatcher.
+            val snapshot = withContext(Dispatchers.Default) {
+                json.decodeFromString<LiveTvChannelSnapshot>(body)
+            }
             if (snapshot.channels.isEmpty()) return false
 
             val verified = snapshot.verifiedLiveChannelIds.toSet()
             val offline = snapshot.offlineChannelIds.toSet()
             val favorites = _favoriteIds.value
-            val snapshotChannels = snapshot.channels.map { item ->
+            val snapshotChannels = withContext(Dispatchers.Default) {
+                snapshot.channels.map { item ->
                 LiveTvChannel(
                     id = item.id,
                     name = item.name,
@@ -150,6 +154,7 @@ object LiveTvRepository {
                     isOffline = item.id in offline,
                     isVerifiedLive = item.id in verified,
                 )
+                }
             }
             val importedChannels = _channels.value.filter { it.playlistId != null }
             _channels.value = (snapshotChannels + importedChannels).distinctBy { it.id }
