@@ -65,6 +65,7 @@ object M3uPlaylistParser {
     fun parse(content: String, playlistId: String? = null): List<LiveTvChannel> {
         val channels = mutableListOf<LiveTvChannel>()
         var pending: PendingChannel? = null
+        val pendingHeaders = mutableMapOf<String, String>()
 
         content.lineSequence().forEach { raw ->
             val line = raw.trim()
@@ -73,8 +74,7 @@ object M3uPlaylistParser {
             if (line.startsWith("#EXTINF:", ignoreCase = true)) {
                 val attrs = attributeRegex.findAll(line)
                     .associate { it.groupValues[1].lowercase() to it.groupValues[2] }
-                val rawName = line.substringAfterLast(',', "Live Channel").trim()
-                    .ifBlank { attrs["tvg-name"] ?: "Live Channel" }
+                val rawName = displayName(line).ifBlank { attrs["tvg-name"] ?: "Live Channel" }
                 val group = attrs["group-title"]?.takeIf { it.isNotBlank() } ?: "Popular"
                 val tvgId = attrs["tvg-id"]
                 val rawCountry = attrs["tvg-country"]?.takeIf { it.isNotBlank() }
@@ -85,6 +85,7 @@ object M3uPlaylistParser {
                     ?: country?.let { countryLanguages[it.lowercase()] }
                     ?: "English"
                 val (cleanName, quality) = cleanNameAndQuality(rawName, group)
+                pendingHeaders.clear()
                 pending = PendingChannel(
                     name = cleanName,
                     group = group,
@@ -96,6 +97,16 @@ object M3uPlaylistParser {
                     language = language,
                     quality = quality,
                 )
+            } else if (pending != null && line.startsWith("#EXTVLCOPT:", ignoreCase = true)) {
+                val option = line.substringAfter(':').substringBefore('=').trim().lowercase()
+                val value = line.substringAfter('=', "").trim().trim('"')
+                val headerName = when (option) {
+                    "http-user-agent" -> "User-Agent"
+                    "http-referrer", "http-referer" -> "Referer"
+                    "http-origin" -> "Origin"
+                    else -> null
+                }
+                if (headerName != null && value.isNotBlank()) pendingHeaders[headerName] = value
             } else if (!line.startsWith("#") && pending != null) {
                 if (line.startsWith("http://", true) ||
                     line.startsWith("https://", true) ||
@@ -115,6 +126,7 @@ object M3uPlaylistParser {
                         id = "$playlistPrefix$base-$hash",
                         name = info.name,
                         streamUrl = line,
+                        sourceHeaders = pendingHeaders.toMap(),
                         group = info.group,
                         logoUrl = info.logo,
                         tvgId = info.tvgId,
@@ -128,9 +140,21 @@ object M3uPlaylistParser {
                     )
                 }
                 pending = null
+                pendingHeaders.clear()
             }
         }
         return channels.distinctBy { it.id }
+    }
+
+    private fun displayName(extinfLine: String): String {
+        var insideQuotes = false
+        for (index in extinfLine.indices) {
+            when (extinfLine[index]) {
+                '"' -> insideQuotes = !insideQuotes
+                ',' -> if (!insideQuotes) return extinfLine.substring(index + 1).trim()
+            }
+        }
+        return "Live Channel"
     }
 
     fun cleanNameAndQuality(rawName: String, rawGroup: String? = null): Pair<String, String> {
