@@ -48,7 +48,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Live TV is rendered as a first-class CinemaOS destination.
@@ -314,7 +316,18 @@ fun LiveTvScreen(
                         )
                         Button(
                             onClick = {
-                                val imported = LiveTvRepository.importPlaylist(playlistText, playlistName)
+                                scope.launch {
+                                    isImporting = true
+                                    val imported = withContext(Dispatchers.Default) {
+                                        LiveTvRepository.importPlaylist(playlistText, playlistName)
+                                    }
+                                    importMessage = if (imported) "Playlist imported." else "No supported streams found. Check the M3U content."
+                                    isImporting = false
+                                    if (imported) {
+                                        playlistText = ""
+                                        showImporter = false
+                                    }
+                                }
                                 importMessage = if (imported) "Playlist imported." else "No supported streams found. Check the M3U content."
                                 if (imported) {
                                     playlistText = ""
@@ -338,7 +351,6 @@ fun LiveTvScreen(
                             FilterChip(
                                 selected = false,
                                 onClick = {
-                                    LiveTvRepository.recordPlayback(channel.id)
                                     onPlay(channel)
                                 },
                                 label = { Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -409,7 +421,6 @@ fun LiveTvScreen(
                     items(visibleChannels, key = { it.id }) { channel ->
                         Card(
                             onClick = {
-                                LiveTvRepository.recordPlayback(channel.id)
                                 onPlay(channel)
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -478,7 +489,6 @@ fun LiveTvScreen(
                                     )
                                 }
                                 TextButton(onClick = {
-                                    LiveTvRepository.recordPlayback(channel.id)
                                     onPlay(channel)
                                 }) {
                                     Text("WATCH", color = tokens.colors.textPrimary)
