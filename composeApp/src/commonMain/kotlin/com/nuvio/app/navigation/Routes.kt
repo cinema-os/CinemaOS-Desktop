@@ -43,6 +43,15 @@ data object LiveTvRoute : AppRoute {
 }
 
 @Serializable
+data object LiveTvRoute : AppRoute {
+    override val title: String
+        get() = "Live TV"
+
+    override val hidesNavigationBar: Boolean
+        get() = true
+}
+
+@Serializable
 data object MusicRoute : AppRoute {
     override val title: String
         get() = "Music"
