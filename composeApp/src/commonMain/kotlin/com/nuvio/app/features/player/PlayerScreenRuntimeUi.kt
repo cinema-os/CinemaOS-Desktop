@@ -673,6 +673,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     contentTitle = title,
                     genres = playerMeta?.genres.orEmpty(),
                     country = playerMeta?.country,
+                    sourceUrl = activeSourceUrl,
                 )
             }
             resolvedAutoEngineState.value

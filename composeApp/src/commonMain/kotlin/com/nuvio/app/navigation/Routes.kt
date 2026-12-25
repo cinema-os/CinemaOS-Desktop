@@ -33,6 +33,15 @@ sealed interface SettingsDestinationRoute : AppRoute {
 @Serializable
 data object TabsRoute : AppRoute
 
+/** Native iPMAN Live TV mode, hosted inside the CinemaOS application. */
+@Serializable
+data object LiveTvRoute : AppRoute {
+    override val title: String
+        get() = "Live TV"
+    override val hidesNavigationBar: Boolean
+        get() = true
+}
+
 @Serializable
 data object LiveTvRoute : AppRoute {
     override val title: String

@@ -1368,6 +1368,7 @@ kotlin {
             implementation(libs.androidx.savedstate)
             implementation(libs.androidx.savedstate.compose)
             implementation(libs.kotlinx.coroutines.core)
+            implementation("io.ktor:ktor-client-core:${libs.versions.ktor.get()}")
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.kotlinx.atomicfu)
             implementation(libs.kmpalette.core)

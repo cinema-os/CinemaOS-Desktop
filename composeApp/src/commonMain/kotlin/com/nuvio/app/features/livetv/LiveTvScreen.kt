@@ -346,6 +346,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /**
@@ -612,6 +615,17 @@ fun LiveTvScreen(
                         )
                         Button(
                             onClick = {
+                                scope.launch {
+                                    isImporting = true
+                                    val imported = withContext(Dispatchers.Default) {
+                                        LiveTvRepository.importPlaylist(playlistText, playlistName)
+                                    }
+                                    importMessage = if (imported) "Playlist imported." else "No supported streams found. Check the M3U content."
+                                    isImporting = false
+                                    if (imported) {
+                                        playlistText = ""
+                                        showImporter = false
+                                    }
                                 val imported = LiveTvRepository.importPlaylist(playlistText, playlistName)
                                 importMessage = if (imported) "Playlist imported." else "No supported streams found. Check the M3U content."
                                 if (imported) {

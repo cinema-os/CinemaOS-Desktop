@@ -25,6 +25,11 @@ actual object AppUpdaterPlatform {
 
     actual val currentVersionName: String = AppVersionConfig.VERSION_NAME
 
+    val isMetaQuest: Boolean
+        get() = AndroidAppUpdaterPlatform.isMetaQuest()
+
+    fun openExternalUrl(url: String): Boolean = AndroidAppUpdaterPlatform.openExternalUrl(url)
+
     actual fun getSupportedAbis(): List<String> = AndroidAppUpdaterPlatform.getSupportedAbis()
 
     actual fun getIgnoredTag(): String? = AndroidAppUpdaterPlatform.getIgnoredTag()
