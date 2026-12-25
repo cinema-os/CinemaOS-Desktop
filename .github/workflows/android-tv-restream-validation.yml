@@ -58,7 +58,9 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Install Android 37 SDK
-        run: sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
+        run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
 
       - name: Prepare non-secret local build configuration
         run: touch local.properties
@@ -93,10 +95,12 @@ jobs:
 
       - name: Install emulator and system image
         run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64"
 
       - name: Create TV AVD
         run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           echo "no" | avdmanager create avd -n test -k "system-images;android-35;google_apis;x86_64" -d "tv_1080p" --force
 
       - name: Boot emulator and run TV validation
@@ -106,6 +110,7 @@ jobs:
         run: |
           set -e
           export ANDROID_AVD_HOME="$HOME/.android/avd"
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -accel off -gpu swiftshader_indirect &
           EMULATOR_PID=$!
           trap "kill $EMULATOR_PID 2>/dev/null; adb emu kill 2>/dev/null" EXIT
@@ -168,10 +173,12 @@ jobs:
 
       - name: Install emulator and system image
         run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64"
 
       - name: Create mobile AVD
         run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           echo "no" | avdmanager create avd -n test -k "system-images;android-35;google_apis;x86_64" -d "pixel_6" --force
 
       - name: Boot emulator and run mobile validation
@@ -181,6 +188,7 @@ jobs:
         run: |
           set -e
           export ANDROID_AVD_HOME="$HOME/.android/avd"
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -accel off -gpu swiftshader_indirect &
           EMULATOR_PID=$!
           trap "kill $EMULATOR_PID 2>/dev/null; adb emu kill 2>/dev/null" EXIT
