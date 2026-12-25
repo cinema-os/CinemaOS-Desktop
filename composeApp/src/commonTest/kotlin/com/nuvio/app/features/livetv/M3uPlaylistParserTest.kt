@@ -17,7 +17,7 @@ class M3uPlaylistParserTest {
 
         val channel = M3uPlaylistParser.parse(playlist, playlistId = "playlist-test").single()
 
-        assertTrue(channel.id.startsWith("bbcworlduk-"))
+        assertTrue(channel.id.startsWith("playlist-test-bbcworlduk-"))
         assertEquals("BBC World", channel.name)
         assertEquals("News", channel.group)
         assertEquals("https://cdn.example/bbc.png", channel.logoUrl)
@@ -27,6 +27,23 @@ class M3uPlaylistParserTest {
         assertEquals("English", channel.language)
         assertEquals("1080P", channel.quality)
         assertEquals("https://stream.example/bbc/index.m3u8", channel.streamUrl)
+    }
+
+    @Test
+    fun `preserves commas and per-channel request headers`() {
+        val playlist = """
+            #EXTM3U
+            #EXTINF:-1 tvg-id="news.one" group-title="News",News, World Network
+            #EXTVLCOPT:http-user-agent=RADAR Player/1.0
+            #EXTVLCOPT:http-referrer=https://provider.example/watch
+            https://stream.example/news.m3u8
+        """.trimIndent()
+
+        val channel = M3uPlaylistParser.parse(playlist).single()
+
+        assertEquals("News, World Network", channel.name)
+        assertEquals("RADAR Player/1.0", channel.sourceHeaders["User-Agent"])
+        assertEquals("https://provider.example/watch", channel.sourceHeaders["Referer"])
     }
 
     @Test
