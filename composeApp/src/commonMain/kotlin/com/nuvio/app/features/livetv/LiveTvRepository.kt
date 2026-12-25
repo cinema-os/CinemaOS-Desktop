@@ -71,7 +71,7 @@ object LiveTvRepository {
      * Imports a complete M3U/M3U8 document. A playlist is only committed when at
      * least one supported stream is parsed, so malformed imports never erase data.
      */
-        fun importPlaylist(
+        suspend fun importPlaylist(
         content: String,
         name: String,
         sourceUrl: String? = null,
