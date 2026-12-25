@@ -80,7 +80,7 @@ jobs:
     name: Install and resolve Android TV launcher
     needs: android-tv-build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Download Android TV package
         uses: actions/download-artifact@v4
@@ -88,34 +88,74 @@ jobs:
           name: ipman-cinemaos-android-tv-debug
           path: apk
 
-      - name: Boot Android TV emulator and verify install
-        uses: reactivecircus/android-emulator-runner@v2
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install emulator and system image
+        run: |
+          sdkmanager "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64"
+
+      - name: Create TV AVD
+        run: |
+          echo "no" | avdmanager create avd -n test -k "system-images;android-35;google_apis;x86_64" -d "tv_1080p" --force
+
+      - name: Boot emulator and run TV validation
         env:
           ANDROID_I_WANT_MY_TCG: yes
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: tv_1080p
-          disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim
-          script: |
-            APK="$(find apk -name '*.apk' ! -name '*androidTest*' -print -quit)"
-            TEST_APK="$(find apk -name '*androidTest.apk' -print -quit)"
-            test -n "$APK"
-            test -n "$TEST_APK"
-            adb install "$APK"
-            adb install "$TEST_APK"
-            adb shell pm list features | grep -q "android.software.leanback"
-            adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER com.nuvio.app
-            adb shell am instrument -w -r -e class com.nuvio.android.LiveTvHlsPlaybackSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner
-            adb shell monkey -p com.nuvio.app 1
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
+        run: |
+          set -e
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -accel off -gpu swiftshader_indirect &
+          EMULATOR_PID=$!
+          trap "kill $EMULATOR_PID 2>/dev/null; adb emu kill 2>/dev/null" EXIT
+
+          echo "Waiting for emulator to boot..."
+          for i in $(seq 1 90); do
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then
+              echo "Emulator booted."
+              break
+            fi
+            if [ $i -eq 90 ]; then
+              echo "Timeout waiting for emulator to boot."
+              exit 1
+            fi
+            sleep 10
+          done
+
+          # Wait for input service to be ready (TCG needs extra time)
+          for i in $(seq 1 30); do
+            if adb shell input keyevent 82 2>/dev/null; then
+              echo "Input service ready."
+              break
+            fi
+            if [ $i -eq 30 ]; then
+              echo "Input service not ready after boot."
+              exit 1
+            fi
+            sleep 5
+          done
+
+          adb shell settings put global window_animation_scale 0.0
+          adb shell settings put global transition_animation_scale 0.0
+          adb shell settings put global animator_duration_scale 0.0
+
+          APK="$(find apk -name '*.apk' ! -name '*androidTest*' -print -quit)"
+          TEST_APK="$(find apk -name '*androidTest.apk' -print -quit)"
+          test -n "$APK"
+          test -n "$TEST_APK"
+          adb install "$APK"
+          adb install "$TEST_APK"
+          adb shell pm list features | grep -q "android.software.leanback"
+          adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER com.nuvio.app
+          adb shell am instrument -w -r -e class com.nuvio.android.LiveTvHlsPlaybackSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell monkey -p com.nuvio.app 1
 
   android-mobile-emulator:
     name: Install and test Android mobile shell
     needs: android-tv-build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Download Android package and instrumentation tests
         uses: actions/download-artifact@v4
@@ -123,26 +163,66 @@ jobs:
           name: ipman-cinemaos-android-tv-debug
           path: apk
 
-      - name: Boot Android phone emulator and verify native HLS playback
-        uses: reactivecircus/android-emulator-runner@v2
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install emulator and system image
+        run: |
+          sdkmanager "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64"
+
+      - name: Create mobile AVD
+        run: |
+          echo "no" | avdmanager create avd -n test -k "system-images;android-35;google_apis;x86_64" -d "pixel_6" --force
+
+      - name: Boot emulator and run mobile validation
         env:
           ANDROID_I_WANT_MY_TCG: yes
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim
-          script: |
-            APK="$(find apk -name '*.apk' ! -name '*androidTest*' -print -quit)"
-            TEST_APK="$(find apk -name '*androidTest.apk' -print -quit)"
-            test -n "$APK"
-            test -n "$TEST_APK"
-            adb install "$APK"
-            adb install "$TEST_APK"
-            adb shell am instrument -w -r -e class com.nuvio.android.LiveTvHlsPlaybackSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner
-            adb shell monkey -p com.nuvio.app 1
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
+        run: |
+          set -e
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          emulator -avd test -no-window -no-audio -no-boot-anim -no-snapshot -accel off -gpu swiftshader_indirect &
+          EMULATOR_PID=$!
+          trap "kill $EMULATOR_PID 2>/dev/null; adb emu kill 2>/dev/null" EXIT
+
+          echo "Waiting for emulator to boot..."
+          for i in $(seq 1 90); do
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then
+              echo "Emulator booted."
+              break
+            fi
+            if [ $i -eq 90 ]; then
+              echo "Timeout waiting for emulator to boot."
+              exit 1
+            fi
+            sleep 10
+          done
+
+          # Wait for input service to be ready (TCG needs extra time)
+          for i in $(seq 1 30); do
+            if adb shell input keyevent 82 2>/dev/null; then
+              echo "Input service ready."
+              break
+            fi
+            if [ $i -eq 30 ]; then
+              echo "Input service not ready after boot."
+              exit 1
+            fi
+            sleep 5
+          done
+
+          adb shell settings put global window_animation_scale 0.0
+          adb shell settings put global transition_animation_scale 0.0
+          adb shell settings put global animator_duration_scale 0.0
+
+          APK="$(find apk -name '*.apk' ! -name '*androidTest*' -print -quit)"
+          TEST_APK="$(find apk -name '*androidTest.apk' -print -quit)"
+          test -n "$APK"
+          test -n "$TEST_APK"
+          adb install "$APK"
+          adb install "$TEST_APK"
+          adb shell am instrument -w -r -e class com.nuvio.android.LiveTvHlsPlaybackSmokeTest com.nuvio.app.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell monkey -p com.nuvio.app 1
 
   ipman-restream-smoke:
     name: Probe original iPMan stream sources
