@@ -109,6 +109,18 @@
 
                 <data
                     android:scheme="https"
+                    android:host="cinemaos.in"
+                    android:pathPrefix="/party/" />
+            </intent-filter>
+            <!-- Invites from older installs. Kept apart: we can't verify a domain that isn't ours. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:scheme="https"
                     android:host="nuvio.tv"
                     android:pathPrefix="/party/" />
             </intent-filter>
