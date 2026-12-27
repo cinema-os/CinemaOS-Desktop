@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,9 +36,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,6 +52,9 @@ import com.nuvio.app.isDesktop
 import com.nuvio.app.features.details.ImdbRatingRepository
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaExternalRating
+import com.nuvio.app.features.details.MetaPerson
+import com.nuvio.app.features.details.creditPerson
+import com.nuvio.app.core.ui.nuvioFocusBorder
 import com.nuvio.app.features.details.formatRuntimeForDisplay
 import com.nuvio.app.features.details.formatMetaReleaseLineForDetails
 import com.nuvio.app.features.mdblist.MdbListMetadataService.PROVIDER_AUDIENCE
@@ -84,6 +90,7 @@ fun DetailMetaInfo(
     horizontalScrollPadding: Dp = 0.dp,
     showOverallRatings: Boolean = true,
     isMdbListActive: Boolean = false,
+    onPersonClick: ((MetaPerson) -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -163,16 +170,22 @@ fun DetailMetaInfo(
         }
 
         if (meta.director.isNotEmpty()) {
-            MetaLabelValueRow(
+            MetaCreditRow(
+                meta = meta,
                 label = stringResource(Res.string.details_director),
-                value = meta.director.joinToString(", "),
+                names = meta.director,
+                role = "Director",
+                onPersonClick = onPersonClick,
             )
         }
 
         if (meta.writer.isNotEmpty()) {
-            MetaLabelValueRow(
+            MetaCreditRow(
+                meta = meta,
                 label = stringResource(Res.string.details_writer),
-                value = meta.writer.joinToString(", "),
+                names = meta.writer,
+                role = "Writer",
+                onPersonClick = onPersonClick,
             )
         }
 
@@ -349,6 +362,50 @@ internal fun ImdbRatingSourceLabel(
             color = storeTextColor,
             maxLines = 1,
         )
+    }
+}
+
+/** "Director:  A, B" where each name opens that person's titles. */
+@Composable
+internal fun MetaCreditRow(
+    meta: MetaDetails,
+    label: String,
+    names: List<String>,
+    role: String,
+    onPersonClick: ((MetaPerson) -> Unit)?,
+) {
+    if (onPersonClick == null) {
+        MetaLabelValueRow(label = label, value = names.joinToString(", "))
+        return
+    }
+    FlowRow {
+        Text(
+            text = "$label:  ",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.SemiBold,
+        )
+        names.forEachIndexed { index, name ->
+            Row {
+                Text(
+                    text = name,
+                    modifier = Modifier
+                        .nuvioFocusBorder(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable { onPersonClick(meta.creditPerson(name, role)) },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textDecoration = TextDecoration.Underline,
+                )
+                if (index < names.lastIndex) {
+                    Text(
+                        text = ", ",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
     }
 }
 

@@ -5,9 +5,15 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import com.nuvio.app.features.discovercalendar.CalendarScreen
+import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.features.tmdb.TmdbMetadataService
 import com.nuvio.app.features.details.MetaDetailsScreen
 import com.nuvio.app.features.details.MovieCollectionScreen
 import com.nuvio.app.features.details.PersonDetailScreen
@@ -26,11 +32,14 @@ import com.nuvio.app.navigation.MovieCollectionRoute
 import com.nuvio.app.navigation.NuvioNavigator
 import com.nuvio.app.navigation.PersonDetailRoute
 import com.nuvio.app.navigation.ProviderRoute
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.person_not_found
 import nuvio.composeapp.generated.resources.person_role_creator
 import nuvio.composeapp.generated.resources.person_role_director
 import nuvio.composeapp.generated.resources.person_role_writer
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 internal typealias ContentPlayAction = (
@@ -87,6 +96,8 @@ internal fun DetailsDestination(
     val directorRole = stringResource(Res.string.person_role_director)
     val writerRole = stringResource(Res.string.person_role_writer)
     val creatorRole = stringResource(Res.string.person_role_creator)
+    val scope = rememberCoroutineScope()
+    var personLookup by remember { mutableStateOf<Job?>(null) }
     MetaDetailsScreen(
         type = route.type,
         id = route.id,
@@ -96,24 +107,35 @@ internal fun DetailsDestination(
         onPlayManually = onPlayManually,
         onOpenMeta = onOpenMeta,
         onCastClick = { person, avatarTransitionKey ->
-            val tmdbId = person.tmdbId
-            if (tmdbId != null && tmdbId > 0) {
-                navController.navigate(
-                    PersonDetailRoute(
-                        personId = tmdbId,
-                        personName = person.name,
-                        personPhoto = person.photo,
-                        castAvatarTransitionKey = avatarTransitionKey,
-                        preferCrew = person.role?.let {
-                            it.equals("Director", ignoreCase = true) ||
-                                it.equals(directorRole, ignoreCase = true) ||
-                                it.equals("Writer", ignoreCase = true) ||
-                                it.equals(writerRole, ignoreCase = true) ||
-                                it.equals("Creator", ignoreCase = true) ||
-                                it.equals(creatorRole, ignoreCase = true)
-                        } ?: false,
-                    ),
-                )
+            val isCrew = person.role?.let {
+                it.equals("Director", ignoreCase = true) ||
+                    it.equals(directorRole, ignoreCase = true) ||
+                    it.equals("Writer", ignoreCase = true) ||
+                    it.equals(writerRole, ignoreCase = true) ||
+                    it.equals("Creator", ignoreCase = true) ||
+                    it.equals(creatorRole, ignoreCase = true)
+            } ?: false
+            fun openPerson(tmdbId: Int) = navController.navigate(
+                PersonDetailRoute(
+                    personId = tmdbId,
+                    personName = person.name,
+                    personPhoto = person.photo,
+                    castAvatarTransitionKey = avatarTransitionKey,
+                    preferCrew = isCrew,
+                ),
+            )
+            val tmdbId = person.tmdbId?.takeIf { it > 0 }
+            if (tmdbId != null) {
+                openPerson(tmdbId)
+            } else if (personLookup?.isActive != true) {
+                personLookup = scope.launch {
+                    val found = TmdbMetadataService.findPersonId(person.name, isCrew)
+                    if (found != null) {
+                        openPerson(found)
+                    } else {
+                        NuvioToastController.show(getString(Res.string.person_not_found, person.name))
+                    }
+                }
             }
         },
         onCompanyClick = { company, entityKind ->

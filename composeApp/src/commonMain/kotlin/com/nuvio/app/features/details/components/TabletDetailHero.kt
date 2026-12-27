@@ -61,6 +61,7 @@ import com.nuvio.app.core.ui.ArtworkBackdrop
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.featherArtwork
 import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.formatRuntimeForDisplay
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.detail_logo_content_description
@@ -280,6 +281,7 @@ fun TabletDetailHero(
     heroTrailerMuted: Boolean,
     onHeroTrailerMuteToggle: () -> Unit,
     onHeightChanged: (Int) -> Unit,
+    onPersonClick: ((MetaPerson) -> Unit)? = null,
     actions: (@Composable () -> Unit)?,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -368,13 +370,15 @@ fun TabletDetailHero(
             }
             if (showOverview) {
                 val credit = when {
-                    meta.director.isNotEmpty() -> stringResource(Res.string.details_director) to meta.director
-                    meta.writer.isNotEmpty() -> stringResource(Res.string.details_writer) to meta.writer
+                    meta.director.isNotEmpty() ->
+                        Triple(stringResource(Res.string.details_director), meta.director, "Director")
+                    meta.writer.isNotEmpty() ->
+                        Triple(stringResource(Res.string.details_writer), meta.writer, "Writer")
                     else -> null
                 }
-                credit?.let { (label, names) ->
+                credit?.let { (label, names, role) ->
                     Spacer(modifier = Modifier.height(space.s8))
-                    MetaLabelValueRow(label = label, value = names.joinToString(", "))
+                    MetaCreditRow(meta = meta, label = label, names = names, role = role, onPersonClick = onPersonClick)
                 }
             }
             meta.description?.takeIf { showOverview && it.isNotBlank() }?.let { synopsis ->

@@ -10,6 +10,8 @@ import com.nuvio.app.features.details.MetaTrailer
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.MoreLikeThisSource
 import com.nuvio.app.features.details.PersonDetail
+import com.nuvio.app.features.details.PersonMatch
+import com.nuvio.app.features.details.pickPersonByName
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -84,12 +86,37 @@ object TmdbMetadataService {
             }
         }
 
+    /**
+     * TMDB id of a person known only by name, as add-on metadata gives them.
+     * Null when TMDB has no person with exactly that name.
+     */
+    suspend fun findPersonId(name: String, isCrew: Boolean): Int? = withContext(Dispatchers.Default) {
+        val query = name.trim()
+        if (query.length < 2) return@withContext null
+        val results = fetch<TmdbPersonSearchResponse>(
+            endpoint = "search/person",
+            query = mapOf("query" to query, "include_adult" to "false"),
+        )?.results.orEmpty()
+        pickPersonByName(
+            matches = results.mapNotNull { person ->
+                PersonMatch(
+                    id = person.id ?: return@mapNotNull null,
+                    name = person.name ?: return@mapNotNull null,
+                    department = person.knownForDepartment,
+                    popularity = person.popularity ?: 0.0,
+                )
+            },
+            name = query,
+            isCrew = isCrew,
+        )?.id
+    }
+
+    // Opened by a press on a name, so it does not depend on the TMDB enrichment switch.
     suspend fun fetchPersonDetail(
         personId: Int,
         preferCrewCredits: Boolean? = null,
     ): PersonDetail? = withContext(Dispatchers.Default) {
         val settings = TmdbSettingsRepository.snapshot()
-        if (!settings.enabled) return@withContext null
         val language = normalizeTmdbLanguage(settings.language)
         val cacheKey = "$personId:${preferCrewCredits?.toString() ?: "auto"}:$language"
         personCache[cacheKey]?.let { return@withContext it }
@@ -414,7 +441,6 @@ object TmdbMetadataService {
         fallbackName: String? = null,
     ): TmdbEntityBrowseData? = withContext(Dispatchers.Default) {
         val settings = TmdbSettingsRepository.snapshot()
-        if (!settings.enabled) return@withContext null
         val language = normalizeTmdbLanguage(settings.language)
         val normalizedSourceType = normalizeEntitySourceType(sourceType)
         val cacheKey = "${entityKind.routeValue}:$entityId:$normalizedSourceType:$language"
@@ -2171,6 +2197,19 @@ private data class TmdbEpisodeResponse(
 )
 
 // ─── Person Detail Models ───
+
+@Serializable
+private data class TmdbPersonSearchResponse(
+    val results: List<TmdbPersonSearchItem> = emptyList(),
+)
+
+@Serializable
+private data class TmdbPersonSearchItem(
+    val id: Int? = null,
+    val name: String? = null,
+    @SerialName("known_for_department") val knownForDepartment: String? = null,
+    val popularity: Double? = null,
+)
 
 @Serializable
 private data class TmdbPersonResponse(

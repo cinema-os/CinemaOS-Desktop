@@ -1464,6 +1464,7 @@ fun MetaDetailsScreen(
                                                 heroTrailerMuted = heroTrailerMuted,
                                                 onHeroTrailerMuteToggle = HeroTrailerAudioState::toggleMuted,
                                                 onHeightChanged = { heroHeightPx.intValue = it },
+                                                onPersonClick = onCastClick?.let { open -> { person -> open(person, null) } },
                                                 actions = if (isSectionEnabled(MetaScreenSectionKey.ACTIONS)) {
                                                     {
                                                         DetailActions(
@@ -2672,6 +2673,7 @@ private fun ConfiguredMetaSections(
                     showOverallRatings = settings.showOverallRatings,
                     isMdbListActive = isMdbListActive,
                     horizontalScrollPadding = horizontalScrollPadding,
+                    onPersonClick = onCastClick?.let { open -> { person -> open(person, null) } },
                 )
             }
             MetaScreenSectionKey.PRODUCTION -> {

@@ -90,7 +90,8 @@ fun DetailCastSection(
                         sizing = sizing,
                         sharedTransitionScope = sharedTransitionScope,
                         animatedVisibilityScope = animatedVisibilityScope,
-                        onClick = if (onCastClick != null && person.tmdbId != null && person.tmdbId > 0) {
+                        // Without a TMDB id the press looks the person up by name.
+                        onClick = if (onCastClick != null && person.name.isNotBlank()) {
                             { onCastClick(person, sharedTransitionKey) }
                         } else {
                             null
