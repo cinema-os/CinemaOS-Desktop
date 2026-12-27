@@ -70,6 +70,21 @@ private data class LoadedPluginState(
     val requiresMigration: Boolean,
 )
 
+/**
+ * The address of a repository from the account. CloudStream repositories are plain lists such as
+ * `.../plugins.json`: adding /manifest.json to them, as older versions did, breaks them on every device.
+ */
+internal fun syncedPluginRepositoryUrl(url: String, toManifestUrl: (String) -> String): String {
+    val path = url.substringBefore("?").trimEnd('/')
+    val listPath = path.removeSuffix("/manifest.json")
+    val listName = listPath.substringAfterLast('/')
+    if (!listName.endsWith(".json", ignoreCase = true) || listName.equals("manifest.json", ignoreCase = true)) {
+        return toManifestUrl(url)
+    }
+    val query = url.substringAfter("?", "")
+    return if (query.isEmpty()) listPath else "$listPath?$query"
+}
+
 actual object PluginRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val log = Logger.withTag("PluginRepository")
@@ -673,7 +688,7 @@ actual object PluginRepository {
     }
 
     private fun dedupeManifestUrls(urls: List<String>): List<String> =
-        urls.map(::ensureManifestSuffix).distinct()
+        urls.map { url -> syncedPluginRepositoryUrl(url, ::ensureManifestSuffix) }.distinct()
 
     private fun ensureManifestSuffix(url: String): String {
         val path = url.substringBefore("?").trimEnd('/')
