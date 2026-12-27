@@ -127,6 +127,7 @@ object CalendarRepository {
         val apiKey = TmdbSettingsRepository.effectiveApiKey()
         val language = normalizeTmdbLanguage(TmdbSettingsRepository.snapshot().language)
         val semaphore = Semaphore(FETCH_CONCURRENCY)
+        var complete = true
         val entries = withContext(Dispatchers.Default) {
             coroutineScope {
                 val discoverDeferred = async {
@@ -155,7 +156,10 @@ object CalendarRepository {
                 val discovered = discoverResult.getOrNull()
                 if (discovered == null && userEntries.isEmpty()) throw discoverResult.exceptionOrNull()
                     ?: IllegalStateException("Calendar discover failed")
-                discovered ?: return@coroutineScope userEntries
+                if (discovered == null) {
+                    complete = false
+                    return@coroutineScope userEntries
+                }
                 val discoverEntries = coroutineScope {
                     val movies = discovered.movies
                         .filter { (true to it.id) !in ownedTmdb }
@@ -188,7 +192,8 @@ object CalendarRepository {
         }.sortedWith(
             compareBy<CalendarEntry>({ it.dateIso }, { if (it.fromUserList) 0 else 1 }, { it.title.lowercase() }),
         )
-        mutex.withLock { monthCache[cacheKey] = entries }
+        // Discover failed (a lost connection, say): show what we have, but try again next time.
+        if (complete) mutex.withLock { monthCache[cacheKey] = entries }
         return entries
     }
 
