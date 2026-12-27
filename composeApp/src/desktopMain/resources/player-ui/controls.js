@@ -2997,6 +2997,7 @@ let openingHideTimer = 0;
 
 const renderOpeningOverlay = suppress => {
   const spinnerOnly = state.openingSpinnerOnly;
+  openingOverlay.dataset.look = state.openingLook || "Title";
   const artworkUrl = setImageSource(openingArtwork, spinnerOnly ? null : state.openingArtwork);
   const logoUrl = setImageSource(openingLogoBase, spinnerOnly ? null : state.openingLogo);
 

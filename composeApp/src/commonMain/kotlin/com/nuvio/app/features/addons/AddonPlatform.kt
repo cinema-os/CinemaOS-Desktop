@@ -47,3 +47,6 @@ expect suspend fun httpRequestRaw(
     /** When present, sends these bytes verbatim instead of UTF-8 encoding [body]. */
     bodyBytes: ByteArray? = null,
 ): RawHttpResponse
+
+/** A range probe must stop reading even if the host ignores Range. */
+internal expect suspend fun checkCinemaMedia(url: String, headers: Map<String, String>): Boolean

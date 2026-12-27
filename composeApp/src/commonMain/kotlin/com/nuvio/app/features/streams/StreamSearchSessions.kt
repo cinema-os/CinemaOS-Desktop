@@ -282,13 +282,16 @@ private class SecondAsk(sources: Int) {
     }
 }
 
-/** Queries every addon, server and plugin scraper of [targets] in parallel and reports each result. */
-private fun CoroutineScope.launchStreamSearchTasks(
+/** Complete the CinemaOS probe first, then run the remaining sources in parallel. */
+private suspend fun CoroutineScope.launchStreamSearchTasks(
     targets: StreamSearchTargets,
     forceRefresh: Boolean,
     onCompletion: (StreamLoadCompletion) -> Unit,
 ) {
     val log = Logger.withTag("StreamSearch")
+    targets.serverSources.firstOrNull { it.addonId == CINEMA_ID }?.let { source ->
+        onCompletion(StreamLoadCompletion.Addon(source.load()))
+    }
     val contentId = pluginContentId(targets.videoId, targets.season, targets.episode)
     val tmdbId = async(start = CoroutineStart.LAZY) {
         runCatchingUnlessCancelled { TmdbService.ensureTmdbId(contentId, targets.type) }.getOrNull()
@@ -327,7 +330,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
         }
     }
 
-    targets.serverSources.forEach { source ->
+    targets.serverSources.filterNot { it.addonId == CINEMA_ID }.forEach { source ->
         launch { onCompletion(StreamLoadCompletion.Addon(source.load())) }
     }
 

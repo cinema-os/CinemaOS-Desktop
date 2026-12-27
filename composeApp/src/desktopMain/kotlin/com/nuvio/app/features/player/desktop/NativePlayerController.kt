@@ -2265,6 +2265,7 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean, onImageRea
         appendJsonField("showParentalGuide", showParentalGuide)
         append(',')
         appendJsonField("openingSpinnerOnly", openingSpinnerOnly)
+        appendJsonField("openingLook", openingLook)
         append(',')
         appendJsonField("showOpeningOverlay", showOpeningOverlay)
         append(',')

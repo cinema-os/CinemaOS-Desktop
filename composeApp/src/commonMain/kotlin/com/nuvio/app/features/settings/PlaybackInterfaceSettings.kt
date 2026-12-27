@@ -9,6 +9,8 @@ import com.nuvio.app.core.ui.DialogOption
 import com.nuvio.app.core.ui.DialogSurface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import com.nuvio.app.features.player.LoadingLook
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +37,14 @@ internal fun PlaybackInterfaceSettings(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                val look by CinemaSettingsRepository.loadingLook.collectAsState()
+                SettingsNavigationRow(
+                    title = "Loading screen",
+                    description = look.label,
+                    isTablet = isTablet,
+                    onClick = { showLoadingScreenDialog = true },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 if (!isDesktop) {
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_legacy_layout),
@@ -44,17 +54,6 @@ internal fun PlaybackInterfaceSettings(
                         onCheckedChange = PlayerSettingsRepository::setUseLegacyPlayerLayout,
                     )
                     SettingsGroupDivider(isTablet = isTablet)
-                }
-                if (isDesktop) {
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.settings_playback_loading_screen),
-                        description = stringResource(if (settings.desktopPlayback.loadingArtwork) {
-                            Res.string.settings_playback_loading_artwork
-                        } else Res.string.settings_playback_loading_spinner),
-                        isTablet = isTablet,
-                        onClick = { showLoadingScreenDialog = true },
-                    )
-                } else {
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_show_loading_overlay),
                         description = stringResource(Res.string.settings_playback_show_loading_overlay_description),
@@ -62,8 +61,8 @@ internal fun PlaybackInterfaceSettings(
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setShowLoadingOverlay,
                     )
+                    SettingsGroupDivider(isTablet = isTablet)
                 }
-                SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.playback_show_loading_status),
                     description = stringResource(Res.string.playback_show_loading_status_sub),
@@ -152,26 +151,20 @@ internal fun PlaybackInterfaceSettings(
     }
 
     if (showLoadingScreenDialog) {
-        DialogSurface(
-            onDismissRequest = { showLoadingScreenDialog = false },
-            title = stringResource(Res.string.settings_playback_loading_screen),
-        ) {
-            listOf(
-                false to Res.string.settings_playback_loading_spinner,
-                true to Res.string.settings_playback_loading_artwork,
-            ).forEach { (artwork, label) ->
+        val current by CinemaSettingsRepository.loadingLook.collectAsState()
+        DialogSurface(onDismissRequest = { showLoadingScreenDialog = false }, title = "Loading screen") {
+            LoadingLook.entries.forEach { option ->
                 DialogOption(
-                    text = stringResource(label),
-                    selected = settings.desktopPlayback.loadingArtwork == artwork,
+                    text = option.label,
+                    selected = current == option,
                     onClick = {
-                        PlayerSettingsRepository.updateDesktopPlaybackPreferences { it.copy(loadingArtwork = artwork) }
+                        CinemaSettingsRepository.setLoadingLook(option)
                         showLoadingScreenDialog = false
                     },
                 )
             }
         }
     }
-
     if (showHoldToSpeedValueDialog) {
         HoldToSpeedValueDialog(
             selectedSpeed = settings.holdToSpeedValue,

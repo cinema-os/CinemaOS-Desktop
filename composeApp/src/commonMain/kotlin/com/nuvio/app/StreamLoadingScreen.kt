@@ -1,6 +1,9 @@
 package com.nuvio.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import com.nuvio.app.features.details.MetaDetailsRepository
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.player.OpeningOverlay
 import com.nuvio.app.features.player.SourceSearchProgress
@@ -28,8 +31,21 @@ internal fun StreamLoadingScreen(
     /** Replaces the generic preparing text, such as the release automatic fallback is trying. */
     preparingMessage: String? = null,
 ) {
-    // The sources run at the same time: one is named only when it is the last one still searching.
-    val currentFetcher = state.groups.singleOrNull { it.isLoading }?.addonName?.takeIf { it.isNotBlank() }
+    val type = launch.parentMetaType ?: launch.type
+    val id = launch.parentMetaId ?: launch.videoId
+    val metadata by produceState(MetaDetailsRepository.peek(type, id), type, id) {
+        if (value == null && (launch.logo.isNullOrBlank() || launch.poster.isNullOrBlank() || launch.background.isNullOrBlank())) {
+            try {
+                value = MetaDetailsRepository.fetch(type, id)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Playback does not depend on optional artwork.
+            }
+        }
+    }
+    val currentFetcher = state.groups.firstOrNull { it.addonId == "native:com.cinemaos.stremio" && it.isLoading }?.addonName
+        ?: state.groups.singleOrNull { it.isLoading }?.addonName?.takeIf { it.isNotBlank() }
     val searchProgress = if (showStatus && state.groups.size > 1) {
         SourceSearchProgress(
             segments = state.groups.map { group ->
@@ -56,12 +72,17 @@ internal fun StreamLoadingScreen(
         else -> stringResource(Res.string.streams_finding_source)
     }
     OpeningOverlay(
-        artwork = launch.background ?: launch.poster,
-        logo = launch.logo,
+        artwork = launch.background ?: metadata?.background ?: launch.poster ?: metadata?.poster,
+        logo = launch.logo?.takeIf { it.isNotBlank() } ?: metadata?.logo,
         title = launch.title,
         onBack = onBack,
         horizontalSafePadding = 0.dp,
         message = message,
         searchProgress = searchProgress,
+        poster = launch.poster ?: metadata?.poster,
+        detail = listOfNotNull(launch.seasonNumber?.let { "S$it" }, launch.episodeNumber?.let { "E$it" },
+            launch.episodeTitle).joinToString(" · "),
+        providers = if (!showStatus) emptyList() else state.groups.filter { if (currentFetcher == "CinemaOS") it.addonName == "CinemaOS" else it.isLoading || it.streams.isNotEmpty() }
+            .map { it.addonName + if (it.isLoading) " …" else " · ${it.streams.size}" },
     )
 }
