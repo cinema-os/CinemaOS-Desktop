@@ -91,6 +91,7 @@ object MusicPlayer {
     fun play(items: List<MusicItem>, startIndex: Int = 0) {
         val playable = items.filter { it.isPlayable }
         if (playable.isEmpty()) return
+        errorsInARow = 0
         val start = items.getOrNull(startIndex)?.let { chosen -> playable.indexOfFirst { it.key == chosen.key } }
             ?.takeIf { it >= 0 } ?: 0
         val previous = _state.value
@@ -245,6 +246,7 @@ object MusicPlayer {
     fun playAt(index: Int) {
         val s = _state.value
         if (index !in s.queue.indices) return
+        errorsInARow = 0
         _state.update { it.copy(index = index, status = MusicStatus.Loading, positionSeconds = 0.0, durationSeconds = 0.0, error = null) }
         remember(_state.value.current)
         load(s.queue[index].id)
@@ -351,6 +353,7 @@ object MusicPlayer {
                     }
                 }
                 YT_PLAYING -> {
+                    errorsInARow = 0
                     if (videoActive) {
                         MusicEngine.run("cmPause()")
                         _state.update { it.copy(status = MusicStatus.Paused, heldForVideo = true) }
@@ -370,16 +373,23 @@ object MusicPlayer {
                 val code = obj["code"]?.jsonPrimitive?.intOrNull ?: -1
                 val current = _state.value.current
                 // YouTube's player sometimes reports a one-off playback error (5) after a pause;
-                // reloading the song where it stopped clears it. Try that once per song.
-                if (code == YT_HTML5_ERROR && current != null && retriedVideoId != current.id) {
+                // reloading the song where it stopped clears it. Try again only once the song has
+                // played on for a while, so a song that keeps failing at one spot doesn't loop.
+                val position = _state.value.positionSeconds
+                if (code == YT_HTML5_ERROR && current != null &&
+                    (retriedVideoId != current.id || position > retriedAtSeconds + RETRY_AGAIN_AFTER_SECONDS)
+                ) {
                     retriedVideoId = current.id
+                    retriedAtSeconds = position
                     log.w { "YouTube player error 5, reloading the song once" }
                     load(current.id, _state.value.positionSeconds)
                     return
                 }
                 _state.update { it.copy(status = MusicStatus.Error, error = MusicPlayerErrors.forCode(code)) }
                 log.w { "YouTube player error $code" }
-                if (_state.value.hasNext) next()
+                // Skip a song that won't play, but stop after a few so a whole queue isn't run through.
+                errorsInARow++
+                if (_state.value.hasNext && errorsInARow < MAX_ERRORS_IN_A_ROW) next()
             }
             "meta" -> {
                 val id = obj["id"]?.jsonPrimitive?.content.orEmpty()
@@ -409,7 +419,11 @@ object MusicPlayer {
     private const val YT_PAUSED = 2
     private const val YT_BUFFERING = 3
     private const val YT_HTML5_ERROR = 5
+    private const val MAX_ERRORS_IN_A_ROW = 4
+    private const val RETRY_AGAIN_AFTER_SECONDS = 30.0
     private var retriedVideoId: String? = null
+    private var retriedAtSeconds = 0.0
+    private var errorsInARow = 0
 }
 
 /** [track] moved or added to play right after the current song, which stays the current one. */
