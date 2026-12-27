@@ -767,7 +767,7 @@ private fun LazyListScope.cardShelf(key: String, titleRes: StringResource, items
     item(key = "$key-title") { SectionTitle(stringResource(titleRes)) }
     item(key = "$key-row") {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(items, key = { it.key }) { item -> MusicCard(item) { openItem(item, items) } }
+            itemsIndexed(items, key = { i, it -> "$i:${it.key}" }) { _, item -> MusicCard(item) { openItem(item, items) } }
         }
     }
 }
@@ -780,13 +780,13 @@ private fun LazyListScope.shelfContent(
     if (shelf.title.isNotBlank()) item(key = "$keyPrefix-title") { SectionTitle(shelf.title) }
     val songsOnly = shelf.items.all { it.isPlayable }
     if (shelf.layout == "list" || songsOnly && shelf.items.size > 4) {
-        items(shelf.items.take(20), key = { "$keyPrefix:${it.key}" }) { item ->
+        itemsIndexed(shelf.items.take(20), key = { i, it -> "$keyPrefix:$i:${it.key}" }) { _, item ->
             SongRow(item = item, likes = emptyList(), onClick = { openItem(item, shelf.items) })
         }
     } else {
         item(key = "$keyPrefix-row") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(shelf.items, key = { it.key }) { item -> MusicCard(item) { openItem(item, shelf.items) } }
+                itemsIndexed(shelf.items, key = { i, it -> "$i:${it.key}" }) { _, item -> MusicCard(item) { openItem(item, shelf.items) } }
             }
         }
     }
@@ -834,7 +834,7 @@ private fun LazyListScope.pageContent(
             }
             if (page.tracks.isNotEmpty()) {
                 item(key = "page-songs") { SectionTitle(stringResource(Res.string.music_songs)) }
-                items(page.tracks, key = { "track:${it.key}" }) { track ->
+                itemsIndexed(page.tracks, key = { i, it -> "track:$i:${it.key}" }) { _, track ->
                     SongRow(item = track, likes = emptyList(), onClick = { openItem(track, page.tracks) })
                 }
             }

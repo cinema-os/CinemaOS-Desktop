@@ -141,13 +141,7 @@ object MusicPlayer {
     /** Queues [track] to play right after the current one. */
     fun addNext(track: MusicItem) {
         if (!track.isPlayable) return
-        _state.update { s ->
-            val at = (s.index + 1).coerceIn(0, s.queue.size)
-            val queue = s.queue.filterNot { it.id == track.id }.toMutableList()
-            val insertAt = at.coerceAtMost(queue.size)
-            queue.add(insertAt, track)
-            s.copy(queue = queue, autoIds = s.autoIds - track.id, index = if (s.index < 0) 0 else s.index)
-        }
+        _state.update { it.withNext(track) }
         if (_state.value.current == null) playAt(0)
     }
 
@@ -224,6 +218,8 @@ object MusicPlayer {
             s.current?.let { load(it.id, s.positionSeconds) }
             return
         }
+        // A song picked while a video was open is still waiting to load.
+        pendingLoad?.let { return load(it, pendingStart) }
         MusicEngine.run("cmPlay()")
     }
 
@@ -414,6 +410,16 @@ object MusicPlayer {
     private const val YT_BUFFERING = 3
     private const val YT_HTML5_ERROR = 5
     private var retriedVideoId: String? = null
+}
+
+/** [track] moved or added to play right after the current song, which stays the current one. */
+internal fun MusicPlaybackState.withNext(track: MusicItem): MusicPlaybackState {
+    if (current?.id == track.id) return this
+    // Taking the song out from before the current one moves the current one up.
+    val at = index - queue.take(index.coerceAtLeast(0)).count { it.id == track.id }
+    val tracks = queue.filterNot { it.id == track.id }.toMutableList()
+    tracks.add((at + 1).coerceIn(0, tracks.size), track)
+    return copy(queue = tracks, autoIds = autoIds - track.id, index = at)
 }
 
 object MusicPlayerErrors {
