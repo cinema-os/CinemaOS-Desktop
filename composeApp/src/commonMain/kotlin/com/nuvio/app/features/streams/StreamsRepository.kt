@@ -212,8 +212,7 @@ object StreamsRepository {
         }
 
         val isNativeServerRequest = ServerStreams.isNativeRequest(videoId)
-        val serverSources = cinemaSources(type, videoId, season, episode, forceRefresh) +
-            ServerStreams.sources(type, videoId, season, episode, forceRefresh)
+        val serverSources = ServerStreams.sources(type, videoId, season, episode, forceRefresh)
         val preferredGroupIds = serverSources.filter { it.preferred }.mapTo(mutableSetOf()) { it.addonId }
         val installedAddons = if (isNativeServerRequest) emptyList() else AddonRepository.uiState.value.addons.enabledAddons()
         val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest && !isSportsVideoId(videoId)) {
@@ -249,7 +248,6 @@ object StreamsRepository {
         val streamAddons = installedAddons
             .mapNotNull { addon ->
                 val manifest = addon.manifest ?: return@mapNotNull null
-                if (manifest.transportUrl == CINEMA_MANIFEST) return@mapNotNull null
                 if (!manifest.supportsStream(type, videoId)) return@mapNotNull null
 
                 InstalledStreamAddonTarget(
@@ -381,16 +379,6 @@ object StreamsRepository {
 
             fun updateAutoPlayAfterStreamsChanged() {
                 if (!isDirectAutoPlayFlow || autoSelectTriggered) return
-                if (autoPlayMode == StreamAutoPlayMode.FIRST_STREAM) {
-                    val first = _uiState.value.groups.firstOrNull { it.addonId == CINEMA_ID }
-                    if (first?.streams?.isNotEmpty() == true) {
-                        val evaluation = evaluateAutoPlay()
-                        if (evaluation.stream?.addonId == CINEMA_ID) {
-                            settleAutoPlay(evaluation)
-                            return
-                        }
-                    }
-                }
 
                 // Try binge group + filename first (most precise), then infoHash
                 if (persistedBingeGroup != null && !timeoutElapsed) {

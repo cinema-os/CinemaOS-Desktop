@@ -567,11 +567,8 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         party = partyControls,
         badges = playerBadges,
         showOpeningOverlay = openingOverlayWanted,
-        openingSpinnerOnly = com.nuvio.app.features.settings.CinemaSettingsRepository.loadingLook.value == LoadingLook.Original &&
-            !playerSettingsUiState.desktopPlayback.loadingArtwork,
-        openingLook = com.nuvio.app.features.settings.CinemaSettingsRepository.loadingLook.value.name,
-        openingArtwork = if (com.nuvio.app.features.settings.CinemaSettingsRepository.loadingLook.value == LoadingLook.Poster)
-            poster ?: background else background ?: poster,
+        openingSpinnerOnly = !playerSettingsUiState.desktopPlayback.loadingArtwork,
+        openingArtwork = background ?: poster,
         openingLogo = logo,
         openingTitle = title,
         openingMessage = if (playerSettingsUiState.showPlayerLoadingStatus) {
@@ -2187,7 +2184,7 @@ private fun BoxScope.RenderPlaybackOverlays(
                 !initialLoadCompleted &&
                 errorMessage == null &&
                 !suppressOpeningOverlay,
-            openingSpinnerOnly = isDesktop && com.nuvio.app.features.settings.CinemaSettingsRepository.loadingLook.value == LoadingLook.Original && !playerSettingsUiState.desktopPlayback.loadingArtwork,
+            openingSpinnerOnly = isDesktop && !playerSettingsUiState.desktopPlayback.loadingArtwork,
             backdropArtwork = background ?: poster,
             logo = logo,
             title = title,

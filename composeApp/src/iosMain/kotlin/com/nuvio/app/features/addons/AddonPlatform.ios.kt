@@ -1,9 +1,6 @@
 package com.nuvio.app.features.addons
 
 import io.ktor.client.HttpClient
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.bodyAsChannel
-import io.ktor.utils.io.readAvailable
 import io.ktor.client.call.body
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
@@ -207,20 +204,3 @@ actual suspend fun httpRequestRaw(
                 },
             )
         }
-
-internal actual suspend fun checkCinemaMedia(url: String, headers: Map<String, String>): Boolean =
-    addonHttpClient.prepareGet(url) {
-        headers.forEach { (key, value) -> if (!key.equals("Range", true)) header(key, value) }
-        header("Range", "bytes=0-1023")
-    }.execute { response ->
-        if (!response.status.isSuccess()) return@execute false
-        val channel = response.bodyAsChannel()
-        val buffer = ByteArray(1024)
-        var count = 0
-        while (count < buffer.size) {
-            val n = channel.readAvailable(buffer, count, buffer.size - count)
-            if (n <= 0) break
-            count += n
-        }
-        com.nuvio.app.features.streams.mediaPrefix(response.status.value, buffer.copyOf(count))
-    }

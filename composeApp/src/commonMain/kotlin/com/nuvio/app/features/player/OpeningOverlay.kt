@@ -31,8 +31,6 @@ import com.nuvio.app.core.ui.NuvioLoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import com.nuvio.app.features.settings.CinemaSettingsRepository
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,9 +71,6 @@ internal fun OpeningOverlay(
     progress: Float? = null,
     showLoadingIndicator: Boolean = true,
     searchProgress: SourceSearchProgress? = null,
-    poster: String? = null,
-    detail: String? = null,
-    providers: List<String> = emptyList(),
     spinnerOnly: Boolean = false,
 ) {
     if (spinnerOnly) {
@@ -85,11 +80,6 @@ internal fun OpeningOverlay(
         return
     }
 
-    val look by CinemaSettingsRepository.loadingLook.collectAsState()
-    if (look != LoadingLook.Original && showLoadingIndicator) {
-        CinemaLoading(look, artwork, poster, logo, title, detail, message, providers, progress, modifier, onBack)
-        return
-    }
     val contentAlpha by animateFloatAsState(
         targetValue = 1f,
         animationSpec = tween(durationMillis = 700, delayMillis = 400, easing = LinearEasing),

@@ -34,7 +34,6 @@ internal object AutoPlayRanking {
 
     /** Provider priority; 0 for anything that is not a CinemaOS source. */
     fun providerRank(addonName: String): Int = when {
-        addonName == "CinemaOS" -> 100
         addonName.contains("Movy", true) -> 25
         addonName.contains("4KHDHub", true) -> 16
         addonName.contains("HDhub4u", true) -> 14
@@ -195,8 +194,7 @@ internal object AutoPlayRanking {
                 preferredLanguage !in r.lang.codes
         val (demoted, kept) = ranked.partition { isForeignMovieBoxDub(it) }
         val ordered = kept.sortedWith(
-            compareByDescending<Ranked> { it.stream.addonId == CINEMA_ID }
-                .thenByDescending { if (playableHeight(it.stream) > 0) 1 else 0 }
+            compareByDescending<Ranked> { if (playableHeight(it.stream) > 0) 1 else 0 }
                 // PixelDrain blocks players for files it treats as hotlinked (HTTP 403); try them last.
                 .thenBy { if (textOf(it.stream).contains("pixeldrain", ignoreCase = true)) 1 else 0 }
                 .thenByDescending { SourceLanguage.tier(it.lang, preferredLanguage) }

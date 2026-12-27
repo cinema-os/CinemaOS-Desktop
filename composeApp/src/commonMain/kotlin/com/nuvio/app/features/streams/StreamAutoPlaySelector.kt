@@ -198,9 +198,7 @@ object StreamAutoPlaySelector {
                 .filterNot { it == preferredStream }
                 .forEach(::add)
         }
-        val selected = if (mode == StreamAutoPlayMode.FIRST_STREAM) {
-            readyStreams.firstOrNull { it.addonId == CINEMA_ID } ?: readyStreams.firstOrNull()
-        } else readyStreams.firstOrNull()
+        val selected = readyStreams.firstOrNull()
         if (selected != null) {
             return StreamAutoPlayEvaluation(
                 stream = selected,

@@ -352,19 +352,3 @@ actual suspend fun httpRequestRaw(
             cancelHandle?.dispose()
         }
     }
-
-internal actual suspend fun checkCinemaMedia(url: String, headers: Map<String, String>): Boolean =
-    withContext(Dispatchers.IO) {
-        val request = okhttp3.Request.Builder().url(url).apply {
-            headers.forEach { (key, value) -> header(key, value) }
-            header("Range", "bytes=0-1023")
-        }.build()
-        val call = AddonHttpClientProvider.get().newCall(request)
-        call.timeout().timeout(3500L, java.util.concurrent.TimeUnit.MILLISECONDS)
-        call.execute().use { response ->
-            val body = response.body ?: return@use false
-            if (!response.isSuccessful) return@use false
-            val prefix = body.byteStream().use { readAtMostBytes(it, 1024).bytes }
-            com.nuvio.app.features.streams.mediaPrefix(response.code, prefix)
-        }
-    }

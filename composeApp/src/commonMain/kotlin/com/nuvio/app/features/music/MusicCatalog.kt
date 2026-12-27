@@ -8,7 +8,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-// YouTube Music metadata with CinemaOS fallback and embedded playback.
+// YouTube Music's catalogue, read through the CinemaOS website's own music service
+// (cinemaos.in/api/media/music). The website reads the catalogue; songs then play in
+// YouTube's official embedded player, never through our servers.
 
 @Serializable
 data class MusicRef(val id: String? = null, val name: String = "")
@@ -135,14 +137,11 @@ object MusicCatalog {
     const val BASE_URL = "https://cinemaos.in/api/media/music"
     private val log = Logger.withTag("MusicCatalog")
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
-    private var chips: List<MusicMood> = emptyList()
     private var homeCache: List<MusicShelf>? = null
 
     suspend fun home(forceRefresh: Boolean = false): List<MusicShelf> {
         if (!forceRefresh) homeCache?.let { return it }
-        val direct = YouTubeCatalog.attempt { YouTubeCatalog.home() }
-        chips = direct?.second.orEmpty()
-        return (direct?.first ?: fetch("$BASE_URL/home") { json.decodeFromString<ShelvesResponse>(it).shelves })
+        return fetch("$BASE_URL/home") { json.decodeFromString<ShelvesResponse>(it).shelves }
             .filterUsable()
             .also { homeCache = it }
     }
@@ -152,47 +151,41 @@ object MusicCatalog {
     internal suspend fun search(query: String, type: MusicSearchType): List<MusicShelf> {
         val q = query.trim().take(100)
         if (q.isEmpty()) return emptyList()
-        return YouTubeCatalog.attempt { YouTubeCatalog.search(q, type) } ?: fetch("$BASE_URL/search?q=${encode(q)}&type=${type.apiValue}") { json.decodeFromString<ShelvesResponse>(it).shelves }
+        return fetch("$BASE_URL/search?q=${encode(q)}&type=${type.apiValue}") { json.decodeFromString<ShelvesResponse>(it).shelves }
             .filterUsable()
     }
 
     suspend fun page(item: MusicItem): MusicPage =
-        YouTubeCatalog.attempt { YouTubeCatalog.page(item) }
-            ?: fetch("$BASE_URL/browse?kind=${encode(item.kind)}&id=${encode(item.id)}") { json.decodeFromString<MusicPage>(it) }
+        fetch("$BASE_URL/browse?kind=${encode(item.kind)}&id=${encode(item.id)}") { json.decodeFromString<MusicPage>(it) }
 
     suspend fun upNext(videoId: String): List<MusicItem> {
         if (!YOUTUBE_VIDEO_ID.matches(videoId)) return emptyList()
-        return YouTubeCatalog.attempt { YouTubeCatalog.radio(videoId) } ?: fetch("$BASE_URL/next?id=$videoId") { json.decodeFromString<NextResponse>(it).items }
+        return fetch("$BASE_URL/next?id=$videoId") { json.decodeFromString<NextResponse>(it).items }
     }
 
     /** The mood chips over YouTube Music's home (Relax, Energize, Focus…). */
     suspend fun homeMoods(): List<MusicMood> =
-        chips.ifEmpty { fetch("$BASE_URL/explore?view=chips") { json.decodeFromString<ChipsResponse>(it).moods } }
+        fetch("$BASE_URL/explore?view=chips") { json.decodeFromString<ChipsResponse>(it).moods }
 
     /** Moods & genres, grouped as YouTube Music groups them. */
     suspend fun moodGroups(): List<MusicMoodGroup> =
-        YouTubeCatalog.attempt { YouTubeCatalog.moodGroups() }
-            ?: fetch("$BASE_URL/explore?view=moods") { json.decodeFromString<MoodGroupsResponse>(it).groups }
+        fetch("$BASE_URL/explore?view=moods") { json.decodeFromString<MoodGroupsResponse>(it).groups }
 
     suspend fun moodShelves(mood: MusicMood): List<MusicShelf> =
-        YouTubeCatalog.attempt { YouTubeCatalog.browse(mood.browseId, mood.params) }
-            ?: fetch("$BASE_URL/explore?view=mood&id=${encode(mood.browseId)}&params=${encode(mood.params)}") {
+        fetch("$BASE_URL/explore?view=mood&id=${encode(mood.browseId)}&params=${encode(mood.params)}") {
             json.decodeFromString<ShelvesResponse>(it).shelves
         }.filterUsable()
 
     suspend fun charts(): List<MusicShelf> =
-        YouTubeCatalog.attempt { YouTubeCatalog.browse("FEmusic_charts") }
-            ?: fetch("$BASE_URL/explore?view=charts") { json.decodeFromString<ShelvesResponse>(it).shelves }.filterUsable()
+        fetch("$BASE_URL/explore?view=charts") { json.decodeFromString<ShelvesResponse>(it).shelves }.filterUsable()
 
     suspend fun newReleases(): List<MusicShelf> =
-        YouTubeCatalog.attempt { YouTubeCatalog.browse("FEmusic_new_releases") }
-            ?: fetch("$BASE_URL/explore?view=new") { json.decodeFromString<ShelvesResponse>(it).shelves }.filterUsable()
+        fetch("$BASE_URL/explore?view=new") { json.decodeFromString<ShelvesResponse>(it).shelves }.filterUsable()
 
     /** Search-as-you-type suggestions. Never throws: an empty list on any failure. */
     suspend fun suggestions(input: String): List<String> {
         val q = input.trim()
         if (q.length < 2) return emptyList()
-        YouTubeCatalog.attempt { YouTubeCatalog.suggestions(q) }?.let { return it }
         return runCatching {
             fetch("$BASE_URL/suggest?q=${encode(q)}") { json.decodeFromString<SuggestResponse>(it).suggestions }
         }.getOrDefault(emptyList())
