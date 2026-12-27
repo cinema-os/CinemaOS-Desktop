@@ -50,6 +50,52 @@ jobs:
           if [[ -z "${version}" ]]; then echo "VERSION_NAME missing" >&2; exit 1; fi
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
 
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Create empty local.properties
+        run: touch local.properties
+
+      # 17 builds the media player module, 25 (the last one listed, so the default) runs Gradle.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: |
+            17
+            25
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Run the desktop tests
+        # A list, not everything: some older tests still expect Nuvio's names and defaults.
+        # The two Linux player libraries need system packages and no test uses them.
+        run: |
+          ./gradlew :composeApp:desktopTest \
+            --tests '*.AppUrlBridgeTest' \
+            --tests '*.MusicQueueTest' \
+            --tests '*.Watch*Test' \
+            --tests '*.Trakt*Test' \
+            --tests '*.Simkl*Test' \
+            --tests '*.SyncManagerTest' \
+            --tests '*.Calendar*Test' \
+            --tests '*.Debrid*Test' \
+            --tests '*.DesktopStorageTest' \
+            --tests '*.DesktopSingleInstanceTest' \
+            --tests '*.LinuxUpdateInstallTest' \
+            --tests '*.AppUpdat*Test' \
+            --tests '*.AutoPlayRankingTest' \
+            --tests '*.StreamInfoParserTest' \
+            --tests '*.TmdbMetadataServiceTest' \
+            --tests '*.NativePlayerControllerTeardownTest' \
+            -x :composeMediaPlayer:buildNativeLinux \
+            -x :composeApp:buildLinuxPlayerBridge \
+            --no-configuration-cache \
+            --no-daemon \
+            --stacktrace
+
   macos:
     name: macOS ${{ matrix.arch }}
     needs: metadata
@@ -209,7 +255,7 @@ jobs:
   release:
     name: Publish release
     if: inputs.publish
-    needs: [metadata, macos, windows]
+    needs: [metadata, tests, macos, windows]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
