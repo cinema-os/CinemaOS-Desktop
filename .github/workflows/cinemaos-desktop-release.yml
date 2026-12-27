@@ -29,6 +29,7 @@ env:
   UPSTREAM_LFS_URL: https://github.com/NuvioMedia/NuvioDesktop.git
   # Optional repository secrets; builds work without them.
   TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+  CINEMAOS_MANIFEST_URL: ${{ secrets.CINEMAOS_MANIFEST_URL }}
   SPORTS_ADDON_URL: ${{ secrets.SPORTS_ADDON_URL }}
   SPORTS_BRIDGE_ADDON_URL: ${{ secrets.SPORTS_BRIDGE_ADDON_URL }}
   # Without these the app is built with an empty backend URL/key and account sign-in fails.
@@ -86,6 +87,7 @@ jobs:
             --tests '*.DesktopSingleInstanceTest' \
             --tests '*.LinuxUpdateInstallTest' \
             --tests '*.AppUpdat*Test' \
+            --tests '*.CinemaSourceTest' \
             --tests '*.AutoPlayRankingTest' \
             --tests '*.StreamInfoParserTest' \
             --tests '*.TmdbMetadataServiceTest' \

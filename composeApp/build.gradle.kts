@@ -71,6 +71,9 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
     abstract val tmdbApiKey: Property<String>
 
     @get:Input
+    abstract val cinemaManifestUrl: Property<String>
+
+    @get:Input
     abstract val sportsAddonUrl: Property<String>
 
     @get:Input
@@ -108,6 +111,17 @@ abstract class GenerateRuntimeConfigsTask : DefaultTask() {
                 |    const val DESKTOP_DSN = "${sentryDesktopDsn.get()}"
                 |    const val ENVIRONMENT = "${sentryEnvironment.get()}"
                 |}
+                """.trimMargin()
+            )
+        }
+
+        outDir.resolve("com/nuvio/app/features/streams").apply {
+            mkdirs()
+            resolve("CinemaConfig.kt").writeText(
+                """
+                |package com.nuvio.app.features.streams
+                |
+                |internal const val CINEMA_MANIFEST = "${cinemaManifestUrl.get()}"
                 """.trimMargin()
             )
         }
@@ -601,6 +615,7 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
     sentryDsn.set(runtimeConfigValue("SENTRY_DSN"))
     sentryDesktopDsn.set(runtimeConfigValue("SENTRY_DESKTOP_DSN"))
     tmdbApiKey.set(runtimeConfigValue("TMDB_API_KEY"))
+    cinemaManifestUrl.set(runtimeConfigValue("CINEMAOS_MANIFEST_URL"))
     sportsAddonUrl.set(runtimeConfigValue("SPORTS_ADDON_URL"))
     sportsBridgeAddonUrl.set(runtimeConfigValue("SPORTS_BRIDGE_ADDON_URL"))
     sentryEnvironment.set(
