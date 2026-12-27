@@ -78,24 +78,25 @@ internal fun mediaPrefix(status: Int, bytes: ByteArray): Boolean {
 }
 
 internal suspend fun <T> checkedCinemaLinks(links: List<T>, probe: suspend (T) -> Boolean): List<T> {
-    for (batch in links.take(6).chunked(3)) {
-        val working = coroutineScope {
-            batch.map { link ->
-                async {
-                    try {
-                        link.takeIf { withTimeoutOrNull(3500L) { probe(link) } == true }
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        null
-                    }
+    // Probe the first links in a single parallel round and keep every one that answers with real media.
+    // CinemaOS then surfaces many live links (not just the first working few) while staying fast enough
+    // to win auto-play's gather window, so a CinemaOS link plays instead of a slower rival source.
+    return coroutineScope {
+        links.take(CINEMA_PROBE_LIMIT).map { link ->
+            async {
+                try {
+                    link.takeIf { withTimeoutOrNull(3500L) { probe(link) } == true }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
                 }
-            }.awaitAll().filterNotNull()
-        }
-        if (working.isNotEmpty()) return working
+            }
+        }.awaitAll().filterNotNull()
     }
-    return emptyList()
 }
+
+private const val CINEMA_PROBE_LIMIT = 20
 
 private val animePrefix = Regex("^(anime|anilist|mal|myanimelist|anidb)[:/]([0-9]+)(.*)$", RegexOption.IGNORE_CASE)
 
