@@ -11,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import com.nuvio.app.features.discovercalendar.CalendarScreen
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.tmdb.TmdbMetadataService
 import com.nuvio.app.features.details.MetaDetailsScreen
@@ -226,11 +225,7 @@ internal fun DiscoverCalendarDestination(
     navController: NuvioNavigator,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
-    CalendarScreen(
-        onBack = onBack,
-        onOpenMeta = rememberOpenMeta(navController),
-        modifier = Modifier.fillMaxSize(),
-    )
+    ReleaseCalendar(navController = navController, onBack = onBack)
 }
 
 @Composable

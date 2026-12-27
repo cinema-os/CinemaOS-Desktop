@@ -1,5 +1,6 @@
 package com.nuvio.app.features.notifications
 
+import com.nuvio.app.core.deeplink.buildMetaDeepLinkUrl
 import com.nuvio.app.core.time.parseEpisodeReleaseLocalDate
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
@@ -10,6 +11,7 @@ import nuvio.composeapp.generated.resources.notifications_episode_release_body_c
 import nuvio.composeapp.generated.resources.notifications_episode_release_body_code_title
 import nuvio.composeapp.generated.resources.notifications_episode_release_body_generic
 import nuvio.composeapp.generated.resources.notifications_episode_release_body_title
+import nuvio.composeapp.generated.resources.notifications_movie_release_body
 import org.jetbrains.compose.resources.getString
 import kotlin.math.abs
 
@@ -18,11 +20,29 @@ data class EpisodeReleaseNotificationsUiState(
     val isLoading: Boolean = false,
     val permissionGranted: Boolean = false,
     val errorMessage: String? = null,
+    /** Releases the user asked to be reminded of in the calendar. */
+    val reminders: List<ReleaseReminder> = emptyList(),
 )
+
+/** One release picked with the bell in the calendar; [season] and [episode] are empty for a movie. */
+@Serializable
+data class ReleaseReminder(
+    val contentType: String,
+    val contentId: String,
+    val title: String,
+    val releaseDateIso: String,
+    val season: Int? = null,
+    val episode: Int? = null,
+    val episodeTitle: String? = null,
+    val imageUrl: String? = null,
+) {
+    val key: String get() = "$contentType:$contentId:$releaseDateIso"
+}
 
 @Serializable
 internal data class StoredEpisodeReleaseNotificationsPayload(
     val enabled: Boolean = false,
+    val reminders: List<ReleaseReminder> = emptyList(),
 )
 
 internal data class EpisodeReleaseNotificationRequest(
@@ -90,3 +110,39 @@ internal fun buildEpisodeReleaseNotificationBody(
             getString(Res.string.notifications_episode_release_body_generic)
     }
 }
+
+/** What the bell reminders add to [automatic], which already covers the shows the user follows. */
+internal fun reminderRequests(
+    reminders: List<ReleaseReminder>,
+    automatic: List<EpisodeReleaseNotificationRequest>,
+    profileId: Int,
+    todayIsoDate: String,
+    body: (ReleaseReminder) -> String,
+): List<EpisodeReleaseNotificationRequest> {
+    val covered = automatic.map { it.deepLinkUrl to it.releaseDateIso }.toSet()
+    return reminders.filter { it.releaseDateIso >= todayIsoDate }.mapNotNull { reminder ->
+        val deepLinkUrl = buildMetaDeepLinkUrl(type = reminder.contentType, id = reminder.contentId)
+        if ((deepLinkUrl to reminder.releaseDateIso) in covered) return@mapNotNull null
+        EpisodeReleaseNotificationRequest(
+            requestId = buildEpisodeReleaseNotificationId(
+                profileId = profileId,
+                contentType = reminder.contentType,
+                contentId = reminder.contentId,
+                episodeId = reminder.key,
+                releaseDateIso = reminder.releaseDateIso,
+            ),
+            notificationTitle = reminder.title,
+            notificationBody = body(reminder),
+            releaseDateIso = reminder.releaseDateIso,
+            deepLinkUrl = deepLinkUrl,
+            backdropUrl = reminder.imageUrl,
+        )
+    }
+}
+
+internal fun releaseReminderBody(reminder: ReleaseReminder): String =
+    if (reminder.contentType == "movie") {
+        runBlocking { getString(Res.string.notifications_movie_release_body) }
+    } else {
+        buildEpisodeReleaseNotificationBody(reminder.season, reminder.episode, reminder.episodeTitle)
+    }

@@ -382,7 +382,6 @@ internal fun MainAppContent(
     val continueWatchingSettingsTitle = stringResource(Res.string.compose_settings_page_continue_watching)
     val debridSettingsTitle = stringResource(Res.string.compose_settings_page_debrid)
     val downloadsTitle = stringResource(Res.string.compose_settings_root_downloads_title)
-    val discoverCalendarTitle = stringResource(Res.string.discover_calendar_title)
     val myShowsCalendarTitle = stringResource(Res.string.calendar_my_shows_shortcut)
     val calendarTitle = stringResource(Res.string.calendar_title)
     val providersTitle = stringResource(Res.string.providers_row_title)
@@ -1610,7 +1609,6 @@ internal fun MainAppContent(
                                     }
                                 },
                                 onDownloadsClick = { navController.navigate(DownloadsRoute(downloadsTitle)) },
-                                onDiscoverCalendarClick = { navController.navigate(DiscoverCalendarRoute(discoverCalendarTitle)) },
                                 onAnimePosterPlay = if (isDesktop) {
                                     { preview -> navController.openPreview(preview, playOnOpen = true) }
                                 } else null,
