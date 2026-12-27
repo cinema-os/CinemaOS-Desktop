@@ -10,6 +10,7 @@ import nuvio.composeapp.generated.resources.updates_download_failed
 import nuvio.composeapp.generated.resources.updates_download_failed_http
 import nuvio.composeapp.generated.resources.updates_downloaded_file_missing
 import nuvio.composeapp.generated.resources.updates_empty_download_body
+import nuvio.composeapp.generated.resources.updates_install_failed
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.io.FileOutputStream
@@ -17,6 +18,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.security.MessageDigest
 import java.time.Duration
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -27,6 +29,8 @@ import kotlin.system.exitProcess
 private const val desktopUpdaterPreferencesName = "nuvio_updater"
 private const val ignoredTagKey = "ignored_release_tag"
 private const val updateChannelKey = "update_channel"
+private const val checksumsAssetName = "SHA256SUMS.txt"
+private const val installerFailureWaitMs = 700L
 
 private val desktopUpdaterHttpClient: HttpClient = HttpClient.newBuilder()
     .connectTimeout(Duration.ofSeconds(60))
@@ -106,6 +110,7 @@ actual object AppUpdaterPlatform {
             val totalBytes = response.headers().firstValue("Content-Length").orElse(null)
                 ?.toLongOrNull()
                 ?.takeIf { it > 0L }
+            val digest = MessageDigest.getInstance("SHA-256")
             var downloadedBytes = 0L
             try {
                 response.body()?.use { input ->
@@ -115,6 +120,7 @@ actual object AppUpdaterPlatform {
                             val read = input.read(buffer)
                             if (read <= 0) break
                             output.write(buffer, 0, read)
+                            digest.update(buffer, 0, read)
                             downloadedBytes += read.toLong()
                             onProgress(downloadedBytes, totalBytes)
                         }
@@ -123,6 +129,12 @@ actual object AppUpdaterPlatform {
                 } ?: error(runBlocking { getString(Res.string.updates_empty_download_body) })
 
                 if (totalBytes != null && downloadedBytes != totalBytes) {
+                    error(runBlocking { getString(Res.string.updates_download_failed) })
+                }
+
+                val expected = publishedSha256(assetUrl)
+                val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                if (expected != null && expected != actual) {
                     error(runBlocking { getString(Res.string.updates_download_failed) })
                 }
 
@@ -150,6 +162,21 @@ actual object AppUpdaterPlatform {
         scheduleAppExit()
     }
 
+    /** The release's own checksum for this file, or null when that release doesn't list one. */
+    private fun publishedSha256(assetUrl: String): String? {
+        val request = HttpRequest.newBuilder()
+            .uri(URI(assetUrl.substringBeforeLast('/') + "/$checksumsAssetName"))
+            .timeout(Duration.ofSeconds(30))
+            .GET()
+            .build()
+        val response = desktopUpdaterHttpClient.send(request, HttpResponse.BodyHandlers.ofString())
+        if (response.statusCode() == 404) return null
+        if (response.statusCode() !in 200..299) {
+            error(runBlocking { getString(Res.string.updates_download_failed_http, response.statusCode()) })
+        }
+        return sha256FromSums(response.body(), URI(assetUrl).path.substringAfterLast('/'))
+    }
+
     private fun updatesDir(): File =
         File(DesktopStorage.rootDir.resolve("updates").also { it.createDirectories() }.toUri())
 
@@ -173,16 +200,28 @@ actual object AppUpdaterPlatform {
             )
             DesktopUpdaterOs.UNKNOWN -> error("Desktop updates are not supported on this operating system.")
         }
-        ProcessBuilder(command).start()
+        val installer = ProcessBuilder(command).start()
+        // An installer that gives up at once must not take the app down with it.
+        if (installer.waitFor(installerFailureWaitMs, TimeUnit.MILLISECONDS) && installer.exitValue() != 0) {
+            error(runBlocking { getString(Res.string.updates_install_failed) })
+        }
     }
 
     private fun scheduleAppExit() {
         thread(name = "nuvio-updater-exit", isDaemon = true) {
-            Thread.sleep(500)
+            com.nuvio.app.desktopSingleInstance.release()
+            Thread.sleep(100)
             exitProcess(0)
         }
     }
 }
+
+/** Finds [fileName] in the text that sha256sum writes: "<hash>  <name>", one file per line. */
+internal fun sha256FromSums(sums: String, fileName: String): String? = sums.lineSequence()
+    .map { it.trim().split(Regex("\\s+\\*?"), limit = 2) }
+    .firstOrNull { it.size == 2 && it[1] == fileName }
+    ?.first()
+    ?.lowercase(Locale.ROOT)
 
 private enum class DesktopUpdaterOs {
     WINDOWS,

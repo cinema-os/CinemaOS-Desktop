@@ -239,4 +239,17 @@ class LinuxUpdateInstallTest {
             name = name,
             downloadUrl = "https://example.test/$name",
         )
+
+    @Test
+    fun `finds the published checksum of the downloaded file`() {
+        val sums = """
+            AA11  CinemaOS-macOS-arm64-1.0.24.dmg
+            bb22 *CinemaOS-Windows-x64-1.0.24.msi
+        """.trimIndent()
+
+        assertEquals("aa11", sha256FromSums(sums, "CinemaOS-macOS-arm64-1.0.24.dmg"))
+        assertEquals("bb22", sha256FromSums(sums, "CinemaOS-Windows-x64-1.0.24.msi"))
+        assertEquals(null, sha256FromSums(sums, "CinemaOS-Windows-x64-1.0.23.msi"))
+        assertEquals(null, sha256FromSums("", "anything"))
+    }
 }
