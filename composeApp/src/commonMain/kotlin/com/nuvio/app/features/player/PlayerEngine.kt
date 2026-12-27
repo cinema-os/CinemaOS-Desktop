@@ -133,6 +133,14 @@ data class PlayerControlInfoSection(
     val items: List<PlayerControlInfoItem> = emptyList(),
 )
 
+data class PlayerSubtitleImportControls(
+    val titleLabel: String = "Your own subtitle file",
+    val buttonLabel: String = "Import",
+    val errorLabel: String = "",
+    val failed: Boolean = false,
+)
+
+/** Close to the JVM's limit of 255 constructor slots: group new fields in a class of their own. */
 data class PlayerControlsState(
     val title: String = "",
     val episodeText: String = "",
@@ -244,10 +252,7 @@ data class PlayerControlsState(
     val doneLabel: String = "Done",
     val fontRemoveLabel: String = "Remove {name}",
     val subtitleFontImportFailed: Boolean = false,
-    val subtitleImportTitleLabel: String = "Your own subtitle file",
-    val subtitleImportLabel: String = "Import",
-    val subtitleImportError: String = "",
-    val subtitleImportFailed: Boolean = false,
+    val subtitleImport: PlayerSubtitleImportControls = PlayerSubtitleImportControls(),
     val shadowLabel: String = "Drop shadow",
     val shadowOpacityLabel: String = "Shadow opacity",
     val shadowSizeLabel: String = "Shadow size",
