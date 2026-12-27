@@ -47,9 +47,7 @@ import nuvio.composeapp.generated.resources.settings_continue_watching_click_act
 import nuvio.composeapp.generated.resources.settings_continue_watching_click_action_title
 import nuvio.composeapp.generated.resources.settings_continue_watching_resume_prompt_description
 import nuvio.composeapp.generated.resources.settings_continue_watching_resume_prompt_title
-import nuvio.composeapp.generated.resources.settings_continue_watching_blur_calendar_title
 import nuvio.composeapp.generated.resources.settings_continue_watching_blur_next_up_description
-import nuvio.composeapp.generated.resources.settings_continue_watching_calendar_only_description
 import nuvio.composeapp.generated.resources.settings_continue_watching_blur_next_up_title
 import nuvio.composeapp.generated.resources.settings_continue_watching_show_unaired_next_up_description
 import nuvio.composeapp.generated.resources.settings_continue_watching_show_unaired_next_up_title
@@ -75,7 +73,6 @@ import nuvio.composeapp.generated.resources.settings_continue_watching_style_wid
 import nuvio.composeapp.generated.resources.settings_continue_watching_style_wide_description
 import nuvio.composeapp.generated.resources.settings_continue_watching_up_next_description
 import nuvio.composeapp.generated.resources.settings_continue_watching_up_next_title
-import nuvio.composeapp.generated.resources.settings_continue_watching_use_episode_thumbnails_calendar_title
 import nuvio.composeapp.generated.resources.settings_continue_watching_use_episode_thumbnails_description
 import nuvio.composeapp.generated.resources.settings_continue_watching_show_premieres_description
 import nuvio.composeapp.generated.resources.settings_continue_watching_show_premieres_title
@@ -131,27 +128,18 @@ internal fun LazyListScope.continueWatchingSettingsContent(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                // Poster cards show no episode thumbnails.
                 val episodeThumbnailsApply = style != ContinueWatchingSectionStyle.Poster
-                SettingsSwitchRow(
-                    title = stringResource(
-                        if (episodeThumbnailsApply) {
-                            Res.string.settings_continue_watching_use_episode_thumbnails_title
-                        } else {
-                            Res.string.settings_continue_watching_use_episode_thumbnails_calendar_title
-                        },
-                    ),
-                    description = stringResource(
-                        if (episodeThumbnailsApply) {
-                            Res.string.settings_continue_watching_use_episode_thumbnails_description
-                        } else {
-                            Res.string.settings_continue_watching_calendar_only_description
-                        },
-                    ),
-                    checked = useEpisodeThumbnails,
-                    isTablet = isTablet,
-                    onCheckedChange = ContinueWatchingPreferencesRepository::setUseEpisodeThumbnails,
-                )
-                SettingsGroupDivider(isTablet = isTablet)
+                if (episodeThumbnailsApply) {
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_continue_watching_use_episode_thumbnails_title),
+                        description = stringResource(Res.string.settings_continue_watching_use_episode_thumbnails_description),
+                        checked = useEpisodeThumbnails,
+                        isTablet = isTablet,
+                        onCheckedChange = ContinueWatchingPreferencesRepository::setUseEpisodeThumbnails,
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                }
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_continue_watching_up_next_title),
                     description = stringResource(Res.string.settings_continue_watching_up_next_description),
@@ -175,23 +163,11 @@ internal fun LazyListScope.continueWatchingSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = ContinueWatchingPreferencesRepository::setShowPremieresInCw,
                 )
-                if (useEpisodeThumbnails) {
+                if (episodeThumbnailsApply && useEpisodeThumbnails) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
-                        title = stringResource(
-                            if (episodeThumbnailsApply) {
-                                Res.string.settings_continue_watching_blur_next_up_title
-                            } else {
-                                Res.string.settings_continue_watching_blur_calendar_title
-                            },
-                        ),
-                        description = stringResource(
-                            if (episodeThumbnailsApply) {
-                                Res.string.settings_continue_watching_blur_next_up_description
-                            } else {
-                                Res.string.settings_continue_watching_calendar_only_description
-                            },
-                        ),
+                        title = stringResource(Res.string.settings_continue_watching_blur_next_up_title),
+                        description = stringResource(Res.string.settings_continue_watching_blur_next_up_description),
                         checked = blurNextUp,
                         isTablet = isTablet,
                         onCheckedChange = ContinueWatchingPreferencesRepository::setBlurNextUp,
