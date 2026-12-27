@@ -34,7 +34,12 @@ object SimklWatchedSyncAdapter : TrackingWatchedProvider {
             intent = TrackingRefreshIntent.AUTOMATIC,
             origin = SimklRefreshOrigin.WATCHED_ITEMS,
         )
-        val snapshot = SimklSyncRepository.state.value.snapshot
+        val state = SimklSyncRepository.state.value
+        val snapshot = state.snapshot
+        // Never synced and the first try failed: an empty list would clear every tick.
+        if (snapshot.lastCheckedAtEpochMs == null && state.errorMessage != null) {
+            throw IllegalStateException("Simkl could not be loaded; keeping the watched marks")
+        }
         val projection = snapshot.toSimklWatchedProjection()
         SimklWatchDiagnostics.logProjection(
             stage = "items-pull",

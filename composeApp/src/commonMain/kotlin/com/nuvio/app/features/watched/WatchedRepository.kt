@@ -797,6 +797,20 @@ object WatchedRepository {
         markWatched(items = items, trackerHistorySync = WatchedTrackerHistorySync.Skip, syncRemote = false)
     }
 
+    /**
+     * Adds marks for things finished on another device or on the website, with the time they were
+     * finished. Marks that are already here stay as they are.
+     */
+    internal fun markWatchedFromCloud(items: Collection<WatchedItem>) {
+        val missing = items.filterNot { isWatched(it.id, it.type, it.season, it.episode) }
+        markWatched(
+            items = missing,
+            trackerHistorySync = WatchedTrackerHistorySync.Skip,
+            syncRemote = false,
+            keepTimestamps = true,
+        )
+    }
+
     internal fun unmarkWatchedLocally(items: Collection<WatchedItem>) {
         unmarkWatched(items = items, syncRemote = false)
     }
@@ -805,13 +819,18 @@ object WatchedRepository {
         items: Collection<WatchedItem>,
         trackerHistorySync: WatchedTrackerHistorySync,
         syncRemote: Boolean = true,
+        keepTimestamps: Boolean = false,
     ) {
         ensureLoaded()
         if (items.isEmpty()) return
         val source = activeSource
         val markedAt = WatchedClock.nowEpochMs()
         val timestampedItems = items.map { watchedItem ->
-            watchedItem.copy(markedAtEpochMs = markedAt)
+            if (keepTimestamps && watchedItem.markedAtEpochMs > 0L) {
+                watchedItem
+            } else {
+                watchedItem.copy(markedAtEpochMs = markedAt)
+            }
         }
         itemsStore.update { nuvioItems, providerItems, dirtyNuvioKeys, dirtyProviderKeys ->
             val targetItems = source.providerId

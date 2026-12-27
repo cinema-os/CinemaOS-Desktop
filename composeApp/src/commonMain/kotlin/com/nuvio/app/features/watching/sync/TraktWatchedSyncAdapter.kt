@@ -58,10 +58,9 @@ object TraktWatchedSyncAdapter : TrackingWatchedProvider {
         profileId: Int,
         pageSize: Int,
     ): List<WatchedItem> {
-        val headers = TraktAuthRepository.authorizedHeaders() ?: run {
-            setExtraWatchedKeys(profileId, emptySet())
-            return emptyList()
-        }
+        // An empty list would read as "nothing watched" and clear every tick, so fail instead.
+        val headers = TraktAuthRepository.authorizedHeaders()
+            ?: throw IllegalStateException("Trakt sign-in could not be renewed; keeping the watched marks")
 
         val (movieItems, showItems) = coroutineScope {
             val movies = async { fetchWatchedMoviePages(headers) }

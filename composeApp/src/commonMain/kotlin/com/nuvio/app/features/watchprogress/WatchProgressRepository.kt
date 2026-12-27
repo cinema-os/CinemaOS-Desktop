@@ -1190,13 +1190,16 @@ object WatchProgressRepository {
     fun applyExternalProgress(entries: List<WatchProgressEntry>) {
         ensureLoaded()
         var changed = false
+        val replacedCompleted = mutableListOf<WatchProgressEntry>()
         entries.forEach { candidate ->
             val entry = localEntriesSnapshot().resolveIdentityForUpsert(candidate)
             val existing = localEntry(entry.resolvedProgressKey())
             if (existing != null && existing.lastUpdatedEpochMs >= entry.lastUpdatedEpochMs) return@forEach
+            if (existing?.isEffectivelyCompleted == true && !entry.isEffectivelyCompleted) replacedCompleted += existing
             upsertLocalEntry(entry)
             changed = true
         }
+        WatchingActions.keepWatchedMarks(replacedCompleted)
         if (changed) {
             publish()
             persist()
@@ -1222,6 +1225,8 @@ object WatchProgressRepository {
                     (entry.seasonNumber == seasonNumber && entry.episodeNumber == episodeNumber))
         }
         if (toRemove.isEmpty()) return
+        // Leaving Continue Watching elsewhere is not the same as "not watched": keep the ticks.
+        WatchingActions.keepWatchedMarks(toRemove.filter { it.isEffectivelyCompleted })
         toRemove.forEach { removeLocalEntry(it.resolvedProgressKey()) }
         publish()
         persist()

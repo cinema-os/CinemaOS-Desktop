@@ -161,16 +161,7 @@ object WatchingActions {
     fun onProgressEntryUpdated(entry: WatchProgressEntry, syncRemote: Boolean = true) {
         if (!entry.isCompleted) return
 
-        val watchedItem = WatchedItem(
-            id = entry.parentMetaId,
-            type = entry.parentMetaType,
-            name = entry.title,
-            poster = entry.poster,
-            season = entry.seasonNumber,
-            episode = entry.episodeNumber,
-            markedAtEpochMs = entry.lastUpdatedEpochMs,
-        )
-        WatchedRepository.markWatchedFromPlaybackCompletion(watchedItem, syncRemote = syncRemote)
+        WatchedRepository.markWatchedFromPlaybackCompletion(entry.toCompletedWatchedItem(), syncRemote = syncRemote)
 
         if (!syncRemote || !entry.isEpisode) return
         actionScope.launch {
@@ -183,6 +174,12 @@ object WatchingActions {
 
             reconcileSeriesWatchedState(meta = meta)
         }
+    }
+
+    /** Gives finished entries a watched mark of their own, so later progress changes can't untick them. */
+    internal fun keepWatchedMarks(completed: Collection<WatchProgressEntry>) {
+        if (completed.isEmpty()) return
+        WatchedRepository.markWatchedFromCloud(completed.map(WatchProgressEntry::toCompletedWatchedItem))
     }
 
     fun markContinueWatchingWatched(item: ContinueWatchingItem) {
@@ -222,6 +219,17 @@ object WatchingActions {
         reconcileSeriesWatchedState(meta)
     }
 }
+
+private fun WatchProgressEntry.toCompletedWatchedItem(): WatchedItem =
+    WatchedItem(
+        id = parentMetaId,
+        type = parentMetaType,
+        name = title,
+        poster = poster,
+        season = seasonNumber,
+        episode = episodeNumber,
+        markedAtEpochMs = lastUpdatedEpochMs,
+    )
 
 /** Cloud files have no catalog entry to track, and unreleased episodes cannot be watched yet. */
 internal fun ContinueWatchingItem.canMarkWatched(

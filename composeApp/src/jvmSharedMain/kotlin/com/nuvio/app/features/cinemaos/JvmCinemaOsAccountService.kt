@@ -7,6 +7,7 @@ import com.nuvio.app.features.profiles.MAX_PROFILES
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.servers.ServerItemRef
 import com.nuvio.app.features.tmdb.TmdbService
+import com.nuvio.app.features.watching.application.WatchingActions
 import com.nuvio.app.features.watchprogress.WatchProgressEntry
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import kotlinx.coroutines.CoroutineScope
@@ -211,6 +212,8 @@ open class JvmCinemaOsAccountService internal constructor(
                 .remove(K_LAST_SYNC)
             for (index in 1..MAX_PROFILES) {
                 edit.remove(profileKey(K_SYNCED_HISTORY, index))
+                edit.remove(profileKey(K_TICKED_HISTORY, index))
+                edit.remove(profileKey(K_FULL_HISTORY_AT, index))
                 edit.remove(profileKey(K_SYNCED_WATCHLIST, index))
             }
             edit.apply()
@@ -322,16 +325,17 @@ open class JvmCinemaOsAccountService internal constructor(
         val uid = stored?.uid ?: return
         val profileIndex = activeProfileIndex()
         val profileId = profileIndex.toString()
-        val (arr, _) = getJsonArray("/api/watch-history") ?: throw IOException("history not loaded")
+        val (rows, fullView) = loadHistoryRows(profileIndex)
         val pendingIds = pendingDocIds("/api/watch-history", uid)
         val previous = loadMap(profileKey(K_SYNCED_HISTORY, profileIndex))
-        val fullView = arr.length() < HISTORY_PAGE_LIMIT
         val owners: MutableMap<String, String> =
             if (fullView) LinkedHashMap() else LinkedHashMap(loadMap(K_HISTORY_OWNERS))
         val newSynced = LinkedHashMap<String, String>()
+        // docId -> time of the finished row that already got its tick, so an untick here stays unticked.
+        val ticked = LinkedHashMap(loadMap(profileKey(K_TICKED_HISTORY, profileIndex)))
+        val ticks = mutableListOf<WatchProgressEntry>()
         val entries = mutableListOf<WatchProgressEntry>()
-        for (i in 0 until arr.length()) {
-            val o = arr.optJSONObject(i) ?: continue
+        for (o in rows) {
             val idStr = o.opt("id")?.toString()?.takeIf { it.isNotBlank() && it != "null" } ?: continue
             val mediaType = o.optString("media_type", "movie")
             val isSeries = mediaType == "tv"
@@ -353,7 +357,7 @@ open class JvmCinemaOsAccountService internal constructor(
             val watchedAt = toMs(o.opt("watchedAt")).takeIf { it > 0L } ?: System.currentTimeMillis()
             val videoId = if (isSeries && season != null && episode != null) "$contentId:$season:$episode" else contentId
             val parentType = if (isSeries) "series" else "movie"
-            entries += WatchProgressEntry(
+            val entry = WatchProgressEntry(
                 contentType = parentType,
                 parentMetaId = contentId,
                 parentMetaType = parentType,
@@ -366,14 +370,21 @@ open class JvmCinemaOsAccountService internal constructor(
                 durationMs = durationMs,
                 lastUpdatedEpochMs = watchedAt,
             )
+            entries += entry
+            if (entry.isEffectivelyCompleted && watchedAt > (ticked[docId]?.toLongOrNull() ?: 0L)) {
+                ticks += entry
+                ticked[docId] = watchedAt.toString()
+            }
         }
         synchronized(queueLock) { saveMap(K_HISTORY_OWNERS, owners) }
         // The user switched profile mid-pull: these rows belong to the previous profile.
         if (activeProfileIndex() != profileIndex) return
         // applyExternalProgress keeps whichever side is newer and never pushes back.
         if (entries.isNotEmpty()) WatchProgressRepository.applyExternalProgress(entries)
+        // Finished episodes get a watched mark of their own, which no later sync takes away.
+        WatchingActions.keepWatchedMarks(ticks)
         // Rows pulled earlier that are gone from the cloud (and have no pending write) were deleted
-        // elsewhere. The server returns at most 100 rows, so only trust a full view.
+        // elsewhere, so they leave Continue Watching here too. Only trust a full view.
         if (fullView) {
             for ((docId, contentId) in previous) {
                 // Still in the cloud but now owned by another profile: keep this profile's local copy.
@@ -382,8 +393,34 @@ open class JvmCinemaOsAccountService internal constructor(
                 if (type == "tv" && (season == null || episode == null)) continue
                 WatchProgressRepository.removeExternalProgress(contentId, season, episode)
             }
+            ticked.keys.retainAll(newSynced.keys)
+            prefs.edit().putLong(profileKey(K_FULL_HISTORY_AT, profileIndex), System.currentTimeMillis()).apply()
         }
-        saveMap(profileKey(K_SYNCED_HISTORY, profileIndex), newSynced)
+        saveMap(profileKey(K_TICKED_HISTORY, profileIndex), ticked)
+        saveMap(profileKey(K_SYNCED_HISTORY, profileIndex), if (fullView) newSynced else previous + newSynced)
+    }
+
+    /**
+     * History rows, newest first, and whether that is all of them. The first page holds everything
+     * that changed lately; the older pages are read once a day, and only when the server offers them.
+     */
+    private suspend fun loadHistoryRows(profileIndex: Int): Pair<List<JSONObject>, Boolean> {
+        val (first, firstNext) = getJsonArray("/api/watch-history") ?: throw IOException("history not loaded")
+        val rows = ArrayList<JSONObject>()
+        fun add(page: JSONArray) { for (i in 0 until page.length()) page.optJSONObject(i)?.let { rows += it } }
+        add(first)
+        var next = firstNext ?: return rows to (first.length() < HISTORY_PAGE_LIMIT)
+        val lastFull = prefs.getLong(profileKey(K_FULL_HISTORY_AT, profileIndex), 0L)
+        if (System.currentTimeMillis() - lastFull < FULL_HISTORY_INTERVAL_MS) return rows to false
+        repeat(HISTORY_MAX_PAGES) {
+            // A page that fails to load makes the view incomplete, never "the rest was deleted".
+            val (page, following) = getJsonArray("/api/watch-history?offset=$next") ?: return rows to false
+            add(page)
+            if (following == null) return rows to true
+            if (following <= next) return rows to false
+            next = following
+        }
+        return rows to false
     }
 
     /** Splits "<uid>_<type>_<id>[_s<n>][_e<n>]" into (type, season, episode). */
@@ -769,6 +806,10 @@ open class JvmCinemaOsAccountService internal constructor(
         const val PUSH_INTERVAL_MS = 60_000L
         const val PERIODIC_SYNC_MS = 10 * 60_000L
         const val HISTORY_PAGE_LIMIT = 100
+        const val HISTORY_MAX_PAGES = 50
+        const val FULL_HISTORY_INTERVAL_MS = 24 * 60 * 60_000L
+        const val K_FULL_HISTORY_AT = "full_history_at"
+        const val K_TICKED_HISTORY = "ticked_history_docs"
         const val K_LAST_SYNC = "last_sync_at"
         const val K_QUEUE = "pending_writes"
         const val K_SYNCED_HISTORY = "synced_history_docs"
