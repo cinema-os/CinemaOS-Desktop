@@ -48,6 +48,8 @@ import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.settings.AppIconRepository
 import com.nuvio.app.features.settings.applyDesktopRendererPreference
 import com.nuvio.app.features.settings.transparentPreviewResource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import java.awt.Desktop
 import javax.imageio.ImageIO
 import java.awt.Color as AwtColor
@@ -176,9 +178,11 @@ fun main(args: Array<String>) {
                 // coordinates aren't a meaningful "windowed position" to restore later.
                 snapshotFlow {
                     if (windowState.isMinimized) null else Triple(windowState.placement, windowState.position, windowState.size)
-                }.collect { geometry ->
-                    val (placement, position, size) = geometry ?: return@collect
-                    if (fullscreenController.isFullscreen(window, windowState)) return@collect
+                }.collectLatest { geometry ->
+                    // Save once the window stops moving, not on every step of a drag.
+                    delay(300)
+                    val (placement, position, size) = geometry ?: return@collectLatest
+                    if (fullscreenController.isFullscreen(window, windowState)) return@collectLatest
                     if (restoresMaximizedWindowPlacement) {
                         DesktopWindowModeStorage.saveWasMaximized(placement == WindowPlacement.Maximized)
                     }

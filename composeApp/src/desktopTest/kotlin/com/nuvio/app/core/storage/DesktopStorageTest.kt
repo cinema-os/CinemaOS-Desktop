@@ -31,4 +31,25 @@ class DesktopStorageTest {
             Files.deleteIfExists(directory)
         }
     }
+
+    @Test
+    fun a_failed_save_keeps_the_last_good_file() {
+        val directory = Files.createTempDirectory("desktop-storage-test")
+        val file = directory.resolve("preferences.properties")
+        val pending = directory.resolve("preferences.properties.tmp")
+        try {
+            DesktopStorage.Store(file).putString("key", "value")
+            // A directory in the way makes the next save fail before it is swapped in.
+            Files.createDirectory(pending)
+            runCatching { DesktopStorage.Store(file).putString("key", "lost") }
+
+            assertEquals("value", DesktopStorage.Store(file).getString("key"))
+
+            Files.delete(pending)
+            DesktopStorage.Store(file).putString("key", "updated")
+            assertEquals("updated", DesktopStorage.Store(file).getString("key"))
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
 }

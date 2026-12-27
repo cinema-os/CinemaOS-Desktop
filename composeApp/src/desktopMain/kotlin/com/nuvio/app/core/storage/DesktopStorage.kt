@@ -2,9 +2,11 @@ package com.nuvio.app.core.storage
 
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.nio.file.StandardCopyOption
 import java.util.Comparator
 import java.util.Locale
 import java.util.Properties
@@ -191,8 +193,16 @@ internal object DesktopStorage {
 
         private fun persist() {
             Files.createDirectories(file.parent)
-            Files.newOutputStream(file).use { output ->
+            // Written beside the real file and swapped in whole, so a crash or a full disk
+            // half way through can't leave an empty settings file behind.
+            val pending = file.resolveSibling("${file.fileName}.tmp")
+            Files.newOutputStream(pending).use { output ->
                 properties.store(output, "CinemaOS desktop preferences")
+            }
+            try {
+                Files.move(pending, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } catch (_: IOException) {
+                Files.move(pending, file, StandardCopyOption.REPLACE_EXISTING)
             }
         }
     }
