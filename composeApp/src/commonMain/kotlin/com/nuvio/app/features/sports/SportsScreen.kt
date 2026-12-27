@@ -268,6 +268,7 @@ fun SportsScreen(
     suspend fun loadMoreLiveTv() {
         val skip = liveTvNextSkip ?: return
         if (liveTvLoadingMore) return
+        val queryAtStart = liveTvQuery
         liveTvLoadingMore = true
         try {
             val page = fetchCatalogPage(
@@ -278,6 +279,8 @@ fun SportsScreen(
                 skip = skip,
                 maxItems = LIVE_TV_PAGE_ITEMS,
             )
+            // The search changed while this page was loading: it belongs to the old list.
+            if (liveTvQuery != queryAtStart) return
             val known = liveTvItems.mapTo(HashSet()) { it.stableKey() }
             val fresh = page.items.filter { known.add(it.stableKey()) }
             liveTvItems = liveTvItems + fresh
@@ -286,7 +289,7 @@ fun SportsScreen(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
-            liveTvNextSkip = null
+            if (liveTvQuery == queryAtStart) liveTvNextSkip = null
         } finally {
             liveTvLoadingMore = false
         }
