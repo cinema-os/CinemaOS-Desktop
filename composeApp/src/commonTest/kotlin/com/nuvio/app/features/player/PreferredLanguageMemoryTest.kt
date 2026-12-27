@@ -9,7 +9,7 @@ class PreferredLanguageMemoryTest {
     fun trackCodesBecomeTheCodeUsedInSettings() {
         assertEquals("hi", trackLanguageToRemember("hin"))
         assertEquals("en", trackLanguageToRemember("en-US"))
-        assertEquals("pt-br", trackLanguageToRemember("pt-BR"))
+        assertEquals("pt-BR", trackLanguageToRemember("pt-BR"))
     }
 
     @Test

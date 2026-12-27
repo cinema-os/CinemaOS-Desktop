@@ -51,7 +51,8 @@ internal object PreferredLanguageMemory {
 /** The code to store for a picked track, or null when the track names no real language ("und", "mul", empty). */
 internal fun trackLanguageToRemember(language: String?): String? {
     val normalized = normalizeLanguageCode(language) ?: return null
-    val known = AvailableLanguageOptions.map { it.code }
-    // "en-us" is not on the list, "en" is.
-    return listOf(normalized, normalized.substringBefore('-')).firstOrNull { it in known }
+    // The list writes some codes in mixed case ("pt-BR"). "en-us" is not on it, "en" is.
+    return listOf(normalized, normalized.substringBefore('-')).firstNotNullOfOrNull { code ->
+        AvailableLanguageOptions.firstOrNull { it.code.equals(code, ignoreCase = true) }?.code
+    }
 }
