@@ -56,7 +56,6 @@ import nuvio.composeapp.generated.resources.streams_refresh
 import org.jetbrains.compose.resources.stringResource
 
 private const val ALL_LANGUAGES = ""
-private val SourceQualityFilters = listOf(null, "4K", "1080p", "720p")
 private val SourceGroupColors = listOf(
     Color(0xFFFF5A5F), Color(0xFF4DA3FF), Color(0xFFB98CFF), Color(0xFF3DD6C6), Color(0xFFFFB347),
 )
@@ -145,16 +144,22 @@ fun PlayerSourcesPanel(
         }
     }
 
-    val shownState = remember(streamsUiState, showLanguages, language, quality) {
+    // "All" plus every quality the loaded links have.
+    val qualities = remember(allLinks) {
+        listOf(null) + sourceQualityFilters(allLinks.map { it.parsedInfo().qualityHeight })
+    }
+    val activeQuality = quality.takeIf { it in qualities }
+
+    val shownState = remember(streamsUiState, showLanguages, language, activeQuality) {
         val byLanguage = if (showLanguages) {
             streamsUiState.copy(selectedFilter = null).withLanguageFilter(language.takeIf { it != ALL_LANGUAGES })
         } else {
             streamsUiState
         }
-        val wanted = quality ?: return@remember byLanguage
+        val wanted = activeQuality ?: return@remember byLanguage
         byLanguage.copy(
             groups = byLanguage.groups.map { group ->
-                group.copy(streams = group.streams.filter { it.parsedInfo().qualityLabel == wanted })
+                group.copy(streams = group.streams.filter { sourceQualityFilterLabel(it.parsedInfo().qualityHeight) == wanted })
             },
         )
     }
@@ -275,11 +280,13 @@ fun PlayerSourcesPanel(
                             onSelected = { languageView = it == 0 },
                         )
                     }
-                    SourceSegments(
-                        labels = SourceQualityFilters.map { it ?: allLabel },
-                        selected = SourceQualityFilters.indexOf(quality),
-                        onSelected = { quality = SourceQualityFilters[it] },
-                    )
+                    if (qualities.size > 2) {
+                        SourceSegments(
+                            labels = qualities.map { it ?: allLabel },
+                            selected = qualities.indexOf(activeQuality),
+                            onSelected = { quality = qualities[it] },
+                        )
+                    }
                 }
 
                 Row(modifier = Modifier.weight(1f).fillMaxWidth()) {

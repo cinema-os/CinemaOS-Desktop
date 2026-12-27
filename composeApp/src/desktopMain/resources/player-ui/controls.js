@@ -2253,6 +2253,23 @@ const renderSourceSegments = (container, options, selected, onSelect) => {
   });
 };
 
+const sourceQualityHeight = item => (item.quality === "4K" ? 2160 : (parseInt(item.quality, 10) || 0));
+
+// The quality choice a link belongs to, the same classes as the Quality panel.
+const sourceQualityGroup = item => {
+  const height = sourceQualityHeight(item);
+  if (height <= 0) return "Auto";
+  if (height >= 2160) return "4K";
+  const step = [1440, 1080, 720, 480].find(value => height >= value);
+  return step ? `${step}p` : "SD";
+};
+
+const sourceQualityOrder = ["4K", "1440p", "1080p", "720p", "480p", "SD", "Auto"];
+const sourceQualitiesOf = items => {
+  const present = new Set(items.map(sourceQualityGroup));
+  return sourceQualityOrder.filter(quality => present.has(quality));
+};
+
 // Opens the Sources panel on the group of the link that is playing.
 const openSourcesPanel = () => {
   const current = normalizeItems(state.sourceItems).find(item => item.isCurrent);
@@ -2287,9 +2304,13 @@ const renderSourceModal = (modalOpened = false) => {
     sourceView = value;
     rerender();
   });
+  // One choice per quality the loaded links have, best first.
+  const qualities = sourceQualitiesOf(all);
+  if (sourceQuality && !qualities.includes(sourceQuality)) sourceQuality = "";
+  sourceQualitySegments.hidden = qualities.length < 2;
   renderSourceSegments(
     sourceQualitySegments,
-    [["", state.allFilterLabel || "All"], ["4K", "4K"], ["1080p", "1080p"], ["720p", "720p"]],
+    [["", state.allFilterLabel || "All"], ...qualities.map(quality => [quality, quality])],
     sourceQuality,
     value => {
       sourceQuality = value;
@@ -2362,7 +2383,7 @@ const renderSourceModal = (modalOpened = false) => {
     items = items.filter(item => String(item.filterId || "") === sourceFilterId);
   }
   if (sourceQuality) {
-    items = items.filter(item => item.quality === sourceQuality);
+    items = items.filter(item => sourceQualityGroup(item) === sourceQuality);
   }
   shownSourceLanguage = byLanguage ? language : "";
   // The link that is playing goes first.

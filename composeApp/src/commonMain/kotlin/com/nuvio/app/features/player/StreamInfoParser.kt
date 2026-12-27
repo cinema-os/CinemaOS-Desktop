@@ -240,6 +240,20 @@ internal fun qualityBucketOf(height: Int): Int = when {
     else -> 0
 }
 
+/** Label of the quality filter a source row belongs to; links that name no resolution are "Auto". */
+internal fun sourceQualityFilterLabel(qualityHeight: Int): String =
+    if (qualityHeight <= 0) SOURCE_QUALITY_AUTO else qualityBucketLabel(qualityBucketOf(qualityHeight))
+
+internal const val SOURCE_QUALITY_AUTO = "Auto"
+
+/** The quality filters that match at least one link, best first and "Auto" last. */
+internal fun sourceQualityFilters(qualityHeights: List<Int>): List<String> =
+    qualityHeights
+        .map { if (it <= 0) -1 else qualityBucketOf(it) }
+        .distinct()
+        .sortedDescending()
+        .map { if (it < 0) SOURCE_QUALITY_AUTO else qualityBucketLabel(it) }
+
 /** Short tile label for a resolution class, the same style the source rows use. */
 internal fun qualityBucketLabel(bucket: Int): String = when (bucket) {
     2160 -> "4K"
