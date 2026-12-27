@@ -11,11 +11,12 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.security.SecureRandom
 import java.time.Duration
 import java.util.Base64
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Local HLS proxy for links whose segments are MPEG-TS disguised as images (anime CDNs put a fake
@@ -30,8 +31,13 @@ internal object DesktopHlsProxy {
         .followRedirects(HttpClient.Redirect.NORMAL)
         .connectTimeout(Duration.ofSeconds(12))
         .build()
-    private val sessions = ConcurrentHashMap<String, Map<String, String>>()
-    private val counter = AtomicLong()
+    /** Headers per wrapped stream; the oldest go first, so the one playing now stays. */
+    private val sessions: MutableMap<String, Map<String, String>> = Collections.synchronizedMap(
+        object : LinkedHashMap<String, Map<String, String>>() {
+            override fun removeEldestEntry(eldest: Map.Entry<String, Map<String, String>>): Boolean = size > 64
+        },
+    )
+    private val random = SecureRandom()
     /** Segment order per session, so the proxy can fetch the next segments ahead of mpv. */
     private val segmentOrder = ConcurrentHashMap<String, List<String>>()
     /** Segments being fetched ahead (url -> body). Small: a few segments per playing stream. */
@@ -126,7 +132,7 @@ internal object DesktopHlsProxy {
             }
         }
         out.append(best.inf).append('\n').append(base.resolve(best.uri)).append('\n')
-        val id = "v" + counter.incrementAndGet().toString(36)
+        val id = newId()
         trimmedMasters[id] = out.toString()
         if (trimmedMasters.size > 32) trimmedMasters.keys.take(trimmedMasters.size - 32).forEach { trimmedMasters.remove(it) }
         log.i { "HLS: ${best.height}p of ${variants.size} variants, groups=${wantedGroups.size}" }
@@ -157,11 +163,13 @@ internal object DesktopHlsProxy {
 
     /** Returns a loopback URL that serves [url] through the proxy with [headers]. */
     fun wrap(url: String, headers: Map<String, String>): String {
-        val id = counter.incrementAndGet().toString(36)
+        val id = newId()
         sessions[id] = headers
-        if (sessions.size > 64) sessions.keys.take(sessions.size - 64).forEach { sessions.remove(it) }
         return "http://127.0.0.1:${port()}/m/$id/${enc(url)}.m3u8"
     }
+
+    /** Not guessable, so another program or a web page on this computer can't use the proxy. */
+    private fun newId(): String = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it) }
 
     private fun enc(url: String) = Base64.getUrlEncoder().withoutPadding().encodeToString(url.toByteArray())
     private fun dec(token: String) = String(Base64.getUrlDecoder().decode(token.substringBefore('.')))
@@ -187,7 +195,7 @@ internal object DesktopHlsProxy {
             val body = trimmedMasters[parts[1]] ?: return respond(out, 404, "text/plain", ByteArray(0))
             return respond(out, 200, "application/vnd.apple.mpegurl", body.toByteArray())
         }
-        val headers = sessions[parts[1]] ?: emptyMap()
+        val headers = sessions[parts[1]] ?: return respond(out, 404, "text/plain", ByteArray(0))
         val target = runCatching { dec(parts[2]) }.getOrNull() ?: return respond(out, 400, "text/plain", ByteArray(0))
         if (kind == "s") {
             prefetchAfter(parts[1], target, headers)
@@ -328,7 +336,7 @@ internal object DesktopHlsProxy {
         val start = rangeStart.coerceAtMost(body.size.toLong()).toInt()
         val head = "HTTP/1.1 206 Partial Content\r\nContent-Type: video/mp2t\r\n" +
             "Content-Range: bytes $start-${body.size - 1}/${body.size}\r\nContent-Length: ${body.size - start}\r\n" +
-            "Accept-Ranges: bytes\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
+            "Accept-Ranges: bytes\r\nConnection: close\r\n\r\n"
         out.write(head.toByteArray(Charsets.ISO_8859_1))
         out.write(body, start, body.size - start)
         out.flush()
@@ -336,7 +344,7 @@ internal object DesktopHlsProxy {
 
     private fun respond(out: OutputStream, status: Int, type: String, body: ByteArray) {
         val head = "HTTP/1.1 $status OK\r\nContent-Type: $type\r\nContent-Length: ${body.size}\r\n" +
-            "Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n"
+            "Connection: close\r\n\r\n"
         out.write(head.toByteArray(Charsets.ISO_8859_1))
         out.write(body)
         out.flush()
