@@ -7,10 +7,19 @@ import com.nuvio.app.features.streams.StreamItem
 
 /**
  * Remembers the audio language the user picks by hand as the "Preferred audio language" setting, so the next
- * movie or episode auto-picks a source in that language when one exists.
+ * movie or episode starts in that language when it has it. Does nothing while
+ * [CinemaSettingsRepository.rememberPickedLanguage] is off.
  */
 internal object PreferredLanguageMemory {
     private val supported = SourceLanguage.OPTIONS.map { it.first }.toSet()
+
+    private val enabled: Boolean get() = CinemaSettingsRepository.rememberPickedLanguage.value
+
+    /** The language of the audio track to start with inside the next video, for any language the player knows. */
+    private fun rememberTrackLanguage(code: String?) {
+        val normalized = trackLanguageToRemember(code) ?: return
+        PlayerSettingsRepository.setPreferredAudioLanguage(normalized)
+    }
 
     private fun remember(code: String?) {
         val normalized = code?.lowercase()?.takeIf { it in supported } ?: return
@@ -20,16 +29,29 @@ internal object PreferredLanguageMemory {
 
     /** A source the user chose by hand (sources panel, quality panel, anime Sub/Dub picker, sources screen). */
     fun learnFromStream(stream: StreamItem) {
+        if (!enabled) return
         val info = SourceLanguage.of(stream)
         val code = info.primary ?: return
         // A plain subtitle label only names the subtitle language, except for anime where Sub means Japanese audio.
         if (info.kind == StreamAudioKind.SUB && !isAnimeProviderName(stream.addonName)) return
+        // A link that names several languages does not say which one was wanted.
+        info.codes.singleOrNull()?.let(::rememberTrackLanguage)
         if (CinemaSettingsRepository.preferredAudioLanguage.value in info.codes) return
         remember(code)
     }
 
     /** An audio track the user selected in the audio panel. */
     fun learnFromAudioTrack(track: AudioTrack?) {
+        if (!enabled) return
+        rememberTrackLanguage(track?.language)
         remember(normalizeLanguageCode(track?.language))
     }
+}
+
+/** The code to store for a picked track, or null when the track names no real language ("und", "mul", empty). */
+internal fun trackLanguageToRemember(language: String?): String? {
+    val normalized = normalizeLanguageCode(language) ?: return null
+    val known = AvailableLanguageOptions.map { it.code }
+    // "en-us" is not on the list, "en" is.
+    return listOf(normalized, normalized.substringBefore('-')).firstOrNull { it in known }
 }

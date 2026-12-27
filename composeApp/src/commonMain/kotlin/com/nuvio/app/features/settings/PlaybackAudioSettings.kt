@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.AudioLanguageOption
@@ -33,6 +34,7 @@ internal fun PlaybackAudioSettings(
 ) {
     var showPreferredAudioDialog by remember { mutableStateOf(false) }
     var showSecondaryAudioDialog by remember { mutableStateOf(false) }
+    val rememberPickedLanguage by CinemaSettingsRepository.rememberPickedLanguage.collectAsStateWithLifecycle()
     var showIosAudioOutputDialog by remember { mutableStateOf(false) }
     var showDownmixChannelsDialog by remember { mutableStateOf(false) }
     var showNightModeDialog by remember { mutableStateOf(false) }
@@ -61,6 +63,15 @@ internal fun PlaybackAudioSettings(
                     enabled = !settings.externalPlayerEnabled,
                     isTablet = isTablet,
                     onClick = { showSecondaryAudioDialog = true },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_playback_remember_picked_language),
+                    description = stringResource(Res.string.settings_playback_remember_picked_language_description),
+                    checked = rememberPickedLanguage,
+                    enabled = !settings.externalPlayerEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = CinemaSettingsRepository::setRememberPickedLanguage,
                 )
                 if (!isIos) {
                     if (!isDesktop) {

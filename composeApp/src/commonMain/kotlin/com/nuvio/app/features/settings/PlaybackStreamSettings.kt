@@ -299,6 +299,8 @@ internal fun PlaybackStreamSettings(
                         selected = code == sourceLanguage,
                         onClick = {
                             CinemaSettingsRepository.setPreferredAudioLanguage(code)
+                            // The same language starts inside a video that has several audio tracks.
+                            PlayerSettingsRepository.setPreferredAudioLanguage(code)
                             showSourceLanguageDialog = false
                         },
                     )

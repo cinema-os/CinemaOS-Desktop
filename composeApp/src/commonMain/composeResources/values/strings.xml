@@ -1262,6 +1262,8 @@
     <string name="settings_playback_render_mode_overlay_description">Renders subtitles on a separate surface layer. Preserves HDR output. Subtitle timing may not be perfectly accurate on some devices.</string>
     <string name="settings_playback_reuse_last_link">Reuse Last Link</string>
     <string name="settings_playback_reuse_last_link_description">Auto-play your last working stream for this same movie/episode when cache is still valid</string>
+    <string name="settings_playback_remember_picked_language">Remember the language I pick</string>
+    <string name="settings_playback_remember_picked_language_description">The audio language you pick while watching becomes the preferred one, and the next title starts in it when it has it. Turn this off to keep one fixed language.</string>
     <string name="settings_playback_secondary_audio_language">Secondary Audio Language</string>
     <string name="settings_playback_secondary_subtitle_language">Secondary Preferred Language</string>
     <string name="settings_playback_section_decoder">DECODER</string>
