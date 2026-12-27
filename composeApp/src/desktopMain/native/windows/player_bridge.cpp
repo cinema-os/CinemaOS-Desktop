@@ -3523,7 +3523,8 @@ LRESULT CALLBACK musicWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM 
 
 std::mutex gMusicWindowMutex;
 HWND gMusicHwnd = nullptr;
-std::thread gMusicThread;
+// Never destroyed: a window still open when the app quits would otherwise end it with a crash.
+std::thread &gMusicThread = *new std::thread();
 
 void runMusicThread(std::wstring html, std::wstring pageUrl, std::wstring title, int width, int height,
                     std::shared_ptr<std::atomic<int>> opened) {
