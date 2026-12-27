@@ -28,7 +28,7 @@ class CinemaSourceTest {
     fun onlyVerifiedLinksReachThePlayer() = runTest {
         val links = (1..10).toList()
         val checked = checkedCinemaLinks(links) { if (it == 2) error("gone") else it >= 4 }
-        check(checked == listOf(4, 5, 6))
+        check(checked == listOf(4, 5, 6, 7, 8, 9, 10))
         check(checkedCinemaLinks(links) { false }.isEmpty())
     }
 
