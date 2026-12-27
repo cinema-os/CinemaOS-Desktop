@@ -87,6 +87,8 @@ jobs:
             --tests '*.DesktopSingleInstanceTest' \
             --tests '*.LinuxUpdateInstallTest' \
             --tests '*.AppUpdat*Test' \
+            --tests '*.PlayerControlsJsonTest' \
+            --tests '*.CinemaSourceTest' \
             --tests '*.AutoPlayRankingTest' \
             --tests '*.StreamInfoParserTest' \
             --tests '*.TmdbMetadataServiceTest' \

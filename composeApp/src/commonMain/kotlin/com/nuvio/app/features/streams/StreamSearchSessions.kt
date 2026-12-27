@@ -282,15 +282,15 @@ private class SecondAsk(sources: Int) {
     }
 }
 
-/** Complete the CinemaOS probe first, then run the remaining sources in parallel. */
-private suspend fun CoroutineScope.launchStreamSearchTasks(
+/** Start CinemaOS first, without blocking other providers on its network or probe results. */
+private fun CoroutineScope.launchStreamSearchTasks(
     targets: StreamSearchTargets,
     forceRefresh: Boolean,
     onCompletion: (StreamLoadCompletion) -> Unit,
 ) {
     val log = Logger.withTag("StreamSearch")
     targets.serverSources.firstOrNull { it.addonId == CINEMA_ID }?.let { source ->
-        onCompletion(StreamLoadCompletion.Addon(source.load()))
+        launch(start = CoroutineStart.UNDISPATCHED) { onCompletion(StreamLoadCompletion.Addon(source.load())) }
     }
     val contentId = pluginContentId(targets.videoId, targets.season, targets.episode)
     val tmdbId = async(start = CoroutineStart.LAZY) {

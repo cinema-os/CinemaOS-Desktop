@@ -44,8 +44,7 @@ internal fun StreamLoadingScreen(
             }
         }
     }
-    val currentFetcher = state.groups.firstOrNull { it.addonId == "native:com.cinemaos.stremio" && it.isLoading }?.addonName
-        ?: state.groups.singleOrNull { it.isLoading }?.addonName?.takeIf { it.isNotBlank() }
+    val currentFetcher = state.groups.singleOrNull { it.isLoading }?.addonName?.takeIf { it.isNotBlank() }
     val searchProgress = if (showStatus && state.groups.size > 1) {
         SourceSearchProgress(
             segments = state.groups.map { group ->
@@ -82,7 +81,7 @@ internal fun StreamLoadingScreen(
         poster = launch.poster ?: metadata?.poster,
         detail = listOfNotNull(launch.seasonNumber?.let { "S$it" }, launch.episodeNumber?.let { "E$it" },
             launch.episodeTitle).joinToString(" · "),
-        providers = if (!showStatus) emptyList() else state.groups.filter { if (currentFetcher == "CinemaOS") it.addonName == "CinemaOS" else it.isLoading || it.streams.isNotEmpty() }
+        providers = if (!showStatus) emptyList() else state.groups.filter { it.isLoading || it.streams.isNotEmpty() }
             .map { it.addonName + if (it.isLoading) " …" else " · ${it.streams.size}" },
     )
 }
