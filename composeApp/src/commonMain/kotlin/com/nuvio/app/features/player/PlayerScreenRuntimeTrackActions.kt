@@ -142,7 +142,17 @@ internal fun PlayerScreenRuntime.restorePersistedTrackPreferenceIfNeeded(): Bool
             }
         }
         PersistedSubtitleSelectionType.ADDON -> {
-            if (!isUserExplicitSubtitleSelection) {
+            if (!isUserExplicitSubtitleSelection && ImportedSubtitles.isImportedId(preference.addonSubtitleId)) {
+                // Only for the movie or episode it was imported for; others start as if nothing was stored.
+                addonSubtitles.firstOrNull { it.id == preference.addonSubtitleId }?.let { subtitle ->
+                    selectedAddonSubtitleId = subtitle.selectionKey
+                    selectedSubtitleIndex = -1
+                    useCustomSubtitles = true
+                    playerController?.setSubtitleUri(subtitle.url)
+                    preferredSubtitleSelectionApplied = true
+                    isUserExplicitSubtitleSelection = true
+                }
+            } else if (!isUserExplicitSubtitleSelection) {
                 val storedItemId = preference.addonSubtitleItemId?.trim()
                 val belongsToCurrentItem = storedItemId.isNullOrBlank() || storedItemId == subtitlePreferenceItemId
                 val persistedUrl = persistedAddonSubtitleUrlForItem(

@@ -308,6 +308,12 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         LaunchedEffect(subtitleFontImportToken) {
             if (subtitleFontImportToken > 0) importSubtitleFont()
         }
+        val pickSubtitleFile = rememberSubtitleFilePicker(stringResource(Res.string.subtitle_import_title)) { file ->
+            file?.let(::importSubtitleFile)
+        }
+        LaunchedEffect(subtitleImportToken) {
+            if (subtitleImportToken > 0) pickSubtitleFile()
+        }
     }
     val subtitleFontItems = BuiltInSubtitleFonts.map {
         PlayerControlSubtitleFont(it, subtitleFontLabel(it, installedSubtitleFonts))
@@ -457,6 +463,10 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         doneLabel = stringResource(Res.string.action_done),
         fontRemoveLabel = stringResource(Res.string.subtitle_font_remove, "{name}"),
         subtitleFontImportFailed = subtitleFontImportFailed,
+        subtitleImportTitleLabel = stringResource(Res.string.subtitle_import_title),
+        subtitleImportLabel = stringResource(Res.string.subtitle_import),
+        subtitleImportError = stringResource(Res.string.subtitle_import_error),
+        subtitleImportFailed = subtitleImportFailed,
         shadowLabel = stringResource(Res.string.subtitle_shadow),
         shadowOpacityLabel = stringResource(Res.string.subtitle_shadow_opacity),
         shadowSizeLabel = stringResource(Res.string.subtitle_shadow_size),
@@ -1417,6 +1427,10 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             val alpha = (value.toFloat() / 100f).coerceIn(0f, 1f)
             updateActiveSubtitleStyle { style -> style.copy(backgroundColor = style.backgroundColor.copy(alpha = alpha)) }
         }
+        "subtitleImport" -> {
+            subtitleImportFailed = false
+            subtitleImportToken++
+        }
         "subtitleFontImport" -> {
             subtitleFontImportFailed = false
             subtitleFontImportToken++
@@ -1968,6 +1982,7 @@ private fun PlayerScreenRuntime.buildPlayerControlSubtitleSelection(): PlayerCon
     val unknownLabel = stringResource(Res.string.subtitle_language_unknown)
     val builtInLabel = stringResource(Res.string.compose_player_built_in)
     val addonLabel = stringResource(Res.string.addon_title)
+    val importedLabel = stringResource(Res.string.subtitle_imported_from)
     val forcedLabel = stringResource(Res.string.settings_playback_option_forced)
     val languages = languageItems.map { item ->
         PlayerControlSubtitleLanguageItem(
@@ -2011,7 +2026,9 @@ private fun PlayerScreenRuntime.buildPlayerControlSubtitleSelection(): PlayerCon
                         languageKey = language.key,
                         kind = "addon",
                         index = visibleAddonSubtitles.indexOf(option.subtitle).coerceAtLeast(0),
-                        sourceLabel = option.subtitle.addonName ?: addonLabel,
+                        sourceLabel = option.subtitle.addonName
+                            ?: importedLabel.takeIf { ImportedSubtitles.isImportedId(option.subtitle.id) }
+                            ?: addonLabel,
                         title = title,
                         metadata = (option.subtitle.label ?: option.subtitle.display).takeIf {
                             it.isNotBlank() && it != title

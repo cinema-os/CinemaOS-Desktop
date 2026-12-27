@@ -59,6 +59,7 @@ import nuvio.composeapp.generated.resources.compose_player_none
 import nuvio.composeapp.generated.resources.compose_player_style
 import nuvio.composeapp.generated.resources.compose_player_subtitles
 import nuvio.composeapp.generated.resources.settings_playback_option_forced
+import nuvio.composeapp.generated.resources.subtitle_imported_from
 import nuvio.composeapp.generated.resources.subtitle_language_unknown
 import org.jetbrains.compose.resources.stringResource
 
@@ -433,7 +434,9 @@ private fun SubtitleOptionRow(
 
         is SubtitleSelectionOption.Addon -> {
             formatBadge = option.subtitle.formatBadge
-            sourceLabel = option.subtitle.addonName ?: stringResource(Res.string.addon_title)
+            sourceLabel = option.subtitle.addonName ?: stringResource(
+                if (ImportedSubtitles.isImportedId(option.subtitle.id)) Res.string.subtitle_imported_from else Res.string.addon_title,
+            )
             title = option.subtitle.title ?: languageLabelForCode(option.subtitle.language)
             metadata = (option.subtitle.label ?: option.subtitle.display).takeIf { it.isNotBlank() && it != title }
         }

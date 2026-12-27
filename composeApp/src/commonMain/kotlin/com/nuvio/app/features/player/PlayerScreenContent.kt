@@ -201,7 +201,11 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
         runtime.episodeStreamsRepoState = episodeStreamsRepoState
         runtime.metaUiState = metaUiState
         runtime.addonsUiState = addonsUiState
-        runtime.addonSubtitles = mergeStreamAndAddonSubtitles(addonSubtitles, runtime.externalSubtitles)
+        val importedSubtitles = remember(runtime.importedSubtitleItemId, runtime.importedSubtitlesRevision) {
+            ImportedSubtitles.forItem(runtime.importedSubtitleItemId)
+        }
+        runtime.addonSubtitles =
+            importedSubtitles + mergeStreamAndAddonSubtitles(addonSubtitles, runtime.externalSubtitles)
         runtime.isLoadingAddonSubtitles = isLoadingAddonSubtitles
         runtime.horizontalSafePadding = horizontalSafePadding
         runtime.metrics = metrics

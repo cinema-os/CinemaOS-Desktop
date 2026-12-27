@@ -2714,6 +2714,10 @@
     <string name="subtitle_font_sans">Sans serif</string>
     <string name="subtitle_font_serif">Serif</string>
     <string name="subtitle_font_mono">Monospace</string>
+    <string name="subtitle_import_title">Your own subtitle file</string>
+    <string name="subtitle_import">Import</string>
+    <string name="subtitle_import_error">Couldn\'t read that file. Choose an .srt, .vtt, .ass or .ssa subtitle under 5 MB.</string>
+    <string name="subtitle_imported_from">Your file</string>
     <string name="subtitle_font_import">Import font</string>
     <string name="subtitle_font_import_hint">Choose a .ttf or .otf file, up to 10 MB. Imported fonts stay on this device.</string>
     <string name="subtitle_font_import_error">Could not import this font. Choose a valid .ttf or .otf file under 10 MB.</string>

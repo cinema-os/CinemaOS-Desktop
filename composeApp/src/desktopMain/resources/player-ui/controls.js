@@ -167,6 +167,9 @@ const textOpacityPlus = document.getElementById("textOpacityPlus");
 const outlineColorLabel = document.getElementById("outlineColorLabel");
 const outlineColorSwatches = document.getElementById("outlineColorSwatches");
 const subtitleStyleReset = document.getElementById("subtitleStyleReset");
+const subtitleImportTitle = document.getElementById("subtitleImportTitle");
+const subtitleImportButton = document.getElementById("subtitleImportButton");
+const subtitleImportError = document.getElementById("subtitleImportError");
 const subtitleAlwaysLabel = document.getElementById("subtitleAlwaysLabel");
 const subtitleAlwaysToggle = document.getElementById("subtitleAlwaysToggle");
 const subtitleSecondaryRow = document.getElementById("subtitleSecondaryRow");
@@ -1811,6 +1814,10 @@ const renderSubtitleModal = () => {
   subtitleOptionsRailTitle.textContent = state.subtitlesPanelTitle || "Subtitles";
   subtitleStyleRailTitle.textContent = state.subtitleStyleTabLabel || "Style";
   const alwaysOn = state.subtitlesAlwaysOn === true;
+  subtitleImportTitle.textContent = state.subtitleImportTitleLabel || "Your own subtitle file";
+  subtitleImportButton.textContent = state.subtitleImportLabel || "Import";
+  subtitleImportError.textContent = state.subtitleImportError || "";
+  subtitleImportError.hidden = !state.subtitleImportFailed;
   subtitleAlwaysLabel.textContent = state.subtitlesAlwaysLabel || "Always show subtitles";
   subtitleAlwaysToggle.textContent = alwaysOn ? (state.onLabel || "On") : (state.offLabel || "Off");
   subtitleAlwaysToggle.classList.toggle("primary", alwaysOn);
@@ -3852,6 +3859,10 @@ subtitleSecondarySelect.addEventListener("click", event => event.stopPropagation
 subtitleSecondarySelect.addEventListener("change", event => {
   event.stopPropagation();
   send("selectSecondarySubtitle", Number(subtitleSecondarySelect.value));
+});
+subtitleImportButton.addEventListener("click", event => {
+  event.stopPropagation();
+  send("subtitleImport", 0);
 });
 subtitleAlwaysToggle.addEventListener("click", event => {
   event.stopPropagation();

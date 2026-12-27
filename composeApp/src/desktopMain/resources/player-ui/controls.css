@@ -2613,6 +2613,10 @@ button:disabled {
   padding: 0 4px 12px;
 }
 
+.subtitle-import-error {
+  padding: 0 4px 12px;
+}
+
 .subtitle-secondary-select {
   max-width: 320px;
   text-overflow: ellipsis;
