@@ -22,6 +22,8 @@ import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.deeplink.handleAppUrl
 import com.nuvio.app.core.diagnostics.SentryInitializer
+import com.nuvio.app.core.instance.DesktopSingleInstance
+import com.nuvio.app.core.storage.DesktopStorage
 import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.core.ui.ProvideDesktopWindowInsets
 import com.nuvio.app.core.ui.platformTouchScroll
@@ -54,12 +56,32 @@ import java.awt.Desktop
 import javax.imageio.ImageIO
 import java.awt.Color as AwtColor
 import javax.swing.JComponent
+import javax.swing.SwingUtilities
 
 private val NuvioDesktopNativeBackground = AwtColor(0x0D, 0x0D, 0x0D)
 private const val MacosDarkAquaAppearance = "NSAppearanceNameDarkAqua"
 
+/** Only one copy runs at a time; restarts call release() first. */
+internal val desktopSingleInstance by lazy { DesktopSingleInstance(DesktopStorage.cacheDir.resolve("instance")) }
+
+/** Brings the window forward; set once the window exists. */
+@Volatile
+private var showMainWindow: () -> Unit = {}
+
 @OptIn(ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
+    val startsNormally = System.getProperty("nuvio.desktop.smokePlayerUrl") == null &&
+        System.getenv("NUVIO_DESKTOP_SMOKE_PLAYER_URL") == null
+    if (startsNormally) {
+        val links = args.map(String::trim).filter(::isDesktopAppUrl)
+        val isFirst = desktopSingleInstance.start(links) { received ->
+            SwingUtilities.invokeLater {
+                showMainWindow()
+                received.filter(::isDesktopAppUrl).forEach(::handleAppUrl)
+            }
+        }
+        if (!isFirst) return
+    }
     com.nuvio.app.features.profiles.ProfileRepository.onProfileCreated = { from, to ->
         com.nuvio.app.core.storage.DesktopStorage.copyProfileSettings(from, to)
     }
@@ -120,6 +142,7 @@ fun main(args: Array<String>) {
         )
         val fullscreenController = remember { DesktopAppFullscreenController(windowedPlacement) }
         val closeApplication = {
+            desktopSingleInstance.release()
             P2pStreamingEngine.shutdown()
             DiscordPresenceManager.shutdown()
             SentryInitializer.close()
@@ -155,6 +178,17 @@ fun main(args: Array<String>) {
                 }
             }
 
+            DisposableEffect(window) {
+                showMainWindow = {
+                    windowState.isMinimized = false
+                    // Windows only lets the active program raise its window; staying on top for a moment gets past that.
+                    window.isAlwaysOnTop = true
+                    window.toFront()
+                    window.requestFocus()
+                    window.isAlwaysOnTop = false
+                }
+                onDispose { showMainWindow = {} }
+            }
             LaunchedEffect(window) {
                 applyNativeDesktopWindowChrome(window)
                 installLinuxExtendedMouseButtons()

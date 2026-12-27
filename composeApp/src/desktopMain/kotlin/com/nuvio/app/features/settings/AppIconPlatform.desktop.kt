@@ -49,6 +49,7 @@ internal actual object AppIconPlatform {
                 val currentLauncher = ProcessHandle.current().info().command().orElse(null)?.let { Paths.get(it) }
                 val launcher = sequenceOf(installedLauncher, parentLauncher, currentLauncher).filterNotNull().firstOrNull(Files::isRegularFile)
                     ?: return@runCatching
+                com.nuvio.app.desktopSingleInstance.release()
                 ProcessBuilder(launcher.toString()).start()
                 exitProcess(0)
             }

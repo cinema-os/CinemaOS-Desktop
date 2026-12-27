@@ -34,6 +34,7 @@ internal object MacAppIconUpdater {
             runCatching {
                 Thread.sleep(900)
                 val appBundle = applicationBundle() ?: return@runCatching
+                com.nuvio.app.desktopSingleInstance.release()
                 ProcessBuilder("open", appBundle.toString()).start()
                 kotlin.system.exitProcess(0)
             }
