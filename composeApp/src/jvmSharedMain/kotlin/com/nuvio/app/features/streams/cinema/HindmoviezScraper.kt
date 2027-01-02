@@ -5,7 +5,7 @@ import java.net.URLDecoder
 
 /**
  * Hindmoviez (hindmovie.im): search -> post -> mvlink page (movie) or mvlink season page (series) -> hshare page ->
- * GDirect page -> signed Google video url. Hindi + English dual audio MKV. Plain GETs only.
+ * HCloud page (file links) or, on older pages, GDirect page -> signed Google video url. Hindi + English dual audio MKV. Plain GETs only.
  */
 class HindmoviezScraper(private val http: CinemaHttp) : CinemaScraper {
     override val id = "cinemaos-hindmoviez"
@@ -21,7 +21,7 @@ class HindmoviezScraper(private val http: CinemaHttp) : CinemaScraper {
         val type = if (req.isMovie) "movie" else "tv"
         val brief = http.tmdbBrief(type, req.tmdbId)
         if (brief.title.isBlank()) return emptyList()
-        val base = CinemaKit.domain(http, "hindmoviez", "https://hindmovie.vin")
+        val base = CinemaKit.domain(http, "hindmoviez", "https://v6.hindmovie.im")
 
         val search = http.fetch(
             "$base/?s=" + CinemaKit.enc(brief.title),
@@ -60,7 +60,6 @@ class HindmoviezScraper(private val http: CinemaHttp) : CinemaScraper {
             if (link.contains("/web/") || !seen.add(link)) continue
             val label = CinemaKit.labelBefore(html, m.range.first)
             val (sizeText, gb) = CinemaKit.parseSize(label)
-            if (gb > MAX_MOVIE_GB) continue
             out += Rel(label, CinemaKit.qualityNum(label), sizeText, gb) { resolveMovie(link) }
         }
         return out
@@ -106,6 +105,23 @@ class HindmoviezScraper(private val http: CinemaHttp) : CinemaScraper {
         }.getOrNull()
         val r = http.fetch(hshareUrl, CinemaKit.HTML_HEADERS, timeoutMs = 6_000, maxBytes = 512 * 1024)
         if (r == null || !r.ok) return emptyList()
+        val hcloud = Regex("href=\"(https?://hcloud\\.[^\"]+)\"", RegexOption.IGNORE_CASE)
+            .find(r.text)?.groupValues?.get(1)?.replace("&amp;", "&")
+        if (hcloud != null) {
+            val page = http.fetch(
+                hcloud, CinemaKit.HTML_HEADERS + ("Referer" to hshareUrl), timeoutMs = 6_000, maxBytes = 512 * 1024
+            )
+            // every download button is a mirror of the same file
+            val links = if (page != null && page.ok) {
+                Regex("<a\\s[^>]*>", RegexOption.IGNORE_CASE).findAll(page.text).map { it.value }
+                    .filter { it.contains("download-btn", ignoreCase = true) }
+                    .mapNotNull { Regex("href=\"(https?://[^\"]+)\"", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.replace("&amp;", "&") }
+                    .distinct().toList()
+            } else {
+                emptyList()
+            }
+            if (links.isNotEmpty()) return links.map { DirectLink(it, "HCloud", fileName) }
+        }
         val gd = Regex("href=\"(https?://gdirect\\.[a-z]+/redirect\\.php\\?id=[^\"]+)\"", RegexOption.IGNORE_CASE)
             .find(r.text)?.groupValues?.get(1)?.replace("&amp;", "&") ?: return emptyList()
         val g = http.fetch(gd, CinemaKit.HTML_HEADERS, timeoutMs = 6_000, maxBytes = 512 * 1024)
@@ -113,9 +129,5 @@ class HindmoviezScraper(private val http: CinemaHttp) : CinemaScraper {
         val direct = Regex("href=\"(https://video-downloads\\.googleusercontent\\.com/[^\"]+)\"").find(g.text)
             ?.groupValues?.get(1)?.replace("&amp;", "&") ?: return emptyList()
         return listOf(DirectLink(direct, "GDirect", fileName))
-    }
-
-    private companion object {
-        const val MAX_MOVIE_GB = 12.0
     }
 }

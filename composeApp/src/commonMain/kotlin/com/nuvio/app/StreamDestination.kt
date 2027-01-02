@@ -34,6 +34,7 @@ import com.nuvio.app.features.player.sanitizePlaybackResponseHeaders
 import com.nuvio.app.features.servers.ServerPlayback
 import com.nuvio.app.features.servers.serverPlaybackMessage
 import com.nuvio.app.features.streams.StreamAutoPlayPolicy
+import com.nuvio.app.features.streams.StreamingMode
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
@@ -311,6 +312,7 @@ internal fun StreamDestination(
             configuredMaxAgeMs
         }
         val cached = StreamLinkCacheRepository.getValid(cacheKey, maxAgeMs)
+            ?.takeIf { StreamingMode.mayReplay(it.addonId, it.addonName, effectiveVideoId) }
         if (cached != null && !cached.nzbUrl.isNullOrBlank()) {
             // A built-in Usenet release opens again with today's providers, unless it cannot or has
             // failed for good since; the list then shows as usual.

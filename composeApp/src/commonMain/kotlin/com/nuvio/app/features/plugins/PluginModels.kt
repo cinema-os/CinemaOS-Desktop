@@ -3,7 +3,7 @@ package com.nuvio.app.features.plugins
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** CinemaOS anime scrapers (MegaPlay, Anikoto, AnimeSalt, AnimeWorld, KickAssAnime), installed on first launch. */
+/** CinemaOS anime scrapers (MegaPlay, Anikoto, KickAssAnime, AnimeX, VidCloud, ZokoAnime, ReCloud, Kurage, AnimeWorld), installed on first launch. */
 internal const val CINEMAOS_DEFAULT_PLUGIN_MANIFEST_URL =
     "https://raw.githubusercontent.com/cinema-os/CinemaOS-TV-App/cinemaos/plugins/cinemaos/manifest.json"
 

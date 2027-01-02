@@ -12,6 +12,9 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.plugins.PluginsUiState
+import com.nuvio.app.features.streams.CINEMA_ID
+import com.nuvio.app.features.streams.PlaybackSources
+import com.nuvio.app.features.streams.StreamingMode
 import com.nuvio.app.features.streams.cinemaSources
 import com.nuvio.app.features.streams.CINEMA_MANIFEST
 import com.nuvio.app.features.servers.ServerStreams
@@ -143,7 +146,11 @@ object PlayerStreamsRepository {
             searchCompletedAtMs = searchCompletedAtMs,
         )
         // A finished search is reused as is; one still running is joined (not seeded) when the panel opens.
-        sourceRequestKey = if (stillLoading) null else "$type::$videoId::$season::$episode::pluginsGrouped=$pluginsGrouped"
+        sourceRequestKey = if (stillLoading) {
+            null
+        } else {
+            "$type::$videoId::$season::$episode::pluginsGrouped=$pluginsGrouped::${StreamingMode.sources()}"
+        }
     }
 
     fun loadEpisodeStreams(
@@ -264,7 +271,9 @@ object PlayerStreamsRepository {
         } else {
             PluginsUiState(pluginsEnabled = false)
         }
-        val requestKey = "$type::$videoId::$season::$episode::pluginsGrouped=${pluginUiState.groupStreamsByRepository}"
+        val playbackSources = StreamingMode.sources()
+        val requestKey =
+            "$type::$videoId::$season::$episode::pluginsGrouped=${pluginUiState.groupStreamsByRepository}::$playbackSources"
         PluginRepository.setLocalPluginSearchPaused(false)
         val current = stateFlow.value
         val cachedKey = requestKeyHolder()
@@ -308,13 +317,18 @@ object PlayerStreamsRepository {
 
         val isNativeServerRequest = ServerStreams.isNativeRequest(videoId)
         val serverSources = ServerStreams.sources(type, videoId, season, episode, forceRefresh)
+            .filter { it.addonId != CINEMA_ID || playbackSources != PlaybackSources.UserInstalled }
         val preferredGroupIds = serverSources.filter { it.preferred }.mapTo(mutableSetOf()) { it.addonId }
-        val installedAddons = if (isNativeServerRequest) emptyList() else AddonRepository.uiState.value.addons.enabledAddons()
+        val installedAddons = if (isNativeServerRequest) {
+            emptyList()
+        } else {
+            StreamingMode.addons(playbackSources, AddonRepository.uiState.value.addons.enabledAddons(), videoId)
+        }
         PlayerSettingsRepository.ensureLoaded()
         val playerSettings = PlayerSettingsRepository.uiState.value
         val debridSettings = DebridSettingsRepository.snapshot()
-        val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest && !isSportsVideoId(videoId)) {
-            PluginRepository.getEnabledScrapersForType(type).forContent(videoId)
+        val pluginScrapers = if (!isNativeServerRequest && !isSportsVideoId(videoId)) {
+            StreamingMode.scrapersForType(playbackSources, type).forContent(videoId)
         } else {
             emptyList()
         }
@@ -326,7 +340,9 @@ object PlayerStreamsRepository {
         val usenetSource = if (isNativeServerRequest) null else UsenetStreamSource.create(type, videoId, season, episode, parentMetaId)
 
         // Same built-in sources as the stream screen, so both share one search.
-        val nativeTargets = if (!isNativeServerRequest && supportsNativeSources(type, videoId)) {
+        val nativeTargets = if (
+            playbackSources != PlaybackSources.UserInstalled && !isNativeServerRequest && supportsNativeSources(type, videoId)
+        ) {
             NativeCinemaSources.providers().map { it.toTarget() }
         } else {
             emptyList()

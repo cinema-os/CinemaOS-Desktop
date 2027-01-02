@@ -123,7 +123,6 @@ class MoviesDriveScraper(private val http: CinemaHttp) : CinemaScraper {
             val q = CinemaKit.qualityNum(linkText).takeIf { it > 0 } ?: CinemaKit.qualityNum(label)
             val own = CinemaKit.parseSize(linkText)
             val (sizeText, gb) = if (own.first != null) own else CinemaKit.parseSize(label)
-            if (gb > MAX_MOVIE_GB) continue
             val title = (label + " " + linkText).replace(Regex("\\s+"), " ").trim()
             out += Rel(title, q, sizeText, gb) { hubLinks(archive = href, base = base, episode = null) }
         }
@@ -150,7 +149,6 @@ class MoviesDriveScraper(private val http: CinemaHttp) : CinemaScraper {
             if (ctxSeason != null && ctxSeason != req.season) continue
             val q = CinemaKit.qualityNum(linkText).takeIf { it > 0 } ?: CinemaKit.qualityNum(ctxLabel)
             val (sizeText, gb) = CinemaKit.parseSize(ctxLabel)
-            if (gb > MAX_EPISODE_GB) continue
             val title = (ctxLabel + " " + linkText).replace(Regex("\\s+"), " ").trim()
             out += Rel(title, q, sizeText, gb) { hubLinks(archive = href, base = base, episode = req.episode) }
         }
@@ -174,7 +172,7 @@ class MoviesDriveScraper(private val http: CinemaHttp) : CinemaScraper {
         return CinemaKit.resolveAny(http, hub)
             .filter { l ->
                 // Pixel / cryptonewz buttons are ad interstitials, not files.
-                l.server != "PixelDrain" &&
+                l.server == "PixelDrain" ||
                     !Regex("cryptonewz|pixel\\.hubcloud|pixeldrain", RegexOption.IGNORE_CASE).containsMatchIn(l.url)
             }
             .map { DirectLink(encodePath(it.url), it.server, it.file) }
@@ -216,9 +214,4 @@ class MoviesDriveScraper(private val http: CinemaHttp) : CinemaScraper {
             .replace(Regex("moviesdrives?\\s*(com|mov)?", RegexOption.IGNORE_CASE), " ")
             .replace(Regex("\\s{2,}"), " ").trim().ifBlank { r.title }
     )
-
-    private companion object {
-        const val MAX_MOVIE_GB = 14.0
-        const val MAX_EPISODE_GB = 6.0
-    }
 }

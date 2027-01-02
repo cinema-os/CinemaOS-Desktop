@@ -9,13 +9,15 @@ import com.nuvio.app.features.streams.cinema.PunkflixScraper
 import com.nuvio.app.features.streams.cinema.PurStreamScraper
 import com.nuvio.app.features.streams.cinema.MoveNerdsScraper
 import com.nuvio.app.features.streams.cinema.FourMoviesScraper
-import com.nuvio.app.features.streams.cinema.LmScriptScraper
-import com.nuvio.app.features.streams.cinema.AniZoneScraper
+import com.nuvio.app.features.streams.cinema.RadicalMoviesScraper
+import com.nuvio.app.features.streams.cinema.SkyMoviesHdScraper
+import com.nuvio.app.features.streams.cinema.StreamHubScraper
+import com.nuvio.app.features.streams.cinema.KmMoviesScraper
+import com.nuvio.app.features.streams.cinema.ExtraFlixScraper
+import com.nuvio.app.features.streams.cinema.MoviezWapScraper
 import com.nuvio.app.features.streams.cinema.AnimeSaltScraper
-import com.nuvio.app.features.streams.cinema.DesiFlixScraper
 import com.nuvio.app.features.streams.cinema.FourKHdHubScraper
 import com.nuvio.app.features.streams.cinema.HdHub4uScraper
-import com.nuvio.app.features.streams.cinema.HdHubScraper
 import com.nuvio.app.features.streams.cinema.HindmoviezScraper
 import com.nuvio.app.features.streams.cinema.MovieBoxScraper
 import com.nuvio.app.features.streams.cinema.MoviesDriveScraper
@@ -25,17 +27,21 @@ import com.nuvio.app.features.streams.cinema.CncVerseScraper
 actual object NativeCinemaSources {
     private val http by lazy { CinemaHttp() }
 
-    /** Priority order: CNCVerse > HdHub > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > MoviesDrive > Punkflix > PurStream > 111477 > MoveNerds > 4Movies > LMScript > DesiFlix > AnimeSalt > AniZone. */
+    /** Priority order: CNCVerse > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > MoviesDrive > Punkflix > PurStream > 111477 > MoveNerds > 4Movies > RadicalMovies > SkyMoviesHD > MoviezWap > StreamHub > KMMovies > ExtraFlix > AnimeSalt. (TV and phone also have Vidly: mpv opens all of its many tracks first and takes too long.)
+     *  Not asked: HdHub (its addon now wants a captcha and a reinstall every 7 days) and AniZone (its domain is gone).
+     *  Also not asked: LMScript (its server is often down) and DesiFlix (its file host refuses connections). VegaMovies and 4Movies
+     *  are asked for films only, since their series links are dead. */
     private val scrapers: List<CinemaScraper> by lazy {
         listOf(
             CncVerseScraper(http),
-            HdHubScraper(http), MovieBoxScraper(http),
+            MovieBoxScraper(http),
             HindmoviezScraper(http), FourKHdHubScraper(http), VegaMoviesScraper(http),
             HdHub4uScraper(http), MoviesDriveScraper(http),
             PunkflixScraper(http), PurStreamScraper(http), Addon111477Scraper(http),
-            MoveNerdsScraper(http), FourMoviesScraper(http), LmScriptScraper(http),
-            DesiFlixScraper(http),
-            AnimeSaltScraper(http), AniZoneScraper(http),
+            MoveNerdsScraper(http), FourMoviesScraper(http), RadicalMoviesScraper(http),
+            SkyMoviesHdScraper(http), MoviezWapScraper(http), StreamHubScraper(http),
+            KmMoviesScraper(http), ExtraFlixScraper(http),
+            AnimeSaltScraper(http),
         )
     }
 

@@ -1835,6 +1835,13 @@
     <string name="streams_download_file">Download file</string>
     <string name="streams_open_external_player">Open in external player</string>
     <string name="streams_open_internal_player">Open in internal player</string>
+    <string name="streaming_mode_title">Streaming mode</string>
+    <string name="streaming_mode_subtitle">On: videos play from CinemaOS's own sources. Off: videos play from your addons and plugins.</string>
+    <string name="streaming_mode_on_title">Streaming mode is on</string>
+    <string name="streaming_mode_on_text">Videos play from CinemaOS's own sources. You can still add addons and plugins, but they aren't used for videos until you turn Streaming mode off.</string>
+    <string name="streaming_mode_off_title">Streaming mode is off</string>
+    <string name="streaming_mode_off_text">Videos play from your addons and plugins. Turn Streaming mode on to go back to CinemaOS's own sources.</string>
+    <string name="streaming_mode_off_no_streams">Your addons and plugins have no streams for this title. To use CinemaOS's own sources, turn on Streaming mode in Settings.</string>
     <string name="streams_empty_load_failed_message">The installed stream addons failed to return a valid stream response.</string>
     <string name="streams_empty_load_failed_title">Could not load streams</string>
     <string name="playback_unavailable">Playback unavailable</string>

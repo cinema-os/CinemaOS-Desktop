@@ -76,7 +76,6 @@ class FourKHdHubScraper(private val http: CinemaHttp) : CinemaScraper {
             val label = file.ifBlank { head }
             if (label.isBlank()) continue
             val (sizeText, gb) = CinemaKit.parseSize(badges)
-            if (gb > MAX_MOVIE_GB) continue
             val q = CinemaKit.qualityNum(label + " " + head)
             val title = (label + " " + badges).trim()
             out += Rel(title, q, sizeText, gb) { CinemaKit.resolveAny(http, link) }
@@ -94,14 +93,8 @@ class FourKHdHubScraper(private val http: CinemaHttp) : CinemaScraper {
             val link = hubLinkRx.find(c)?.groupValues?.get(1)?.replace("&amp;", "&") ?: continue
             val sizeRaw = Regex("badge-size\">([^<]*)<").find(c)?.groupValues?.get(1).orEmpty()
             val (sizeText, gb) = CinemaKit.parseSize(sizeRaw)
-            if (gb > MAX_EPISODE_GB) continue
             out += Rel(file, CinemaKit.qualityNum(file), sizeText, gb) { CinemaKit.resolveAny(http, link) }
         }
         return out
-    }
-
-    private companion object {
-        const val MAX_MOVIE_GB = 14.0
-        const val MAX_EPISODE_GB = 6.0
     }
 }

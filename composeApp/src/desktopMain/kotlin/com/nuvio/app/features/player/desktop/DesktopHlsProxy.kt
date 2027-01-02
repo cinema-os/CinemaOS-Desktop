@@ -66,7 +66,9 @@ internal object DesktopHlsProxy {
     fun looksLikeHls(url: String): Boolean {
         val lower = url.lowercase()
         return (lower.startsWith("http://") || lower.startsWith("https://")) &&
-            (lower.contains(".m3u8") || lower.contains("/playlist") || lower.contains("master.txt"))
+            (lower.contains(".m3u8") || lower.contains("/playlist") || lower.contains("master.txt") ||
+                // AnimeX names its playlists .txt
+                lower.substringBefore('?').endsWith(".txt"))
     }
 
     /**

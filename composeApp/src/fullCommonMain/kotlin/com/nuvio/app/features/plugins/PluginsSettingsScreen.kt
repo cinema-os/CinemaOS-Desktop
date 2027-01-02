@@ -77,6 +77,7 @@ import nuvio.composeapp.generated.resources.plugins_test_error_title
 import nuvio.composeapp.generated.resources.plugins_test_failed
 import nuvio.composeapp.generated.resources.plugins_test_results_count
 import org.jetbrains.compose.resources.stringResource
+import com.nuvio.app.features.settings.StreamingModeCard
 
 @Composable
 fun PluginsSettingsPageContent(
@@ -124,6 +125,8 @@ fun PluginsSettingsPageContent(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        StreamingModeCard()
+
         NuvioSectionLabel(stringResource(Res.string.plugins_section_overview))
         NuvioSurfaceCard {
             Row(
@@ -301,12 +304,15 @@ fun PluginsSettingsPageContent(
                                 tint = MaterialTheme.colorScheme.primary,
                                 onClick = { PluginRepository.refreshRepository(repo.manifestUrl, pushAfterRefresh = true) },
                             )
-                            NuvioIconActionButton(
-                                icon = Icons.Rounded.Delete,
-                                contentDescription = stringResource(Res.string.plugins_cd_delete_repo),
-                                tint = MaterialTheme.colorScheme.error,
-                                onClick = { PluginRepository.removeRepository(repo.manifestUrl) },
-                            )
+                            // Streaming mode plays from the built-in repository, so it stays installed.
+                            if (repo.manifestUrl != CINEMAOS_DEFAULT_PLUGIN_MANIFEST_URL) {
+                                NuvioIconActionButton(
+                                    icon = Icons.Rounded.Delete,
+                                    contentDescription = stringResource(Res.string.plugins_cd_delete_repo),
+                                    tint = MaterialTheme.colorScheme.error,
+                                    onClick = { PluginRepository.removeRepository(repo.manifestUrl) },
+                                )
+                            }
                         }
                     }
                     Spacer(modifier = Modifier.height(14.dp))

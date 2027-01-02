@@ -64,7 +64,6 @@ class VegaMoviesScraper(private val http: CinemaHttp) : CinemaScraper {
             val q = CinemaKit.qualityNum(label)
             if (q == 0) continue
             val (sizeText, gb) = CinemaKit.parseSize(label)
-            if (gb > MAX_GB) continue
             out += Rel(label, q, sizeText, gb) { resolveNexdrive(link) }
         }
         return out
@@ -92,9 +91,5 @@ class VegaMoviesScraper(private val http: CinemaHttp) : CinemaScraper {
         val direct = if (at >= 0) re.substring(at + 5) else re
         if (!direct.startsWith("http")) return emptyList()
         return listOf(DirectLink(direct, "G-Direct"))
-    }
-
-    private companion object {
-        const val MAX_GB = 12.0
     }
 }

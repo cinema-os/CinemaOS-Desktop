@@ -4,7 +4,7 @@ import com.nuvio.app.features.settings.CinemaSettingsRepository
 
 /**
  * Auto-pick ranking shared with the CinemaOS TV app: provider priority first
- * (Movy > HdHub > Wing > MovieBox > 4Movies > LMScript > MoveNerds > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u > MoviesDrive > VidRock > Punkflix > PurStream > NetMovie > 111477 > DesiFlix; anime: Anikoto > AnimeWorld > KickAssAnime > AnimeSalt > MegaPlay),
+ * (Movy > HdHub > Wing > MovieBox > 4Movies > LMScript > MoveNerds > RadicalMovies > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u > MoviesDrive > VidRock > Punkflix > PurStream > NetMovie > 111477 > DesiFlix > Vidly > SkyMoviesHD > MoviezWap > StreamHub > KMMovies > ExtraFlix; anime: Anikoto > AnimeX, AnimeWorld, VidCloud, ZokoAnime > KickAssAnime, Kurage, ReCloud > AnimeSalt > MegaPlay),
  * then the best quality this device can really play, with oversized (high bitrate) links
  * pushed back when a lighter, acceptable alternative exists.
  */
@@ -35,30 +35,47 @@ internal object AutoPlayRanking {
     /** Provider priority; 0 for anything that is not a CinemaOS source. */
     fun providerRank(addonName: String): Int = when {
         addonName == "CinemaOS" -> 100
-        addonName.contains("Movy", true) -> 25
-        addonName.contains("4KHDHub", true) -> 16
-        addonName.contains("HDhub4u", true) -> 14
-        addonName.contains("HdHub", true) -> 24
-        addonName.contains("Wing", true) -> 23
-        addonName.contains("MovieBox", true) -> 22
+        addonName.contains("Movy", true) -> 27
+        addonName.contains("4KHDHub", true) -> 18
+        addonName.contains("HDhub4u", true) -> 16
+        addonName.contains("HdHub", true) -> 26
+        addonName.contains("Wing", true) -> 25
+        addonName.contains("MovieBox", true) -> 24
         // Quick HLS sources that played every link in the 2026-12-19 check (MoveNerds: two of three).
-        addonName.contains("4Movies", true) -> 21
-        addonName.contains("LMScript", true) -> 20
-        addonName.contains("MoveNerds", true) -> 19
-        addonName.contains("Hindmoviez", true) -> 17
-        addonName.contains("VegaMovies", true) -> 15
-        addonName.contains("Movies4u", true) -> 13
-        addonName.contains("MoviesDrive", true) -> 12
-        addonName.contains("VidRock", true) -> 11
-        addonName.contains("Punkflix", true) -> 10
-        addonName.contains("PurStream", true) -> 9
-        addonName.contains("NetMovie", true) -> 8
+        addonName.contains("4Movies", true) -> 23
+        addonName.contains("LMScript", true) -> 22
+        addonName.contains("MoveNerds", true) -> 21
+        // Direct MP4 files, mostly films.
+        addonName.contains("RadicalMovies", true) -> 20
+        addonName.contains("Hindmoviez", true) -> 19
+        addonName.contains("VegaMovies", true) -> 17
+        addonName.contains("Movies4u", true) -> 15
+        addonName.contains("MoviesDrive", true) -> 14
+        addonName.contains("VidRock", true) -> 13
+        addonName.contains("Punkflix", true) -> 12
+        addonName.contains("PurStream", true) -> 11
+        addonName.contains("NetMovie", true) -> 10
         // Limits how many files a client may open (HTTP 429) / refused its files (HTTP 403).
-        addonName.contains("111477", true) -> 7
-        addonName.contains("DesiFlix", true) -> 6
+        addonName.contains("111477", true) -> 9
+        addonName.contains("DesiFlix", true) -> 8
+        // Slow CDN: only when no other film / series source answered.
+        addonName.contains("Vidly", true) -> 7
+        // SkyMoviesHD: many files refuse at a given moment. MoviezWap: up to 720p, mostly Telugu.
+        addonName.contains("SkyMoviesHD", true) -> 6
+        addonName.contains("MoviezWap", true) -> 5
+        // Many sites and dubs, but about ten seconds to answer.
+        addonName.contains("StreamHub", true) -> 4
+        // HubCloud sites whose files mostly refuse at a given moment.
+        addonName.contains("KMMovies", true) -> 2
+        addonName.contains("ExtraFlix", true) -> 1
         addonName.contains("Anikoto", true) -> 5
+        addonName.contains("AnimeX", true) -> 4
         addonName.contains("AnimeWorld", true) -> 4
+        addonName.contains("VidCloud", true) -> 4
+        addonName.contains("ZokoAnime", true) -> 4
         addonName.contains("KickAss", true) -> 3
+        addonName.contains("Kurage", true) -> 3
+        addonName.contains("ReCloud", true) -> 3
         addonName.contains("AnimeSalt", true) -> 2
         addonName.contains("AniZone", true) -> 2
         addonName.contains("MegaPlay", true) -> 1

@@ -11,7 +11,7 @@ data class AnimeAudioVariant(
     val isCurrent: Boolean,
 )
 
-private val ANIME_PROVIDERS = listOf("Anikoto", "AnimeWorld", "KickAss", "AnimeSalt", "AniZone", "MegaPlay")
+private val ANIME_PROVIDERS = listOf("Anikoto", "AnimeX", "Kurage", "VidCloud", "ZokoAnime", "ReCloud", "AnimeWorld", "KickAss", "AnimeSalt", "AniZone", "MegaPlay")
 
 internal fun isAnimeProviderName(name: String?): Boolean =
     name != null && ANIME_PROVIDERS.any { name.contains(it, ignoreCase = true) }

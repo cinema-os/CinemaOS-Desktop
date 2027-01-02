@@ -89,7 +89,7 @@ class CncVerseScraper(private val http: CinemaHttp) : CinemaScraper {
             )
         }
 
-        return results.take(MAX_RESULTS)
+        return results
     }
 
     private fun extractSource(name: String): String {
@@ -121,6 +121,5 @@ class CncVerseScraper(private val http: CinemaHttp) : CinemaScraper {
 
     private companion object {
         const val BASE_URL = "https://cncverse.dpdns.org/u/p_s3ten9issqw457"
-        const val MAX_RESULTS = 80
     }
 }

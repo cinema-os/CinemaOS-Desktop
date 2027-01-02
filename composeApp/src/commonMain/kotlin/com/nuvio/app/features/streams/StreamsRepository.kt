@@ -132,7 +132,8 @@ object StreamsRepository {
             episode = episode,
             manualSelection = manualSelection,
         )
-        val requestKey = "$requestToken::pluginsGrouped=${pluginUiState.groupStreamsByRepository}"
+        val playbackSources = StreamingMode.sources()
+        val requestKey = "$requestToken::pluginsGrouped=${pluginUiState.groupStreamsByRepository}::$playbackSources"
         val currentState = _uiState.value
         if (
             !forceRefresh &&
@@ -213,10 +214,15 @@ object StreamsRepository {
 
         val isNativeServerRequest = ServerStreams.isNativeRequest(videoId)
         val serverSources = ServerStreams.sources(type, videoId, season, episode, forceRefresh)
+            .filter { it.addonId != CINEMA_ID || playbackSources != PlaybackSources.UserInstalled }
         val preferredGroupIds = serverSources.filter { it.preferred }.mapTo(mutableSetOf()) { it.addonId }
-        val installedAddons = if (isNativeServerRequest) emptyList() else AddonRepository.uiState.value.addons.enabledAddons()
-        val pluginScrapers = if (AppFeaturePolicy.pluginsEnabled && !isNativeServerRequest && !isSportsVideoId(videoId)) {
-            PluginRepository.getEnabledScrapersForType(type).forContent(videoId)
+        val installedAddons = if (isNativeServerRequest) {
+            emptyList()
+        } else {
+            StreamingMode.addons(playbackSources, AddonRepository.uiState.value.addons.enabledAddons(), videoId)
+        }
+        val pluginScrapers = if (!isNativeServerRequest && !isSportsVideoId(videoId)) {
+            StreamingMode.scrapersForType(playbackSources, type).forContent(videoId)
         } else {
             emptyList()
         }
@@ -225,7 +231,9 @@ object StreamsRepository {
             groupByRepository = pluginUiState.groupStreamsByRepository,
         )
         // Built-in sources (Movy > HdHub > Wing > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u) for movies and non-anime series.
-        val nativeTargets = if (!isNativeServerRequest && supportsNativeSources(type, videoId)) {
+        val nativeTargets = if (
+            playbackSources != PlaybackSources.UserInstalled && !isNativeServerRequest && supportsNativeSources(type, videoId)
+        ) {
             NativeCinemaSources.providers().map { it.toTarget() }
         } else {
             emptyList()

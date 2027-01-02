@@ -37,6 +37,7 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.streams.StreamingMode
 import com.nuvio.app.isDesktop
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.isIos
@@ -491,6 +492,40 @@ internal fun settingsSearchEntries(
         )
     }
 
+    if (StreamingMode.isAvailable) {
+        addPage(
+            page = SettingsPage.ContentDiscovery,
+            key = "streaming-mode",
+            title = stringResource(Res.string.streaming_mode_title),
+            description = stringResource(Res.string.streaming_mode_subtitle),
+        )
+    }
+    addPage(
+        page = SettingsPage.Addons,
+        key = "addons",
+        title = addonsPage,
+        description = stringResource(
+            if (personalMediaAddonCopyEnabled) {
+                Res.string.settings_content_discovery_addons_description_appstore
+            } else {
+                Res.string.settings_content_discovery_addons_description
+            },
+        ),
+    )
+    addPage(
+        page = SettingsPage.MediaServers,
+        key = "media-servers",
+        title = stringResource(Res.string.compose_settings_page_media_servers),
+        description = stringResource(Res.string.settings_content_discovery_media_servers_description),
+    )
+    if (pluginsEnabled) {
+        addPage(
+            page = SettingsPage.Plugins,
+            key = "plugins",
+            title = pluginsPage,
+            description = stringResource(Res.string.settings_content_discovery_plugins_description),
+        )
+    }
     addPage(
         page = SettingsPage.Homescreen,
         key = "home-layout",

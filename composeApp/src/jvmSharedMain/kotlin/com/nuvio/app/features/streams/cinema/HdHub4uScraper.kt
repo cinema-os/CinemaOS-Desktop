@@ -73,13 +73,8 @@ class HdHub4uScraper(private val http: CinemaHttp) : CinemaScraper {
             val q = CinemaKit.qualityNum(text)
             if (q == 0) continue
             val (sizeText, gb) = CinemaKit.parseSize(text)
-            if (gb > MAX_GB) continue
             out += Rel("$head $text", q, sizeText, gb) { CinemaKit.resolveAny(http, link) }
         }
         return out
-    }
-
-    private companion object {
-        const val MAX_GB = 12.0
     }
 }

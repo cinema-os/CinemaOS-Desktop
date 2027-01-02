@@ -413,7 +413,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         panelCloseLabel = stringResource(Res.string.action_close),
         cancelLabel = stringResource(Res.string.action_cancel),
         playingLabel = playingLabel,
-        noStreamsLabel = stringResource(Res.string.compose_player_no_streams_found),
+        noStreamsLabel = noStreamsText(),
         noEpisodesLabel = stringResource(Res.string.compose_player_no_episodes_available),
         submitIntroPanelTitle = stringResource(Res.string.submit_intro_title),
         submitIntroSegmentTypeLabel = stringResource(Res.string.submit_intro_segment_type_label),

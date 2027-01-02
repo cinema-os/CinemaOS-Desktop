@@ -4,9 +4,9 @@ import com.nuvio.app.features.plugins.PluginRuntimeResult
 import kotlinx.coroutines.delay
 
 /**
- * AnimeSalt (animesalt.cx), anime only. WordPress `admin-ajax.php` title search (`torofilm_infinite_scroll`) ->
+ * AnimeSalt (animesalt.pw), anime only. WordPress `admin-ajax.php` title search (`torofilm_infinite_scroll`) ->
  * series page season buttons -> `action_select_season` (episode list) -> episode / movie page -> `ravok.buzz/video/<hash>`
- * iframe -> `getVideo` POST -> HLS master (`videoSource`). The master and its variants need a `Referer: https://animesalt.cx/`
+ * iframe -> `getVideo` POST -> HLS master (`videoSource`). The master and its variants need a `Referer: https://animesalt.pw/`
  * (the TS segments, served as .js / .css, need nothing); the audio renditions (EN / JA / HI) are read from the master.
  * Plain HTTP only: no third-party decrypt service, no JS is executed.
  */
@@ -214,7 +214,7 @@ class AnimeSaltScraper(private val http: CinemaHttp) : CinemaScraper {
     }
 
     private companion object {
-        const val BASE = "https://animesalt.cx"
+        const val BASE = "https://animesalt.pw"
         const val UA = CinemaHttp.SAFARI_UA
         val RAVOK_RX = Regex("https?://ravok\\.buzz/video/([A-Za-z0-9]+)")
         val PAGE_HEADERS = mapOf(

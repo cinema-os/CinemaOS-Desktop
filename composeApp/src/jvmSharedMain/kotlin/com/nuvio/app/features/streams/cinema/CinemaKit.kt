@@ -46,7 +46,7 @@ internal class CinemaBreaker {
  */
 internal object CinemaKit {
     private const val DOMAINS_URL = "https://raw.githubusercontent.com/phisher98/TVVVV/main/domains.json"
-    const val MAX_RELEASES = 5
+    const val RELEASES_AT_ONCE = 8
 
     val HTML_HEADERS: Map<String, String> = mapOf(
         "User-Agent" to CinemaHttp.SAFARI_UA,
@@ -72,7 +72,10 @@ internal object CinemaKit {
                 }
             }
         }
-        val v = domainsJson?.str(key)?.trim()?.trimEnd('/')
+        val list = domainsJson
+        // the list's keys come in any case ("HDHUB4u")
+        val listKey = list?.keys()?.asSequence()?.firstOrNull { it.equals(key, ignoreCase = true) }
+        val v = listKey?.let { list.str(it) }?.trim()?.trimEnd('/')
         return if (v != null && v.startsWith("http", ignoreCase = true)) v else fallback
     }
 
@@ -180,6 +183,26 @@ internal object CinemaKit {
         return false
     }
 
+    /**
+     * True when a file site's "Name (Year) ..." is the film [title]: the same name within a year, or the same name before
+     * the subtitle in the same year ("Salaar: Cease Fire Part 1" / "Salaar: Part 1 - Ceasefire") unless the part numbers differ.
+     */
+    fun sameFilm(post: String, title: String, year: String): Boolean {
+        val m = Regex("^(.*?)\\s*\\(((?:19|20)\\d\\d)\\)").find(post.trim()) ?: return false
+        val name = m.groupValues[1]
+        val apart = year.toIntOrNull()?.let { Math.abs(it - m.groupValues[2].toInt()) } ?: 0
+        if (apart > 1 || norm(title).isEmpty()) return false
+        fun whole(s: String) = norm(s).removePrefix("the ").replace(" ", "") // "K.G.F" is "KGF" there
+        if (whole(name) == whole(title)) return true
+        fun head(s: String) = norm(s.substringBefore(':').substringBefore(" - ")).replace(" ", "")
+        fun parts(s: String) = norm(s).split(' ').mapNotNull {
+            when (it) { "one" -> 1; "two" -> 2; "three" -> 3; else -> it.toIntOrNull() }
+        }.toSet()
+        val a = parts(name)
+        val b = parts(title)
+        return apart == 0 && head(name).isNotEmpty() && head(name) == head(title) && (a.isEmpty() || b.isEmpty() || a == b)
+    }
+
     /** Season token check for multi-season posts: true when the post has no season marker or covers [season]. */
     fun seasonOk(post: String, season: Int): Boolean {
         val ms = Regex("season[s]?\\s*0*(\\d+)(?:\\s*(?:-|–|to|&|and)\\s*0*(\\d+))?", RegexOption.IGNORE_CASE)
@@ -277,6 +300,8 @@ internal object CinemaKit {
             ?.replace("&amp;", "&")?.trim()
             ?.takeIf { Regex("\\.(mkv|mp4)$", RegexOption.IGNORE_CASE).containsMatchIn(it) }
 
+        // The PixelDrain button points at a dead placeholder; the page's own script holds the real address.
+        val pixelDrain = Regex("var\\s+pxl\\s*=\\s*[\"'](https?://[^\"']+)[\"']").find(html)?.groupValues?.get(1)
         val direct = ArrayList<DirectLink>()
         val redirecting = ArrayList<String>()
         val rx = Regex("<a\\s+([^>]*)>(.*?)</a>", setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE))
@@ -291,7 +316,7 @@ internal object CinemaKit {
             when {
                 text.contains("10gbps") -> redirecting += href
                 Regex("pixeldrain\\.[a-z]+/u/", RegexOption.IGNORE_CASE).containsMatchIn(href) -> {
-                    val id = Regex("pixeldrain\\.[a-z]+/u/([A-Za-z0-9]+)", RegexOption.IGNORE_CASE).find(href)?.groupValues?.get(1)
+                    val id = Regex("pixeldrain\\.[a-z]+/u/([A-Za-z0-9]+)", RegexOption.IGNORE_CASE).find(pixelDrain ?: href)?.groupValues?.get(1)
                     if (id != null) direct += DirectLink("https://pixeldrain.dev/api/file/$id", "PixelDrain", file)
                 }
                 text.contains("fslv2") -> direct += DirectLink(href, "FSLv2", file)
@@ -300,7 +325,7 @@ internal object CinemaKit {
             }
         }
         val fast = coroutineScope {
-            redirecting.take(2).map { u -> async { followGoogle(http, u) } }.map { it.await() }
+            redirecting.map { u -> async { followGoogle(http, u) } }.map { it.await() }
         }
         val out = ArrayList<DirectLink>()
         for (u in fast) if (u != null) out += DirectLink(u, "10Gbps", file)
@@ -341,7 +366,7 @@ internal object CinemaKit {
         if (Regex("\\.mp4(\\?|&|$)", RegexOption.IGNORE_CASE).containsMatchIn(url)) "mp4" else "mkv"
 
     /**
-     * Resolves the best releases in parallel, keeps only links that pass the head Range probe, best quality first
+     * Resolves every release, [RELEASES_AT_ONCE] at a time, keeps only links that pass the head Range probe, best quality first
      * (1080p, 720p, 4K, rest). Per-release failures and timeouts are swallowed.
      */
     suspend fun collect(
@@ -352,9 +377,8 @@ internal object CinemaKit {
     ): List<PluginRuntimeResult> {
         val picked = rels
             .sortedWith(compareBy<Rel>({ rank(it.q) }, { it.sizeGb }))
-            .take(MAX_RELEASES)
-        val groups = parallelUntil<Rel, List<PluginRuntimeResult>>(picked, perRelTimeoutMs) { rel ->
-            val links = rel.resolve().distinctBy { it.url }.take(4)
+        val groups = parallelUntil<Rel, List<PluginRuntimeResult>>(picked, perRelTimeoutMs, atOnce = RELEASES_AT_ONCE) { rel ->
+            val links = rel.resolve().distinctBy { it.url }
             val ok = parallelUntil<DirectLink, DirectLink>(links, 8_000L) { l ->
                 if (http.isVideo(l.url, emptyMap(), 7_000)) l else null
             }

@@ -13,7 +13,7 @@ class DesiFlixScraper(private val http: CinemaHttp) : CinemaScraper {
     override val id = "cinemaos-desiflix"
     override val name = "CinemaOS · DesiFlix"
     override val description = "DesiFlix direct MKV (Hindi / Tamil / Telugu dual audio)"
-    override val budgetMs = 12_000L
+    override val budgetMs = 16_000L
 
     override suspend fun getStreams(req: CinemaScrapeRequest): List<PluginRuntimeResult> {
         if (!Regex("^\\d+$").matches(req.tmdbId)) return emptyList()
@@ -40,7 +40,10 @@ class DesiFlixScraper(private val http: CinemaHttp) : CinemaScraper {
                 val s = streams.optJSONObject(i) ?: continue
                 runCatching { toResult(s, req, title, titles, year) }.getOrNull()?.let { out += it }
             }
-            out.distinctBy { it.url }
+            // The file host turns some networks away: only links that answer with video are listed.
+            parallelUntil<PluginRuntimeResult, PluginRuntimeResult>(out.distinctBy { it.url }.take(12), 6_000L) { r ->
+                r.takeIf { http.isVideo(it.url, it.headers.orEmpty(), 5_000) }
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {

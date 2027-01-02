@@ -88,6 +88,7 @@ jobs:
             --tests '*.LinuxUpdateInstallTest' \
             --tests '*.AppUpdat*Test' \
             --tests '*.CinemaSourceTest' \
+            --tests '*.StreamingModeTest' \
             --tests '*.AutoPlayRankingTest' \
             --tests '*.StreamInfoParserTest' \
             --tests '*.TmdbMetadataServiceTest' \

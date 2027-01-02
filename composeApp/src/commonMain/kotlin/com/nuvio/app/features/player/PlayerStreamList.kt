@@ -25,16 +25,19 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.debrid.DebridSettingsRepository
+import com.nuvio.app.features.settings.CinemaSettingsRepository
 import com.nuvio.app.features.streams.LocalStreamSizeLabelFormat
 import com.nuvio.app.features.streams.LocalStreamHighlight
 import com.nuvio.app.features.streams.StreamCardSkeleton
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamingMode
 import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.streams.isSelectableForPlayback
 import com.nuvio.app.features.streams.rememberStreamSizeLabelFormat
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_no_streams_found
 import org.jetbrains.compose.resources.stringResource
+import nuvio.composeapp.generated.resources.streaming_mode_off_no_streams
 
 @Composable
 internal fun PlayerStreamList(
@@ -95,7 +98,7 @@ internal fun PlayerStreamList(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
-                    text = error ?: stringResource(Res.string.compose_player_no_streams_found),
+                    text = error ?: noStreamsText(),
                     color = MaterialTheme.nuvio.colors.textSecondary,
                     style = MaterialTheme.typography.bodyLarge,
                 )
@@ -147,4 +150,17 @@ internal fun PlayerStreamList(
             }
         }
     }
+}
+
+/** With Streaming mode off, an empty list says where CinemaOS's own sources went. */
+@Composable
+internal fun noStreamsText(): String {
+    val streamingMode by CinemaSettingsRepository.streamingMode.collectAsStateWithLifecycle()
+    return stringResource(
+        if (!streamingMode && StreamingMode.isAvailable) {
+            Res.string.streaming_mode_off_no_streams
+        } else {
+            Res.string.compose_player_no_streams_found
+        },
+    )
 }
