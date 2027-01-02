@@ -23,17 +23,19 @@ import com.nuvio.app.features.streams.cinema.MovieBoxScraper
 import com.nuvio.app.features.streams.cinema.MoviesDriveScraper
 import com.nuvio.app.features.streams.cinema.VegaMoviesScraper
 import com.nuvio.app.features.streams.cinema.CncVerseScraper
+import com.nuvio.app.features.streams.cinema.WebsiteScraper
 
 actual object NativeCinemaSources {
     private val http by lazy { CinemaHttp() }
 
-    /** Priority order: CNCVerse > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > MoviesDrive > Punkflix > PurStream > 111477 > MoveNerds > 4Movies > RadicalMovies > SkyMoviesHD > MoviezWap > StreamHub > KMMovies > ExtraFlix > AnimeSalt. (TV and phone also have Vidly: mpv opens all of its many tracks first and takes too long.)
+    /** Priority order: CNCVerse > MovieBox HD > Neo > MovieBox > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > MoviesDrive > Punkflix > PurStream > 111477 > MoveNerds > 4Movies > RadicalMovies > SkyMoviesHD > MoviezWap > StreamHub > KMMovies > ExtraFlix > AnimeSalt. (TV and phone also have Vidly: mpv opens all of its many tracks first and takes too long.)
      *  Not asked: HdHub (its addon now wants a captcha and a reinstall every 7 days) and AniZone (its domain is gone).
      *  Also not asked: LMScript (its server is often down) and DesiFlix (its file host refuses connections). VegaMovies and 4Movies
      *  are asked for films only, since their series links are dead. */
     private val scrapers: List<CinemaScraper> by lazy {
         listOf(
             CncVerseScraper(http),
+            *WebsiteScraper.all(http),
             MovieBoxScraper(http),
             HindmoviezScraper(http), FourKHdHubScraper(http), VegaMoviesScraper(http),
             HdHub4uScraper(http), MoviesDriveScraper(http),

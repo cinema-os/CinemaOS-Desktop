@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.features.player.isAnimeProviderName
 import com.nuvio.app.features.sports.isSportsVideoId
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.build.AppFeaturePolicy
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 object StreamsRepository {
     private val log = Logger.withTag("StreamsRepo")
@@ -538,6 +540,18 @@ object StreamsRepository {
                     // Bounded timeout (1-30s)
                     launch {
                         delay(timeoutSeconds * 1_000L)
+                        // Nothing in the chosen language yet: the slower sources get a little longer before another
+                        // language plays. A match that arrives meanwhile starts at once.
+                        if (autoPlayMode == StreamAutoPlayMode.FIRST_STREAM) {
+                            withTimeoutOrNull(AUTO_PLAY_LANGUAGE_GRACE_MS) {
+                                while (!autoSelectTriggered && _uiState.value.isAnyLoading &&
+                                    evaluateAutoPlay().stream?.let {
+                                        // Anime is mostly Japanese with subtitles, so it doesn't wait for a dub.
+                                        AutoPlayRanking.isEarlyAcceptable(it) || isAnimeProviderName(it.addonName)
+                                    } != true
+                                ) delay(500)
+                            }
+                        }
                         timeoutElapsed = true
                         if (!autoSelectTriggered) {
                             val allStreams = _uiState.value.groups.flatMap { it.streams }
@@ -730,3 +744,4 @@ object StreamsRepository {
 
 /** How long auto-play gathers links before starting the best of them (VyseTV waits 5 s). */
 private const val AUTO_PLAY_GATHER_MS = 5_000L
+private const val AUTO_PLAY_LANGUAGE_GRACE_MS = 10_000L

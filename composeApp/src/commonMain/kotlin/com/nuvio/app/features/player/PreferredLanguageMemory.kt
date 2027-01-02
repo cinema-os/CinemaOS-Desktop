@@ -6,8 +6,8 @@ import com.nuvio.app.features.streams.StreamAudioKind
 import com.nuvio.app.features.streams.StreamItem
 
 /**
- * Remembers the audio language the user picks by hand as the "Preferred audio language" setting, so the next
- * movie or episode starts in that language when it has it. Does nothing while
+ * Remembers the audio and subtitle language the user picks by hand as the preferred ones, so the next movie or
+ * episode starts in that language when it has it. Does nothing while
  * [CinemaSettingsRepository.rememberPickedLanguage] is off.
  */
 internal object PreferredLanguageMemory {
@@ -38,6 +38,19 @@ internal object PreferredLanguageMemory {
         info.codes.singleOrNull()?.let(::rememberTrackLanguage)
         if (CinemaSettingsRepository.preferredAudioLanguage.value in info.codes) return
         remember(code)
+    }
+
+    /**
+     * A subtitle the user selected. Its language becomes the preferred one, which also turns "Always show subtitles"
+     * on, so the next title starts with it. "Forced only" is a choice of its own and stays.
+     */
+    fun learnFromSubtitle(language: String?) {
+        val code = normalizeLanguageCode(language) ?: return
+        if (code == SubtitleLanguageOption.NONE || code == SubtitleLanguageOption.FORCED || code == "und" || code == "unknown") return
+        val current = PlayerSettingsRepository.uiState.value.preferredSubtitleLanguage
+        if (current == SubtitleLanguageOption.FORCED || code == normalizeLanguageCode(current)) return
+        if (current == SubtitleLanguageOption.NONE && !enabled) return
+        PlayerSettingsRepository.setPreferredSubtitleLanguage(code)
     }
 
     /** An audio track the user selected in the audio panel. */

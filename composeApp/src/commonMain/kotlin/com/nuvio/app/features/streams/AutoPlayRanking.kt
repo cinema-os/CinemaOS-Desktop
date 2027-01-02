@@ -4,7 +4,7 @@ import com.nuvio.app.features.settings.CinemaSettingsRepository
 
 /**
  * Auto-pick ranking shared with the CinemaOS TV app: provider priority first
- * (Movy > HdHub > Wing > MovieBox > 4Movies > LMScript > MoveNerds > RadicalMovies > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u > MoviesDrive > VidRock > Punkflix > PurStream > NetMovie > 111477 > DesiFlix > Vidly > SkyMoviesHD > MoviezWap > StreamHub > KMMovies > ExtraFlix; anime: Anikoto > AnimeX, AnimeWorld, VidCloud, ZokoAnime > KickAssAnime, Kurage, ReCloud > AnimeSalt > MegaPlay),
+ * (Movy > HdHub > Wing > MovieBox HD > Neo > 4Movies > LMScript > MoveNerds > RadicalMovies > Hindmoviez > 4KHDHub > VegaMovies > HDhub4u > Movies4u > MoviesDrive > VidRock > Punkflix > PurStream > NetMovie > 111477 > DesiFlix > Vidly > SkyMoviesHD > MoviezWap > StreamHub > MovieBox > Neo Files > KMMovies > ExtraFlix; anime: Anikoto > AnimeX, AnimeWorld, VidCloud, ZokoAnime > KickAssAnime, Kurage, ReCloud > AnimeSalt > MegaPlay),
  * then the best quality this device can really play, with oversized (high bitrate) links
  * pushed back when a lighter, acceptable alternative exists.
  */
@@ -35,36 +35,43 @@ internal object AutoPlayRanking {
     /** Provider priority; 0 for anything that is not a CinemaOS source. */
     fun providerRank(addonName: String): Int = when {
         addonName == "CinemaOS" -> 100
-        addonName.contains("Movy", true) -> 27
-        addonName.contains("4KHDHub", true) -> 18
-        addonName.contains("HDhub4u", true) -> 16
-        addonName.contains("HdHub", true) -> 26
-        addonName.contains("Wing", true) -> 25
-        addonName.contains("MovieBox", true) -> 24
+        // Whole files, whose hosts often refuse.
+        addonName.contains("Neo Files", true) -> 3
+        addonName.contains("Movy", true) -> 29
+        addonName.contains("4KHDHub", true) -> 19
+        addonName.contains("HDhub4u", true) -> 17
+        addonName.contains("HdHub", true) -> 28
+        addonName.contains("Wing", true) -> 27
+        // The website's first server: one file per language, up to 4K.
+        addonName.contains("MovieBox HD", true) -> 26
+        // Plays at once in several languages, up to 1080p.
+        addonName.contains("· Neo", true) -> 25
         // Quick HLS sources that played every link in the 2026-12-19 check (MoveNerds: two of three).
-        addonName.contains("4Movies", true) -> 23
-        addonName.contains("LMScript", true) -> 22
-        addonName.contains("MoveNerds", true) -> 21
+        addonName.contains("4Movies", true) -> 24
+        addonName.contains("LMScript", true) -> 23
+        addonName.contains("MoveNerds", true) -> 22
         // Direct MP4 files, mostly films.
-        addonName.contains("RadicalMovies", true) -> 20
-        addonName.contains("Hindmoviez", true) -> 19
-        addonName.contains("VegaMovies", true) -> 17
-        addonName.contains("Movies4u", true) -> 15
-        addonName.contains("MoviesDrive", true) -> 14
-        addonName.contains("VidRock", true) -> 13
-        addonName.contains("Punkflix", true) -> 12
-        addonName.contains("PurStream", true) -> 11
-        addonName.contains("NetMovie", true) -> 10
+        addonName.contains("RadicalMovies", true) -> 21
+        addonName.contains("Hindmoviez", true) -> 20
+        addonName.contains("VegaMovies", true) -> 18
+        addonName.contains("Movies4u", true) -> 16
+        addonName.contains("MoviesDrive", true) -> 15
+        addonName.contains("VidRock", true) -> 14
+        addonName.contains("Punkflix", true) -> 13
+        addonName.contains("PurStream", true) -> 12
+        addonName.contains("NetMovie", true) -> 11
         // Limits how many files a client may open (HTTP 429) / refused its files (HTTP 403).
-        addonName.contains("111477", true) -> 9
-        addonName.contains("DesiFlix", true) -> 8
+        addonName.contains("111477", true) -> 10
+        addonName.contains("DesiFlix", true) -> 9
         // Slow CDN: only when no other film / series source answered.
-        addonName.contains("Vidly", true) -> 7
+        addonName.contains("Vidly", true) -> 8
         // SkyMoviesHD: many files refuse at a given moment. MoviezWap: up to 720p, mostly Telugu.
-        addonName.contains("SkyMoviesHD", true) -> 6
-        addonName.contains("MoviezWap", true) -> 5
+        addonName.contains("SkyMoviesHD", true) -> 7
+        addonName.contains("MoviezWap", true) -> 6
         // Many sites and dubs, but about ten seconds to answer.
-        addonName.contains("StreamHub", true) -> 4
+        addonName.contains("StreamHub", true) -> 5
+        // Since 2027-01 visitors only get 480p, or a 15 minute preview of a film; the rest is for its paying members.
+        addonName.contains("MovieBox", true) -> 4
         // HubCloud sites whose files mostly refuse at a given moment.
         addonName.contains("KMMovies", true) -> 2
         addonName.contains("ExtraFlix", true) -> 1

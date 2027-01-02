@@ -1,6 +1,9 @@
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.storage.CinemaPrefs
+import com.nuvio.app.features.player.AudioLanguageOption
+import com.nuvio.app.features.player.DeviceLanguagePreferences
+import com.nuvio.app.features.streams.SourceLanguage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,8 +55,28 @@ internal object CinemaSettingsRepository {
         CinemaPrefs.putBoolean(REMEMBER_AUDIO_LANG_KEY, enabled)
     }
 
-    fun setPreferredAudioLanguage(code: String) {
+    /** [setting] may be any "Preferred audio language" choice; see [sourceLanguageFor]. */
+    fun setPreferredAudioLanguage(setting: String) {
+        val code = sourceLanguageFor(setting)
         _preferredAudioLanguage.value = code
         CinemaPrefs.putString(AUDIO_LANG_KEY, code)
     }
+}
+
+/**
+ * The source language for a "Preferred audio language" setting: "pt-BR" -> "pt", "device" -> the device's language.
+ * The player setting picks the track inside a video, this one the source to play; they are always set together.
+ * English when sources never name the language.
+ */
+internal fun sourceLanguageFor(
+    setting: String,
+    deviceLanguages: List<String> = DeviceLanguagePreferences.preferredLanguageCodes(),
+): String {
+    val code = when (setting) {
+        AudioLanguageOption.ORIGINAL -> return setting
+        AudioLanguageOption.DEFAULT -> CinemaSettingsRepository.DEFAULT_AUDIO_LANGUAGE
+        AudioLanguageOption.DEVICE -> deviceLanguages.firstOrNull().orEmpty()
+        else -> setting
+    }.substringBefore('-').substringBefore('_').lowercase()
+    return code.takeIf { c -> SourceLanguage.OPTIONS.any { it.first == c } } ?: CinemaSettingsRepository.DEFAULT_AUDIO_LANGUAGE
 }

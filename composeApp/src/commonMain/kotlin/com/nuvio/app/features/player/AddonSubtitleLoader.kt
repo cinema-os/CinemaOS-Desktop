@@ -105,7 +105,20 @@ internal fun addonSubtitleRequests(
             addonId = manifest.id,
             addonName = addon.displayTitle,
         )
-    }
+    } + listOfNotNull(cinemaOsSubtitleRequest(requestType, videoId))
+}
+
+internal const val CINEMAOS_SUBTITLES_NAME = "CinemaOS Subtitles"
+
+/** More subtitles than OpenSubtitles alone, gathered by the CinemaOS website in the add-on format. */
+internal fun cinemaOsSubtitleRequest(type: String, videoId: String): SubtitleAddonRequest? {
+    if (type != "movie" && type != "series") return null
+    if (!videoId.startsWith("tt") && !videoId.startsWith("tmdb:")) return null
+    return SubtitleAddonRequest(
+        url = "https://cinemaos.in/api/app/subtitles/$type/${videoId.encodeAddonPathSegment()}.json",
+        addonId = "cinemaos-subtitles",
+        addonName = CINEMAOS_SUBTITLES_NAME,
+    )
 }
 
 internal suspend fun loadAddonSubtitles(

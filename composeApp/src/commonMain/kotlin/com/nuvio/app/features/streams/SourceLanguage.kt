@@ -51,11 +51,14 @@ object SourceLanguage {
         "bn" to "Bengali",
         "mr" to "Marathi",
         "pa" to "Punjabi",
+        "gu" to "Gujarati",
+        "ur" to "Urdu",
         "th" to "Thai",
         "id" to "Indonesian",
         "vi" to "Vietnamese",
         "pl" to "Polish",
         "nl" to "Dutch",
+        "uk" to "Ukrainian",
     )
 
     fun labelOf(code: String): String = OPTIONS.firstOrNull { it.first == code }?.second ?: code.uppercase()
@@ -73,6 +76,8 @@ object SourceLanguage {
         "bn" to Regex("""bengali|bangla"""),
         "mr" to Regex("""marathi"""),
         "pa" to Regex("""punjabi"""),
+        "gu" to Regex("""gujarati"""),
+        "ur" to Regex("""\burdu\b"""),
         "ja" to Regex("""japanese|\bjpn\b"""),
         "ko" to Regex("""korean|\bkor\b"""),
         "fr" to Regex("""french|fran[cç]ais|\bvostfr\b|\btruefrench\b"""),
@@ -87,6 +92,7 @@ object SourceLanguage {
         "vi" to Regex("""vietnamese"""),
         "pl" to Regex("""polish"""),
         "nl" to Regex("""dutch"""),
+        "uk" to Regex("""ukrainian"""),
     )
 
     private val DUAL = Regex("""dual[ _-]?audio|\bdual\b|multi[ _-]?audio|\bmulti\b""")

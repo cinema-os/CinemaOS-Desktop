@@ -1,8 +1,11 @@
 package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
+import com.nuvio.app.features.player.CINEMAOS_SUBTITLES_NAME
+import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.PlayerSubtitleCueParser
 import com.nuvio.app.features.player.loadAddonSubtitles
+import com.nuvio.app.features.player.normalizeLanguageCode
 import com.nuvio.app.features.streams.StreamSubtitle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +29,11 @@ internal object DownloadSubtitles {
         val saved = manifest.tracks.filter { storage.localFileUri(it.fileName) != null }.toMutableList()
         if (manifest.complete && saved.size == manifest.tracks.size) return@withContext
         var nextFileIndex = (saved.maxOfOrNull { it.fileName.substringBefore('.').toIntOrNull() ?: -1 } ?: -1) + 1
-        val addonSubtitles = loadAddonSubtitles(item.subtitleRequests).map {
+        // Every subtitle listed is saved with the video. The website lists some 200, so only those in the preferred language.
+        val wanted = normalizeLanguageCode(PlayerSettingsRepository.uiState.value.preferredSubtitleLanguage)
+        val addonSubtitles = loadAddonSubtitles(item.subtitleRequests).filter {
+            it.addonName != CINEMAOS_SUBTITLES_NAME || it.language == wanted
+        }.map {
             StreamSubtitle(url = it.url, language = it.language, name = it.display)
         }
         val pending = (item.sourceSubtitles + addonSubtitles)

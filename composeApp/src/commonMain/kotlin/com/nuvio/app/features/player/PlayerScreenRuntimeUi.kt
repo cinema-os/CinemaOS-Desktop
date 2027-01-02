@@ -1323,7 +1323,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             selectedSubtitleIndex = index
             selectedAddonSubtitleId = null
             useCustomSubtitles = false
-            if (index >= 0) updateAlwaysOnSubtitleLanguage(subtitleTracks.firstOrNull { it.index == index }?.language)
+            if (index >= 0) PreferredLanguageMemory.learnFromSubtitle(subtitleTracks.firstOrNull { it.index == index }?.language)
             persistInternalSubtitlePreference(subtitleTracks.firstOrNull { it.index == index })
             if (wasCustom) {
                 playerController?.clearExternalSubtitleAndSelect(index)
@@ -1359,7 +1359,7 @@ internal fun PlayerScreenRuntime.handlePlayerControlsEvent(type: String, value: 
             selectedSubtitleIndex = -1
             useCustomSubtitles = true
             preferredSubtitleSelectionApplied = true
-            updateAlwaysOnSubtitleLanguage(addon.language)
+            PreferredLanguageMemory.learnFromSubtitle(addon.language)
             persistAddonSubtitlePreference(addon)
             attachSelectedAddonSubtitleWithAutoSync(addon.url)
         }
@@ -2603,17 +2603,6 @@ internal fun ParsedStreamInfo.formatChips(): List<String> = buildList {
         else -> Unit
     }
 }.distinct()
-
-/** While "always show subtitles" is on, following a pick in another language moves the preferred language. */
-private fun PlayerScreenRuntime.updateAlwaysOnSubtitleLanguage(language: String?) {
-    val current = playerSettingsUiState.preferredSubtitleLanguage
-    if (current == SubtitleLanguageOption.NONE) return
-    val normalized = normalizeLanguageCode(language) ?: return
-    if (normalized == SubtitleLanguageOption.NONE || normalized == SubtitleLanguageOption.FORCED) return
-    if (normalized != normalizeLanguageCode(current)) {
-        PlayerSettingsRepository.setPreferredSubtitleLanguage(normalized)
-    }
-}
 
 /** True while the app is looking for another source to replace one that failed or stalled. */
 private val PlayerScreenRuntime.isReplacingSource: Boolean

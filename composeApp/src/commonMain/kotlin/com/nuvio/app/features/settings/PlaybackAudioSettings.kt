@@ -231,6 +231,8 @@ internal fun PlaybackAudioSettings(
             selectedValue = settings.preferredAudioLanguage,
             onSelect = { value ->
                 PlayerSettingsRepository.setPreferredAudioLanguage(value ?: AudioLanguageOption.DEVICE)
+                // Auto-play looks for a source in the same language.
+                CinemaSettingsRepository.setPreferredAudioLanguage(value ?: AudioLanguageOption.DEVICE)
                 showPreferredAudioDialog = false
             },
             onDismiss = { showPreferredAudioDialog = false },
