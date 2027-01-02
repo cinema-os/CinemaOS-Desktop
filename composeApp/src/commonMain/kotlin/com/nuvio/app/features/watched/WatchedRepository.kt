@@ -856,6 +856,26 @@ object WatchedRepository {
         }
     }
 
+    /** Removes every mark kept by the app itself. Marks of media servers and connected trackers stay. */
+    internal fun clearAllMarks() {
+        ensureLoaded()
+        val removed = itemsStore.update { nuvioItems, _, dirtyNuvioKeys, _ ->
+            val own = nuvioItems.filterValues { !ServerWatched.isServerItem(it) }
+            nuvioItems.keys.removeAll(own.keys)
+            dirtyNuvioKeys.removeAll(own.keys)
+            own.values.toList()
+        }
+        nuvioFullyWatchedSeriesKeys = emptySet()
+        publish()
+        persist()
+        if (removed.isEmpty()) return
+        val profileId = currentProfileId
+        accountScopeSnapshot().launch {
+            runCatching { syncAdapter.delete(profileId = profileId, items = removed) }
+                .onFailure { e -> log.e(e) { "Failed to push cleared watched marks" } }
+        }
+    }
+
     fun unmarkWatched(item: WatchedItem) {
         unmarkWatched(listOf(item))
     }

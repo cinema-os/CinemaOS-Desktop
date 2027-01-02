@@ -381,6 +381,12 @@ object LibraryRepository {
         return localState.contains(id, type)
     }
 
+    /** Local library items, oldest first, for the first upload after signing in. */
+    internal fun cinemaOsLocalItems(): List<LibraryItem> {
+        ensureLoaded()
+        return localState.snapshot().items.sortedBy { it.savedAtEpochMs }
+    }
+
     /** Applies a watchlist row pulled from cinemaos.in without echoing it back. */
     internal fun cinemaOsSave(item: LibraryItem) {
         saveInternal(item, notifyCinemaOs = false)

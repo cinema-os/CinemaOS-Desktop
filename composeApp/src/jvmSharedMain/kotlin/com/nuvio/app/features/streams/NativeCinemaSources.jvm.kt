@@ -67,6 +67,6 @@ actual object NativeCinemaSources {
         )
     }
 
-    actual suspend fun isAnimeTmdb(tmdbId: String, mediaType: String): Boolean =
+    actual suspend fun isAnimeTmdb(tmdbId: String, mediaType: String): Boolean? =
         http.isAnimeTmdb(tmdbId, mediaType.equals("movie", ignoreCase = true))
 }

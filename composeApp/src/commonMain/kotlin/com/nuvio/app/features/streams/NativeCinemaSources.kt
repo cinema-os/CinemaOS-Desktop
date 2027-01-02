@@ -26,5 +26,5 @@ expect object NativeCinemaSources {
     ): List<PluginRuntimeResult>
 
     /** True when the TMDB id is an anime title (those belong to the anime sources). */
-    suspend fun isAnimeTmdb(tmdbId: String, mediaType: String): Boolean
+    suspend fun isAnimeTmdb(tmdbId: String, mediaType: String): Boolean?
 }

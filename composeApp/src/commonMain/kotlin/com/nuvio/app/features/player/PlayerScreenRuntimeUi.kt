@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.analytics.AppAnalytics
 import com.nuvio.app.core.format.formatReleaseDateForDisplay
 import com.nuvio.app.core.ui.AppPresenceState
 import com.nuvio.app.core.ui.PresenceSnapshot
@@ -741,6 +742,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                         // The picked source plays, so there is nothing to go back to.
                         if (sourceBeforePick?.url != activeSourceUrl) sourceBeforePick = null
                     }
+                    if (snapshot.isPlaying && !snapshot.isLoading) AppAnalytics.onPlaying(activeSourceUrl, activeProviderName)
                     if (!snapshot.isLoading) initialLoadCompleted = true
                     if (isDesktop && snapshot.isPlaying && !snapshot.isLoading && !snapshot.isEnded) {
                         desktopOpeningConsumed = true
@@ -769,6 +771,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     }
                     errorMessage = message
                     if (message != null) {
+                        AppAnalytics.onSourceFailed(activeSourceUrl, activeProviderName)
                         scrubbingPositionMs = null
                         controlsVisible = !playerControlsLocked
                         removeFailedStreamFromCache()

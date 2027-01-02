@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.analytics.AppAnalytics
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.debrid.DebridSettingsRepository
@@ -142,6 +143,7 @@ internal fun PlayerScreenRuntime.showErrorUnlessSourceFallback(message: String?)
     if (isDesktop) logDesktopSourceFailure(message)
     if (tryNextUsenetReleaseAfterError(message)) return
     if (tryFallbackToNextSourceAfterError(message)) return
+    AppAnalytics.onSourceFailed(activeSourceUrl, activeProviderName)
     errorMessage = message
     controlsVisible = !playerControlsLocked
 }
@@ -236,6 +238,7 @@ internal fun PlayerScreenRuntime.tryFallbackToNextSourceAfterError(message: Stri
 
     val failedStreamKey = activeStream?.playerSourceIdentityKey()
     sourceFallbackTriedKeys += failedStreamKey ?: "url:$failedUrl"
+    AppAnalytics.onSourceFailed(failedUrl, activeProviderName)
     val failedInfoHash = activeStream?.p2pInfoHash ?: currentStreamInfoHash
     val failedAddonId = activeProviderAddonId
     val season = activeSeasonNumber

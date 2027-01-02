@@ -172,8 +172,9 @@ class CinemaHttp {
     /**
      * True when ARM maps this TMDB id to an anime entry (those belong to the anime sources). TMDB numbers films and
      * series separately and ARM answers for both at once: its series entries carry a season, its films do not.
+     * Null when ARM could not be asked.
      */
-    suspend fun isAnimeTmdb(id: String, isMovie: Boolean): Boolean {
+    suspend fun isAnimeTmdb(id: String, isMovie: Boolean): Boolean? {
         val key = (if (isMovie) "movie:" else "tv:") + id
         animeCache[key]?.let { return it }
         suspend fun ask(suffix: String) =
@@ -188,7 +189,7 @@ class CinemaHttp {
                 }
             }.getOrDefault(false)
         } else {
-            return false // unknown: do not cache
+            return null // unknown: do not cache
         }
         animeCache[key] = v
         return v

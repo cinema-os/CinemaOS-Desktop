@@ -13,17 +13,14 @@ import com.nuvio.app.features.plugins.runtime.network.UrlBridge
 import com.nuvio.app.features.plugins.runtime.wasm.WasmBridge
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -262,30 +259,15 @@ internal object PluginRuntime {
     private fun JsonObject.stringOrNull(key: String): String? =
         this[key]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() && !it.contains("[object") }
 
+    /**
+     * Pausing only holds a search back from starting, and only briefly. Cancelling scrapers that were already running
+     * dropped slow sources, and a player closing after the next title's search had begun left the pause on, so that
+     * title's sources never started. Searches nobody wants any more are cancelled by whoever started them.
+     */
     private suspend fun <T> runWhenSearchActive(block: suspend () -> T): T {
-        while (true) {
-            searchPaused.first { !it }
-            try {
-                return coroutineScope {
-                    val watcher = launch {
-                        searchPaused.first { it }
-                        throw CancellationException(PAUSED_MESSAGE)
-                    }
-                    try {
-                        block()
-                    } finally {
-                        watcher.cancel()
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                currentCoroutineContext().ensureActive()
-                if (searchPaused.value || cancelled.message == PAUSED_MESSAGE) {
-                    continue
-                }
-                throw cancelled
-            }
-        }
+        withTimeoutOrNull(SEARCH_PAUSE_MAX_MS) { searchPaused.first { !it } }
+        return block()
     }
 
-    private const val PAUSED_MESSAGE = "plugin-search-paused"
+    private const val SEARCH_PAUSE_MAX_MS = 2_000L
 }

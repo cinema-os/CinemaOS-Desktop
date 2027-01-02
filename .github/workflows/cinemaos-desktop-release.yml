@@ -88,6 +88,8 @@ jobs:
             --tests '*.LinuxUpdateInstallTest' \
             --tests '*.AppUpdat*Test' \
             --tests '*.CinemaSourceTest' \
+            --tests '*.AppAnalyticsTest' \
+            --tests '*.PluginContentIdsTest' \
             --tests '*.StreamingModeTest' \
             --tests '*.AutoPlayRankingTest' \
             --tests '*.StreamInfoParserTest' \

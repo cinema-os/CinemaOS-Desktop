@@ -471,6 +471,24 @@ internal fun settingsSearchEntries(
         section = stringResource(Res.string.settings_advanced_section_cache),
         category = advancedCategory,
     )
+    addRow(
+        page = SettingsPage.Advanced,
+        key = "usage-statistics",
+        title = stringResource(Res.string.settings_advanced_analytics),
+        description = stringResource(Res.string.settings_advanced_analytics_subtitle),
+        pageLabel = advancedPage,
+        section = stringResource(Res.string.settings_advanced_section_diagnostics),
+        category = advancedCategory,
+    )
+    addRow(
+        page = SettingsPage.Advanced,
+        key = "clear-watch-history",
+        title = stringResource(Res.string.settings_advanced_clear_history),
+        description = stringResource(Res.string.settings_advanced_clear_history_subtitle),
+        pageLabel = advancedPage,
+        section = stringResource(Res.string.settings_advanced_section_cache),
+        category = advancedCategory,
+    )
     addPage(
         page = SettingsPage.ContinueWatching,
         key = "continue-watching",

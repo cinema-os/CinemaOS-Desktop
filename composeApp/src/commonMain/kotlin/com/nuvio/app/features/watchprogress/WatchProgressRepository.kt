@@ -24,6 +24,7 @@ import com.nuvio.app.features.tracking.TrackingSettingsRepository
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.tracking.effectiveWatchProgressSource
 import com.nuvio.app.features.tracking.providerId
+import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watching.application.WatchingActions
 import com.nuvio.app.features.watching.sync.ProgressDeltaEvent
 import com.nuvio.app.features.watching.sync.ProgressSyncRecord
@@ -1250,6 +1251,7 @@ object WatchProgressRepository {
             }
             val locallyRemovedEntries = removeStoredLocalEntries(entriesToRemove)
             provider.applyOptimisticRemoval(entriesToRemove)
+            notifyCinemaOsRemoved(entriesToRemove)
             if (locallyRemovedEntries.isNotEmpty()) persist()
             publish()
             if (entriesToRemove.isNotEmpty()) {
@@ -1294,6 +1296,7 @@ object WatchProgressRepository {
         activeProgressProvider()?.let { provider ->
             val locallyRemovedEntries = removeStoredLocalEntries(entriesToRemove)
             provider.applyOptimisticRemoval(entriesToRemove)
+            notifyCinemaOsRemoved(entriesToRemove)
             if (locallyRemovedEntries.isNotEmpty()) persist()
             publish()
             syncScope.launch {
@@ -1308,6 +1311,32 @@ object WatchProgressRepository {
         publish()
         persist()
         pushDeleteToServer(entriesToRemove)
+    }
+
+    /**
+     * Clears the active profile's history: progress, watched marks and the matching rows on the
+     * CinemaOS account when signed in. A connected tracker keeps its own history.
+     */
+    fun clearAllHistory() {
+        ensureLoaded()
+        CinemaOsAccount.service.onHistoryCleared()
+        val profileId = currentProfileId
+        val removed = localEntriesSnapshot().filterNot { ServerItemRef.isServerId(it.parentMetaId) }
+        clearLocalEntries()
+        publish()
+        persist()
+        WatchedRepository.clearAllMarks()
+        ContinueWatchingEnrichmentCache.clearAll(profileId)
+        if (removed.isEmpty()) return
+        accountScopeSnapshot().launch {
+            runCatching { syncAdapter.delete(profileId = profileId, entries = removed) }
+                .onFailure { e -> log.e(e) { "Failed to push cleared watch history" } }
+        }
+    }
+
+    private fun notifyCinemaOsRemoved(entries: Collection<WatchProgressEntry>) {
+        val own = entries.filterNot { ServerItemRef.isServerId(it.parentMetaId) }
+        if (own.isNotEmpty()) CinemaOsAccount.service.onProgressRemoved(own)
     }
 
     fun progressForVideo(
@@ -1542,7 +1571,7 @@ object WatchProgressRepository {
     private fun pushDeleteToServer(entries: Collection<WatchProgressEntry>) {
         if (activeSource.providerId != null) return
         val entries = entries.filterNot { ServerItemRef.isServerId(it.parentMetaId) }
-        if (entries.isNotEmpty()) CinemaOsAccount.service.onProgressRemoved(entries)
+        notifyCinemaOsRemoved(entries)
         val profileId = currentProfileId
         accountScopeSnapshot().launch {
             runCatching {

@@ -11,6 +11,8 @@ internal fun pluginContentId(
     val withoutPrefix = when {
         trimmed.startsWith("tmdb:") -> trimmed.removePrefix("tmdb:")
         trimmed.startsWith("tmdb/") -> trimmed.removePrefix("tmdb/")
+        // The website's anime ids are AniList ids.
+        trimmed.startsWith("anime:") -> "anilist:" + trimmed.removePrefix("anime:")
         else -> trimmed
     }
 

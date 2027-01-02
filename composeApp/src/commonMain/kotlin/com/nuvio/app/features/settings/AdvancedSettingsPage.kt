@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.analytics.AppAnalytics
 import com.nuvio.app.controller.audio.ControllerSoundSettings
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
@@ -32,6 +33,13 @@ import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache_done
 import nuvio.composeapp.generated.resources.settings_advanced_clear_cw_cache_subtitle
+import nuvio.composeapp.generated.resources.settings_advanced_analytics
+import nuvio.composeapp.generated.resources.settings_advanced_analytics_subtitle
+import nuvio.composeapp.generated.resources.settings_advanced_clear_history
+import nuvio.composeapp.generated.resources.settings_advanced_clear_history_confirm_body
+import nuvio.composeapp.generated.resources.settings_advanced_clear_history_confirm_title
+import nuvio.composeapp.generated.resources.settings_advanced_clear_history_done
+import nuvio.composeapp.generated.resources.settings_advanced_clear_history_subtitle
 import nuvio.composeapp.generated.resources.settings_advanced_discord_rich_presence
 import nuvio.composeapp.generated.resources.settings_advanced_discord_rich_presence_description
 import nuvio.composeapp.generated.resources.settings_advanced_opengl_renderer
@@ -126,6 +134,26 @@ internal fun LazyListScope.advancedSettingsContent(
                         },
                     )
                 }
+            }
+        }
+    }
+    item {
+        val analyticsEnabled by remember {
+            AppAnalytics.ensureLoaded()
+            AppAnalytics.enabled
+        }.collectAsStateWithLifecycle()
+        SettingsSection(
+            title = stringResource(Res.string.settings_advanced_section_diagnostics),
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_advanced_analytics),
+                    description = stringResource(Res.string.settings_advanced_analytics_subtitle),
+                    checked = analyticsEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = AppAnalytics::setEnabled,
+                )
             }
         }
     }
@@ -251,7 +279,63 @@ internal fun LazyListScope.advancedSettingsContent(
                         }
                     },
                 )
+                SettingsGroupDivider(isTablet = isTablet)
+                var confirmClearHistory by rememberSaveable { mutableStateOf(false) }
+                var historyCleared by rememberSaveable { mutableStateOf(false) }
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_advanced_clear_history),
+                    description = stringResource(
+                        if (historyCleared) {
+                            Res.string.settings_advanced_clear_history_done
+                        } else {
+                            Res.string.settings_advanced_clear_history_subtitle
+                        },
+                    ),
+                    isTablet = isTablet,
+                    onClick = { confirmClearHistory = true },
+                )
+                if (confirmClearHistory) {
+                    ClearHistoryDialog(
+                        onConfirm = {
+                            WatchProgressRepository.clearAllHistory()
+                            historyCleared = true
+                        },
+                        onDismiss = { confirmClearHistory = false },
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun ClearHistoryDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.settings_advanced_clear_history_confirm_title),
+    ) {
+        Text(
+            text = stringResource(Res.string.settings_advanced_clear_history_confirm_body),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.nuvio.colors.textMuted,
+        )
+        DialogButtons {
+            DialogButton(
+                text = stringResource(Res.string.action_cancel),
+                onClick = onDismiss,
+            )
+            DialogButton(
+                text = stringResource(Res.string.settings_advanced_clear_history),
+                onClick = {
+                    onConfirm()
+                    onDismiss()
+                },
+                style = DialogButtonStyle.Destructive,
+            )
         }
     }
 }

@@ -52,6 +52,9 @@ interface CinemaOsAccountService {
     // Hooks called from the local repositories (no-ops while signed out).
     fun onProgressSaved(entry: WatchProgressEntry)
     fun onProgressRemoved(entries: Collection<WatchProgressEntry>)
+
+    /** The active profile's whole history was cleared on this device. */
+    fun onHistoryCleared()
     fun onLibraryChanged(item: LibraryItem, added: Boolean)
 }
 
@@ -75,6 +78,7 @@ object NoOpCinemaOsAccountService : CinemaOsAccountService {
     override fun qrCode(content: String): ImageBitmap? = null
     override fun onProgressSaved(entry: WatchProgressEntry) = Unit
     override fun onProgressRemoved(entries: Collection<WatchProgressEntry>) = Unit
+    override fun onHistoryCleared() = Unit
     override fun onLibraryChanged(item: LibraryItem, added: Boolean) = Unit
 }
 

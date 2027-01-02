@@ -30,6 +30,11 @@ class PluginContentIdsTest {
     }
 
     @Test
+    fun `website anime id becomes an anilist id`() {
+        assertEquals("anilist:1535:3", pluginContentId(videoId = "anime:1535:3", season = null, episode = 3))
+    }
+
+    @Test
     fun `movie id stays unchanged`() {
         assertEquals(
             "tt0133093",

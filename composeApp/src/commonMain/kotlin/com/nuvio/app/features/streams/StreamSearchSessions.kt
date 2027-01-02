@@ -341,7 +341,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
             val nativeId = tmdbId.await() ?: contentId
             if (!nativeId.all(Char::isDigit)) log.w { "No TMDB id for $contentId; built-in sources need one" }
             val anime = if (nativeId.all(Char::isDigit)) {
-                async { runCatchingUnlessCancelled { NativeCinemaSources.isAnimeTmdb(nativeId, targets.type) }.getOrDefault(false) }
+                async { runCatchingUnlessCancelled { NativeCinemaSources.isAnimeTmdb(nativeId, targets.type) }.getOrNull() }
             } else {
                 null
             }
@@ -407,10 +407,11 @@ private fun CoroutineScope.launchStreamSearchTasks(
         providerGroup.scrapers.forEach { scraper ->
             launch {
                 // Anime scrapers only answer for anime: kitsu/anilist ids, or TMDB titles that ARM maps to anime.
+                // When ARM cannot be reached they are asked anyway: each of them looks the title up itself.
                 if (scraper.isAnimeScraper() && !isAnimeVideoId(contentId)) {
                     val id = tmdbId.await()
                     val anime = id != null && id.all(Char::isDigit) &&
-                        runCatchingUnlessCancelled { NativeCinemaSources.isAnimeTmdb(id, targets.type) }.getOrDefault(false)
+                        runCatchingUnlessCancelled { NativeCinemaSources.isAnimeTmdb(id, targets.type) }.getOrNull() != false
                     if (!anime) {
                         onCompletion(StreamLoadCompletion.PluginScraper(providerGroup.addonId, emptyList(), null))
                         return@launch
